@@ -23,25 +23,76 @@ export const allowedForVendor = (vendor, file) => {
   );
 };
 
-export const outOfScope = (vendor, files) =>
+export const outOfScope = (vendor, files, { allowChangeset = true } = {}) =>
   /^[a-z][a-z0-9-]*$/u.test(vendor)
-    ? files.filter((file) => !allowedForVendor(vendor, file))
+    ? files.filter(
+        (file) =>
+          !allowedForVendor(vendor, file) ||
+          (!allowChangeset && file.startsWith(".changeset/"))
+      )
     : [`"${vendor}" is not a vendor name`];
 
+export const parseFileList = (input) =>
+  input.includes("\0")
+    ? input.split("\0").filter(Boolean)
+    : input.split("\n").filter(Boolean);
+
+export const parseNumstatPaths = (input) => {
+  const records = input.split("\0");
+  const files = [];
+
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index] ?? "";
+
+    if (record === "") {
+      continue;
+    }
+
+    const firstTab = record.indexOf("\t");
+    const secondTab = record.indexOf("\t", firstTab + 1);
+
+    if (firstTab === -1 || secondTab === -1) {
+      throw new Error("Malformed git numstat path list");
+    }
+
+    const file = record.slice(secondTab + 1);
+
+    if (file !== "") {
+      files.push(file);
+      continue;
+    }
+
+    const from = records[index + 1];
+    const to = records[index + 2];
+
+    if (from === undefined || from === "" || to === undefined || to === "") {
+      throw new Error("Malformed git numstat rename entry");
+    }
+
+    files.push(from, to);
+    index += 2;
+  }
+
+  return files;
+};
+
 if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
-  const [vendor = ""] = process.argv.slice(2);
+  const [vendor = "", ...options] = process.argv.slice(2);
   const chunks = [];
 
   for await (const chunk of process.stdin) {
     chunks.push(chunk);
   }
 
-  const files = Buffer.concat(chunks)
-    .toString("utf-8")
-    .split("\n")
-    .filter(Boolean);
+  const input = Buffer.concat(chunks).toString("utf-8");
 
-  const problems = outOfScope(vendor, files);
+  const files = options.includes("--numstat")
+    ? parseNumstatPaths(input)
+    : parseFileList(input);
+
+  const problems = outOfScope(vendor, files, {
+    allowChangeset: !options.includes("--agent-patch"),
+  });
 
   for (const file of problems) {
     console.error(`FAIL ${file}: outside the ${vendor} drift scope`);
