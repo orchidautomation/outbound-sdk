@@ -1,0 +1,80 @@
+packages/outbound-sdk/test/plugins-people.test.ts
+  s_4ea7b2ee83147b::t_a5ae99aa03134d 691,695
+  s_4ea7b2ee83147b::t_d7fff58e086e12 643
+  s_4ea7b2ee83147b::t_9b26b5f6a41990 657
+  s_4ea7b2ee83147b::t_86e4f2d88e7800 692-694
+  s_4ea7b2ee83147b::t_1cf38ca9b35a54 585-609,611-612
+  s_4ea7b2ee83147b::t_6e539437ffdfe7 14,17,584,613-642,644-652,670-689
+  s_4ea7b2ee83147b::t_252e2b0984d620 610,690
+  s_4ea7b2ee83147b::t_874c06a5186cff 653-656,658-668
+packages/outbound-sdk/test/clients-partial.test.ts
+  s_4ea7b2ee83147b::t_446a288f37f4f2 1-60
+site/content/docs/tools/index.mdx
+  s_4ea7b2ee83147b::t_84b232da5f329a 18
+  s_4ea7b2ee83147b::t_866d6b7173764f 56
+packages/outbound-sdk/src/tools/people-tools.ts
+  s_4ea7b2ee83147b::t_fffa4e4b2002c6 121,162-167,173,185,187,191-193,226,230
+  s_4ea7b2ee83147b::t_a5ae99aa03134d 154
+  s_4ea7b2ee83147b::t_a74e46b0d4b4d4 7,195-196,212-221,223
+  s_4ea7b2ee83147b::t_4455e4de4d8178 123-134,138-153,155
+  s_4ea7b2ee83147b::t_d7fff58e086e12 197-211
+  s_4ea7b2ee83147b::t_58711179e70874 228
+site/content/docs/guides/run-many-clients.mdx
+  s_4ea7b2ee83147b::t_866d6b7173764f 151,158
+site/test/site-truth.test.ts
+  s_4ea7b2ee83147b::t_866d6b7173764f 233-246
+packages/outbound-sdk/src/clients/partial.ts
+  s_4ea7b2ee83147b::t_a66bbd72f4038e 37-38,46,66,90-91,135
+  s_4ea7b2ee83147b::t_eb477c6a94e52f 70-76,150
+  s_4ea7b2ee83147b::t_805c19eb9d2a69 47
+  s_4ea7b2ee83147b::t_874c06a5186cff 55
+  s_4ea7b2ee83147b::t_8b58dd3bbdad7e 4,7-17,24-25,49,108
+  s_4ea7b2ee83147b::t_0e852a60d661a4 18-21,26-31
+  s_4ea7b2ee83147b::t_0935082e7a43a1 1-3,5-6,22-23,32-36,39-45,48,50-54,56-61,63-65,67-69,77-89,92-107,109-127,129-132,134,136-149,151-152
+  s_4ea7b2ee83147b::t_86e4f2d88e7800 62,128,133
+packages/outbound-sdk/src/cards/content.ts
+  s_4ea7b2ee83147b::t_2e09661a5ff580 170-176
+packages/outbound-sdk/test/tools-clients-partial.test.ts
+  s_4ea7b2ee83147b::t_86e4f2d88e7800 91-93
+  s_4ea7b2ee83147b::t_4ef58570da7036 1-32,50-88,95-113
+  s_4ea7b2ee83147b::t_874c06a5186cff 33-36,38-48
+  s_4ea7b2ee83147b::t_252e2b0984d620 89
+  s_4ea7b2ee83147b::t_a5ae99aa03134d 90,94
+  s_4ea7b2ee83147b::t_9b26b5f6a41990 37
+packages/outbound-sdk/test/cards/render.test.ts
+  s_4ea7b2ee83147b::t_4a39dcdea6ca46 129-131,134,136
+  s_4ea7b2ee83147b::t_874c06a5186cff 126,140-147,155
+  s_4ea7b2ee83147b::t_b9639be8d4bd86 127-128,137-138,148-154,156-158
+  s_4ea7b2ee83147b::t_a5ae99aa03134d 133,135
+  s_4ea7b2ee83147b::t_e5f8858dba5a4e 139
+site/content/docs/plugins/clients.mdx
+  s_4ea7b2ee83147b::t_866d6b7173764f 51,56
+packages/outbound-sdk/src/clients/index.ts
+  s_4ea7b2ee83147b::t_0935082e7a43a1 13,16
+packages/outbound-sdk/src/clients/plugin.ts
+  s_4ea7b2ee83147b::t_bb288aaaad59cf 232-233,259
+  s_4ea7b2ee83147b::t_57fe25bbdabb15 236,238-246,296-339,341-342
+  s_4ea7b2ee83147b::t_ede05e9be1800b 237,265
+  s_4ea7b2ee83147b::t_f495af8fbabc8a 261-264,266-267
+  s_4ea7b2ee83147b::t_578f37f80b2aeb 24,58-81
+  s_4ea7b2ee83147b::t_0935082e7a43a1 21,54,82-83,92,94
+  s_4ea7b2ee83147b::t_bf0cdafac8b1a4 22
+.changeset/tidy-pandas-rollups.md
+  s_4ea7b2ee83147b::t_583c5bb5614832 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "50c743a33e7f91d47375cf3c0e6ae6bb9496b6db",
+  "prompts": {},
+  "sessions": {
+    "s_4ea7b2ee83147b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a237b8-9ed6-74f1-b026-a1ea6e5713c2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": null
+    }
+  }
+}
