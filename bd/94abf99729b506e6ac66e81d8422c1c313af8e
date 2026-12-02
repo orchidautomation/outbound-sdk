@@ -1,0 +1,25 @@
+evals/offline-known.ts
+  s_28a5fabe132cb2::t_e1b70bff019ca0 19,21,26,28
+.changeset/empty-files-post.md
+  s_28a5fabe132cb2::t_e1b70bff019ca0 5
+evals/cases/data.ts
+  s_28a5fabe132cb2::t_e1b70bff019ca0 316,386
+evals/README.md
+  s_28a5fabe132cb2::t_e1b70bff019ca0 33-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bd94abf99729b506e6ac66e81d8422c1c313af8e",
+  "prompts": {},
+  "sessions": {
+    "s_28a5fabe132cb2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23521-8013-7191-abdb-bd0f2ded0dec",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
