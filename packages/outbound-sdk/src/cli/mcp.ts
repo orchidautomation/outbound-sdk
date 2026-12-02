@@ -344,6 +344,7 @@ const cancelledId = (params: Json | undefined): RequestId | undefined => {
 // instructions that describe them.
 const surfaceOf = (outbound: OutboundApi, options: McpServerOptions) => {
   const members = membersFor(outbound, options);
+  const redact = outbound.plugins.some((plugin) => plugin.name === "redact");
 
   const { covered, merged, tools } = sharpen(
     createTools(outbound, { ...options, answerNote: false }),
@@ -352,7 +353,8 @@ const surfaceOf = (outbound: OutboundApi, options: McpServerOptions) => {
       members,
       provider: outbound.provider,
       workspaceId: outbound.workspaceId,
-    }
+    },
+    redact
   );
 
   const byName = new Map(tools.map((tool) => [tool.name, tool] as const));

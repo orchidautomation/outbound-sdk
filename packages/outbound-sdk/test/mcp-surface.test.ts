@@ -511,29 +511,91 @@ test("unanswered_replies with include thread carries each reply's conversation i
   assert.ok(!Object.hasOwn(plain.data ?? {}, "threadCoverage"));
 });
 
-test("person is listed under redact, and a view that needs identifiers answers with the masked summary", async () => {
+test("person under redact lists summary by lead ref and explains omitted views", async () => {
   const session = await serve(demo(), [
     initialize(),
     LIST,
-    call(2, "person", { lead_ref: "memory:acme:lead_1", view: "timeline" }),
+    call(2, "person", { view: "account", domain: "example.com" }),
+    call(3, "person", { view: "account", person: "example.com" }),
+    call(4, "person", { view: "timeline", email: "person@example.com" }),
+    call(5, "person", { view: "summary", email: "person@example.com" }),
+    call(6, "person", {
+      lead_ref: "memory:acme:lead_1",
+      view: "summary",
+    }),
+    call(7, "hot_leads"),
   ]);
 
   const person = session
     .at(1)
     .result.tools.find((tool) => tool.name === "person");
 
-  assert.deepEqual(person?.inputSchema.properties["view"]?.enum, [
+  assert.deepEqual(person?.inputSchema.properties["view"]?.enum, ["summary"]);
+  assert.deepEqual(
+    Object.keys(person?.inputSchema.properties ?? {}).toSorted(),
+    ["lead_ref", "max_campaigns", "scope", "view"]
+  );
+  assert.match(person?.description ?? "", /lead ref/u);
+
+  for (const [id, view] of [
+    [2, "account"],
+    [3, "account"],
+    [4, "timeline"],
+  ] as const) {
+    const answer = session.answer(id);
+
+    assert.equal(answer.ok, false, JSON.stringify(answer));
+    assert.match(
+      answer.error?.message ?? "",
+      new RegExp(`view "${view}".*--no-redact`, "u")
+    );
+    assert.doesNotMatch(
+      answer.error?.message ?? "",
+      /^person with view "summary"/u
+    );
+  }
+
+  const email = session.answer(5);
+
+  assert.equal(email.ok, false, JSON.stringify(email));
+  assert.match(
+    email.error?.message ?? "",
+    /email.*redact.*lead_ref.*--no-redact/u
+  );
+  assert.equal(session.answer(6).ok, true);
+
+  const redactedNext = session.answer(7).next;
+
+  assert.match(redactedNext, /thread_context/u);
+  assert.doesNotMatch(redactedNext, /email|LinkedIn/iu);
+
+  const open = await serve(
+    demo(),
+    [
+      initialize(),
+      LIST,
+      call(2, "person", { view: "account", domain: "example.com" }),
+      call(3, "hot_leads"),
+    ],
+    ["--no-redact"]
+  );
+
+  const unredactedPerson = open
+    .at(1)
+    .result.tools.find((tool) => tool.name === "person");
+
+  assert.deepEqual(unredactedPerson?.inputSchema.properties["view"]?.enum, [
     "summary",
     "timeline",
     "account",
   ]);
-
-  const answer = session.answer(2);
-
-  assert.equal(answer.ok, true, JSON.stringify(answer));
+  assert.ok(
+    Object.hasOwn(unredactedPerson?.inputSchema.properties ?? {}, "domain")
+  );
+  assert.equal(open.answer(2).ok, true);
   assert.match(
-    answer.meta?.notes[0] ?? "",
-    /^view timeline needs identifiers the redact plugin masks, so this is the masked summary view\./u
+    open.answer(3).next,
+    /thread_context.*email address.*LinkedIn profile/u
   );
 });
 

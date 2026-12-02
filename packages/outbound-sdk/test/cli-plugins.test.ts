@@ -157,6 +157,32 @@ test("outbound mcp leaves out the insights redact keeps from matching, and no hi
   );
 });
 
+test("a custom redact still restricts the listed person views to summary", async () => {
+  const config = await configFile(
+    `import { redact } from ${JSON.stringify(source("redact"))};\nexport default { plugins: [redact({ fields: [] })] };`
+  );
+
+  const session = await outbound(
+    ["mcp", "--config", config],
+    [initialize, list]
+  );
+
+  const person = resultAt<{
+    tools: {
+      name: string;
+      inputSchema: {
+        properties: Record<string, { enum?: string[] }>;
+      };
+    }[];
+  }>(session, 1).tools.find((tool) => tool.name === "person");
+
+  assert.deepEqual(person?.inputSchema.properties["view"]?.enum, ["summary"]);
+  assert.deepEqual(
+    Object.keys(person?.inputSchema.properties ?? {}).toSorted(),
+    ["lead_ref", "max_campaigns", "scope", "view"]
+  );
+});
+
 /** A call to the tool `name` about one person. */
 const personCall = (id: number, name: string) => ({
   id,
@@ -176,7 +202,7 @@ const personView = (id: number, view: string) => ({
   },
 });
 
-test("outbound mcp answers a tool redact masks with the masked person view, naming --no-redact", async () => {
+test("outbound mcp names person views left out under redact and requires --no-redact", async () => {
   const session = await outbound(
     ["mcp"],
     [
@@ -189,20 +215,27 @@ test("outbound mcp answers a tool redact masks with the masked person view, nami
   const byId = (id: number) =>
     session.responses.find((response) => response.id === id) as {
       result?: {
-        structuredContent: { ok: boolean; meta: { notes: string[] } };
+        structuredContent: {
+          ok: boolean;
+          error?: { message: string };
+        };
       };
       error?: { message: string };
     };
 
-  // Each view that needs identifiers answers with person's masked summary view (OUT-168).
+  // Redact lists only summary; callers naming an omitted view get that view back in the error.
   for (const [index, name] of ["account", "timeline"].entries()) {
     const answer = byId(index + 1).result?.structuredContent;
 
-    assert.equal(answer?.ok, true, JSON.stringify(answer));
+    assert.equal(answer?.ok, false, JSON.stringify(answer));
     assert.match(
-      answer?.meta.notes.join(" ") ?? "",
-      /needs identifiers the redact plugin masks, so this is the masked summary view\. Start the server with --no-redact for it\./u,
+      answer?.error?.message ?? "",
+      new RegExp(`view "${name}".*--no-redact`, "u"),
       name
+    );
+    assert.doesNotMatch(
+      answer?.error?.message ?? "",
+      /person with view "summary"/u
     );
   }
 
@@ -225,9 +258,10 @@ test("outbound mcp answers a tool redact masks with the masked person view, nami
 test("outbound mcp names the tools redact left out in its instructions, and --no-redact names none", async () => {
   const masked = instructionsOf(await outbound(["mcp"], [initialize]));
 
-  // person still lists its timeline and account views and answers them
-  // with the masked summary, so nothing is left out here (OUT-168).
-  assert.doesNotMatch(masked, /Left out/u);
+  // The person tool remains listed, while its identifier-dependent views are named as left out.
+  assert.match(masked, /Left out while redact is on:/u);
+  assert.match(masked, /person with view "timeline"/u);
+  assert.match(masked, /person with view "account"/u);
 
   // The tools person and list_hygiene merged are named only as answered by a listed tool.
   const [listed = "", merged = ""] = masked.split(
@@ -242,7 +276,12 @@ test("outbound mcp names the tools redact left out in its instructions, and --no
     "suppression_check",
   ]) {
     assert.ok(!listed.includes(name), name);
-    assert.ok(merged.includes(`${name} is `), name);
+
+    if (name === "account_summary" || name === "cross_channel_lead") {
+      assert.ok(!merged.includes(name), name);
+    } else {
+      assert.ok(merged.includes(`${name} is `), name);
+    }
   }
 
   // The memory adapter has no native reads, so vendor_read is not named.

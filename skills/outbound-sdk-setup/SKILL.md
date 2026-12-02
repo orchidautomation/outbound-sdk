@@ -81,7 +81,7 @@ It answers `{"id":1,"jsonrpc":"2.0","result":{}}` and exits when its input close
 
 ## 4. Plugins
 
-**`outbound mcp` masks personal data by default.** It runs with `redact()`, so emails, names, companies and message text come back masked, reply text is refused, and the tools that match people by email or LinkedIn profile, such as `person` with view `summary` or `timeline`, are not offered. The server's `initialize` instructions name each tool it left out. Tell the user before turning it off. Turn it off only when the agent needs reply text or the person lookup, by adding `--no-redact` to the client's `args`.
+**`outbound mcp` masks personal data by default.** It runs with `redact()`, so emails, names, companies and message text come back masked and reply text is refused. `person` stays offered with only view `summary` by lead ref. Email/profile lookups and timeline/account views are left out, and the server's `initialize` instructions name them. Use `thread_context` with a lead ref to read a conversation. Tell the user before turning redact off; add `--no-redact` to the client's `args` only when the agent needs unmasked reply text or broader person lookups.
 
 Three flags cover the usual needs. Add them after `mcp` in `args`:
 

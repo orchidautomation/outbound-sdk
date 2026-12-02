@@ -57,7 +57,7 @@ A key in a client's configuration file is stored in plain text on your disk by t
 
 ## Plugins
 
-`outbound mcp` hands your prospects' data to a model, so it runs with [`redact()`](/docs/plugins/redact) unless told not to. Emails, names, companies, LinkedIn URLs, custom fields and message text come back masked, a request for reply text is refused, and `person`'s timeline and account views answer with the masked summary. Other plugins come from flags or from a config file. Add them after `mcp` in the client's `args`:
+`outbound mcp` hands your prospects' data to a model, so it runs with [`redact()`](/docs/plugins/redact) unless told not to. Emails, names, companies, LinkedIn URLs, custom fields and message text come back masked, and a request for reply text is refused. `person` stays listed with only its `summary` view, looked up by a lead ref; email/profile lookups and timeline/account views need `--no-redact`. Use `thread_context` with a lead ref to read a conversation. Other plugins come from flags or from a config file. Add them after `mcp` in the client's `args`:
 
 | Flag | What it does |
 | --- | --- |
@@ -157,7 +157,7 @@ Every other built-in tool and insight is listed as it is, `thread_context` among
 
 The names in the last column stopped answering on `tools/call` and `outbound tool` in 0.19.0: a call to one is an unknown tool. Call the listed tool with its `view` or `checks` instead; `initialize` says once which listed tool answers each of them. `--tools` still takes one of them to offer the listed tool with only that view or check. A hint in `next` names tools as they are listed. The SDK's own tools and insights keep their names.
 
-`person` is listed under `redact`: its `timeline` and `account` views match people by email or LinkedIn profile, which `redact` masks, so they answer with the masked `summary` view and a note naming `--no-redact`. `summary` looks up a lead ref by the tokens `redact` wrote, and `list_hygiene` matches on them. Three things change the list on a real setup:
+`person` is listed under `redact` with only the `summary` view and the `lead_ref` input. Email/profile lookups and the `timeline` and `account` views are left out; `initialize` names the omitted views and says to start the server with `--no-redact` to offer them. `summary` looks up a lead ref by the tokens `redact` wrote, and `list_hygiene` matches on them. Three things change the list on a real setup:
 
 - A real adapter also serves `vendor_read`, because it has [native reads](/docs/native), but only with `--no-redact`: a native read returns the vendor's payload unmasked, so `redact` turns native reads off.
 - `outbound mcp` serves `compare_clients` only with the `clients` plugin from a config file. The CLI always installs the `identity` plugin `person` needs.

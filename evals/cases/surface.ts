@@ -76,14 +76,29 @@ export const judgeNextHints = (
 };
 
 /** Case 17: every CLI insight is offered over MCP, or the server says why not. */
+const personViewForInsight: Readonly<Record<string, string>> = {
+  account_summary: 'person with view "account"',
+  cross_channel_lead: 'person with view "timeline"',
+};
+
 export const judgeCatalogParity = (
   insights: readonly string[],
   listed: ReadonlySet<string>,
   instructions: string
 ): Verdict => {
-  const missing = insights.filter(
-    (name) => !listed.has(name) && !instructions.includes(name)
-  );
+  const missing = insights.filter((name) => {
+    if (listed.has(name) || instructions.includes(name)) {
+      return false;
+    }
+
+    const personView = personViewForInsight[name];
+
+    return (
+      personView === undefined ||
+      !instructions.includes("Left out while redact is on:") ||
+      !instructions.includes(personView)
+    );
+  });
 
   return missing.length > 0
     ? fail(

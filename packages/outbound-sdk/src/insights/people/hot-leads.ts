@@ -433,7 +433,7 @@ export const hotLeads = defineInsight({
   name: "hot_leads",
   needs: [],
   needsFor: ({ campaign }) => (campaign === null ? [] : ["leads.byCampaign"]),
-  next: "Use person_summary with a lead's ref, email address or LinkedIn profile to read the conversation before calling.",
+  next: "Use thread_context with a lead ref to read the conversation before calling. Use person_summary with a lead ref, email address or LinkedIn profile to see the person's other campaigns.",
   run: async (context, values) => {
     const read = await readCandidates(context, values);
     const { leads } = read;

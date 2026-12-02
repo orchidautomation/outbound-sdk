@@ -286,14 +286,14 @@ verdicts({
   ],
   "17 catalog parity": [
     judgeCatalogParity(
-      ["hot_leads", "account_summary"],
+      ["hot_leads", "account_summary", "cross_channel_lead"],
       new Set(["hot_leads"]),
-      "Left out while redact is on: account_summary."
+      'Left out while redact is on: person with view "account", person with view "timeline".'
     ),
     judgeCatalogParity(
-      ["hot_leads", "step_funnel"],
+      ["hot_leads", "account_summary"],
       new Set(["hot_leads"]),
-      ""
+      'person accepts view "account".'
     ),
   ],
   "18 progress": [
