@@ -8,7 +8,7 @@ import type { Lead } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { field, isJsonObject, isNumber, text } from "../internal/json.ts";
 import type { Json, JsonObject } from "../internal/json.ts";
-import { profileSlug } from "../internal/url.ts";
+import { profileSlug, linkedinProfileUrl } from "../internal/url.ts";
 import type { HeyReachClient } from "./client.ts";
 import { listEnvelope, profileEmails, toLookupLead } from "./map.ts";
 import { offsetOf, pageSize } from "./paging.ts";
@@ -26,9 +26,7 @@ const MAX_CANDIDATES = 5;
 export const canonicalProfileUrl = (url: string): string | null => {
   const slug = profileSlug(url);
 
-  return slug === null
-    ? null
-    : `https://www.linkedin.com/in/${encodeURIComponent(slug)}`;
+  return slug === null ? null : linkedinProfileUrl(slug);
 };
 
 // HeyReach answers 404 "There is no lead matching your search criteria" for a
