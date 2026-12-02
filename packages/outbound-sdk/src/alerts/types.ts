@@ -24,7 +24,7 @@ export interface Alert {
   readonly day?: string | null | undefined;
   /**
    * The client the subject belongs to, as the `clients` plugin assigns it,
-   * `unassigned` included. Absent when no client is known.
+   * `unassigned` included. Absent when no client is known, including when it cannot be looked up.
    */
   readonly client?: string | undefined;
   /** Present only on a resolved event; firing alerts have no event field. */

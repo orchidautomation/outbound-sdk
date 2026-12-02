@@ -38,12 +38,22 @@ export const assignClients = async (
   const assigned: FiredAlertWithRecord[] = [];
 
   for (const each of fired) {
-    const client =
-      taggedClient(each.record) ??
-      // oxlint-disable-next-line no-await-in-loop -- a campaign lookup is memoised, so later records reuse it.
-      (await clientOf(each.record));
+    let client = taggedClient(each.record);
+    let { alert } = each;
 
-    assigned.push({ ...each, alert: withClient(each.alert, client) });
+    if (client === undefined) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- a campaign lookup is memoised, so later records reuse it.
+        client = await clientOf(each.record);
+      } catch {
+        // Alerting never fails the read and never guesses: a failed lookup
+        // leaves the alert with no client, not even one its rule named.
+        const { client: unconfirmed, ...unrouted } = alert;
+        alert = unrouted;
+      }
+    }
+
+    assigned.push({ ...each, alert: withClient(alert, client) });
   }
 
   return assigned;

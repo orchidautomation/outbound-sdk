@@ -288,27 +288,96 @@ test("clients.of refuses a string that is not a ref, and passes on a failed look
   });
 });
 
-test("a failed client lookup fails the read, and nothing is notified unrouted", async () => {
+// Two leads in two campaigns, and a `campaigns.get` that fails for the first
+// campaign as many times as asked.
+const flaky = (failures: number) => {
+  const base = memory({
+    data: {
+      ...data,
+      leads: [
+        ...data.leads,
+        { campaignId: "c2", email: "q@x.example.com", id: "l2" },
+      ],
+    },
+    workspaceId: "agency",
+  });
+
+  let left = failures;
+
+  return {
+    ...base,
+    getCampaign: (...args: Parameters<typeof base.getCampaign>) => {
+      if (args[0].endsWith("c1") && left > 0) {
+        left -= 1;
+
+        return Promise.reject(new Error("lookup down"));
+      }
+
+      return base.getCampaign(...args);
+    },
+  };
+};
+
+// Leads only, so the `campaigns.get` lookups fire nothing. It names a client
+// of its own, which must not stand in for one that could not be looked up.
+const everyLead: AlertRule = {
+  check: (record) =>
+    "email" in record
+      ? {
+          client: "Initech",
+          message: "seen",
+          rule: "seen",
+          subject: record.ref,
+          threshold: null,
+          value: null,
+        }
+      : null,
+  name: "seen",
+};
+
+const watched = (failures: number) => {
   const fired: Alert[] = [];
-  const base = adapter();
 
   const outbound = createOutbound({
-    adapter: {
-      ...base,
-      getCampaign: () => Promise.reject(new Error("lookup down")),
-    },
+    adapter: flaky(failures),
     plugins: [
       clients({ rules: RULES }),
       alerts({
         notify: (found) => {
           fired.push(...found);
         },
-        rules: [everyRecord],
+        rules: [everyLead],
       }),
     ],
   });
 
+  return { fired, outbound };
+};
+
+test("an alert whose client lookup fails is sent without one, and the others keep theirs", async () => {
+  const { fired, outbound } = watched(1);
+
+  const page = await outbound.leads.list();
+  await outbound.alerts.flush();
+
+  assert.equal(page.items.length, 2);
+  assert.deepEqual(routed(fired), [
+    ["memory:agency:l1", undefined],
+    ["memory:agency:l2", "Globex"],
+  ]);
+  assert.ok(fired[0]);
+  assert.equal(Object.hasOwn(fired[0], "client"), false);
+});
+
+test("a lookup that keeps failing fails the read in clients(), and the alerts are still sent", async () => {
+  const { fired, outbound } = watched(Number.POSITIVE_INFINITY);
+
+  // `clients()` cannot tag the lead, so it fails the read, with or without alerts.
   await assert.rejects(outbound.leads.list());
   await outbound.alerts.flush();
-  assert.deepEqual(fired, []);
+
+  assert.deepEqual(routed(fired), [
+    ["memory:agency:l1", undefined],
+    ["memory:agency:l2", "Globex"],
+  ]);
 });
