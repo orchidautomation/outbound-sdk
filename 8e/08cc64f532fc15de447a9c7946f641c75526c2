@@ -1,0 +1,22 @@
+packages/outbound-sdk/test/linkedin-profile-key.test.ts
+  s_2a08037aaf5627::t_1fc5a63d17284c 134-158
+packages/outbound-sdk/src/internal/url.ts
+  s_2a08037aaf5627::t_1fc5a63d17284c 42-47,49-50,52-56,58
+  s_2a08037aaf5627::t_d90235643a202c 48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8e08cc64f532fc15de447a9c7946f641c75526c2",
+  "prompts": {},
+  "sessions": {
+    "s_2a08037aaf5627": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bfc7e696-8466-4766-81cb-dfd2bb3a4dfa",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
