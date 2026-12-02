@@ -4,6 +4,8 @@ import type { Context } from "./context.ts";
 
 export type Status = "pass" | "fail" | "skip";
 
+export type CaseStatus = Status | "known";
+
 /** Ground truth for the agent tasks: counts and flags only, never a person. */
 export type Truth = Readonly<Record<string, number | boolean | string | null>>;
 

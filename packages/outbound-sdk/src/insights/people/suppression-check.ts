@@ -338,14 +338,19 @@ const findingOf = (
   violations: readonly SuppressionViolation[],
   campaigns: number,
   gaps: readonly Gap[],
-  noneInStatuses: string | null
+  noneInStatuses: string | null,
+  unmatched: string | null
 ): string => {
   // Nothing was checked, and the reason says why.
   if (noneInStatuses !== null) {
     return noneInStatuses;
   }
 
-  const incomplete = gapsSentence(gaps);
+  const reasons = [gapsSentence(gaps), unmatched].filter(
+    (reason): reason is string => reason !== null
+  );
+
+  const incomplete = reasons.length === 0 ? null : reasons.join(" ");
   const inCampaigns = new Set(violations.map((each) => each.campaign)).size;
 
   const found = `${plural(violations.length, "lead still being sent to is", "leads still being sent to are")} on the block list, in ${plural(inCampaigns, "campaign")}`;
@@ -457,7 +462,8 @@ export const suppressionCheck = defineInsight({
         violations,
         campaigns.length,
         gaps,
-        listedCampaigns.noneInStatuses
+        listedCampaigns.noneInStatuses,
+        unmatched
       ),
       byCampaign: byCampaign.toSorted(
         (left, right) =>
