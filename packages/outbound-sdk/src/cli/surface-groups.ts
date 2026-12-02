@@ -121,7 +121,7 @@ export const GROUPS: readonly Group[] = [
     by: "view",
     default: ["summary"],
     description:
-      "One person or company across campaigns and channels. view summary: each campaign they are in, messages sent, replies, steps replied to and interest label, from a lead ref, email, LinkedIn URL or person. view timeline: every record sharing their email or LinkedIn profile and one message timeline. view account: everyone at a company, from a domain. Records link by exact identifier only. Under redact a view that needs identifiers answers with the masked summary.",
+      "One person or company across campaigns and channels. view summary: each campaign they are in, messages sent, replies, steps replied to and interest label, from a lead ref, email, LinkedIn URL or person. view timeline: every record sharing their email or LinkedIn profile and one message timeline. view account: everyone at a company, from a domain. Records link by exact identifier only.",
     members: [
       { key: "summary", tool: "person_summary" },
       { key: "timeline", tool: "cross_channel_lead" },

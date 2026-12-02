@@ -10,7 +10,7 @@ import type { ThrottleTotal } from "./progress.ts";
 import { serveStdio } from "./stdio.ts";
 import { didYouMean } from "./suggest.ts";
 import { GROUPS, RENAMED } from "./surface-groups.ts";
-import { toolCallScope } from "./tool-call.ts";
+import { MAX_TIMER_MS, toolCallScope } from "./tool-call.ts";
 import { packageVersion } from "./version.ts";
 
 /** The tools `--tools` names, or `undefined` without it: every tool. */
@@ -62,11 +62,12 @@ export const memberNames = (
 /** `--time-budget`, in whole seconds. */
 const secondsFlag = (value: string): number => {
   const seconds = Number(value);
+  const maximum = Math.floor(MAX_TIMER_MS / 1000);
 
-  if (!Number.isInteger(seconds) || seconds < 1) {
+  if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > maximum) {
     throw new OutboundError(
       "Invalid",
-      `--time-budget takes a positive whole number of seconds, not "${value}"`
+      `--time-budget takes a positive whole number of seconds up to ${maximum}, not "${value}"`
     );
   }
 

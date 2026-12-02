@@ -168,24 +168,29 @@ export const listedTools = async (
 ): Promise<Catalog & { readonly surface: Surface }> => {
   const caps = insightToolCaps(flags, false);
   const found = await catalog(outbound, caps);
+  const redact = outbound.plugins.some((plugin) => plugin.name === "redact");
 
-  const surface = sharpen(found.tools, {
-    maxRequests: caps.maxRequestsPerToolCall,
-    members: () =>
-      Promise.resolve(
-        found.members.map((member) => ({
-          provider: member.provider,
-          tools: async () => {
-            const served = await offerOn(member, caps);
+  const surface = sharpen(
+    found.tools,
+    {
+      maxRequests: caps.maxRequestsPerToolCall,
+      members: () =>
+        Promise.resolve(
+          found.members.map((member) => ({
+            provider: member.provider,
+            tools: async () => {
+              const served = await offerOn(member, caps);
 
-            return served.tools;
-          },
-          workspaceId: member.workspaceId,
-        }))
-      ),
-    provider: outbound.provider,
-    workspaceId: outbound.workspaceId,
-  });
+              return served.tools;
+            },
+            workspaceId: member.workspaceId,
+          }))
+        ),
+      provider: outbound.provider,
+      workspaceId: outbound.workspaceId,
+    },
+    redact
+  );
 
   return { ...found, surface };
 };

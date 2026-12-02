@@ -534,6 +534,13 @@ test("the MCP server lists read-only tools and runs one", async () => {
     )
   );
 
+  await mcp.handle({
+    id: "init",
+    jsonrpc: "2.0",
+    method: "initialize",
+    params: { protocolVersion: "2025-06-18" },
+  });
+
   const call = await mcp.handle({
     id: "b",
     jsonrpc: "2.0",
@@ -549,8 +556,9 @@ test("the MCP server lists read-only tools and runs one", async () => {
 
   assert.equal(result.isError, false);
   assert.equal(result.structuredContent.ok, true);
+  assert.equal(result.content.length, 2);
   assert.deepEqual(
-    JSON.parse(result.content[0]?.text ?? ""),
+    JSON.parse(result.content[1]?.text ?? ""),
     result.structuredContent
   );
 
@@ -568,6 +576,78 @@ test("the MCP server lists read-only tools and runs one", async () => {
     resultOf<{ isError: boolean }>(failed).isError,
     true,
     "a tool failure is a result, not a protocol error"
+  );
+});
+
+test("unknown tool names cannot read inherited properties from the reason map", async () => {
+  const mcp = createMcpServer(createOutbound({ adapter: adapter() }), {
+    leftOut: {},
+  });
+
+  for (const name of ["__proto__", "constructor", "toString"]) {
+    const response = await mcp.handle({
+      id: name,
+      jsonrpc: "2.0",
+      method: "tools/call",
+      params: { arguments: {}, name },
+    });
+
+    assert.ok(response !== undefined && "error" in response);
+
+    assert.equal(
+      (response.error as { message: string }).message,
+      `Unknown tool: ${name}`
+    );
+  }
+});
+
+test("a pre-structured protocol still gets JSON text, and modern clients get it beside the summary", async () => {
+  const mcp = server();
+
+  const call = {
+    id: 2,
+    jsonrpc: "2.0",
+    method: "tools/call",
+    params: { arguments: { status: "active" }, name: "campaigns" },
+  };
+
+  const legacy = await mcp.handle({
+    id: 1,
+    jsonrpc: "2.0",
+    method: "initialize",
+    params: { protocolVersion: "2024-11-05" },
+  });
+
+  const beforeStructured = await mcp.handle(call);
+
+  const legacyResult = resultOf<{
+    content: { text: string }[];
+    structuredContent: { ok: boolean };
+  }>(beforeStructured);
+
+  assert.equal(legacy?.result !== undefined, true);
+  assert.deepEqual(
+    JSON.parse(legacyResult.content[0]?.text ?? ""),
+    legacyResult.structuredContent
+  );
+  assert.equal(legacyResult.content.length, 1);
+
+  await mcp.handle({
+    id: 3,
+    jsonrpc: "2.0",
+    method: "initialize",
+    params: { protocolVersion: "2025-06-18" },
+  });
+
+  const modern = resultOf<{
+    content: { text: string }[];
+    structuredContent: { ok: boolean };
+  }>(await mcp.handle({ ...call, id: 4 }));
+
+  assert.equal(modern.content.length, 2);
+  assert.deepEqual(
+    JSON.parse(modern.content[1]?.text ?? ""),
+    modern.structuredContent
   );
 });
 

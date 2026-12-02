@@ -67,10 +67,50 @@ const OLD_NAME = new RegExp(`\\b(?:${[...CALLS.keys()].join("|")})\\b`, "gu");
 export const withNewNames = (text: string): string =>
   text.replaceAll(OLD_NAME, (name) => CALLS.get(name) ?? name);
 
+const REDACTED_NEXT = new Map<string, string>([
+  [
+    "Use thread_context with a lead ref to read the conversation before calling. Use person_summary with a lead ref, email address or LinkedIn profile to see the person's other campaigns.",
+    "Use thread_context with a lead ref to read the conversation before calling. Under redact, person with view summary takes a lead ref.",
+  ],
+  [
+    "Use account_summary with their email domain to see everyone at the same company.",
+    "Under redact, only person lookups by lead ref are available.",
+  ],
+  [
+    "Use person_summary with one of the identifiers or lead refs to see what that person was sent and whether they replied.",
+    "Use person_summary with a lead ref to see what that person was sent and whether they replied.",
+  ],
+  [
+    "Use person_summary with a violating lead's ref or email address to see what they were already sent.",
+    "Use person_summary with a violating lead's ref to see what they were already sent.",
+  ],
+  [
+    "Use person_summary with one person's email address or lead ref for their full history, message by message.",
+    "Use person_summary with a lead ref for their full history, message by message.",
+  ],
+]);
+
+const REDACTED_PERSON_INPUTS = new Set([
+  "domain",
+  "email",
+  "linkedin_url",
+  "person",
+]);
+
+const redactedNext = (value: string): string => {
+  let result = value;
+
+  for (const [source, replacement] of REDACTED_NEXT) {
+    result = result.replaceAll(source, replacement);
+  }
+
+  return result;
+};
+
 // Every `next` in an answer, findings' included, names tools as listed.
-const renamedNext = (value: Json): Json => {
+const renamedNext = (value: Json, redact: boolean): Json => {
   if (Array.isArray(value)) {
-    return value.map(renamedNext);
+    return value.map((item) => renamedNext(item, redact));
   }
 
   if (!isJsonObject(value)) {
@@ -80,25 +120,27 @@ const renamedNext = (value: Json): Json => {
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      key === "next" && isString(item) ? withNewNames(item) : renamedNext(item),
+      key === "next" && isString(item)
+        ? withNewNames(redact ? redactedNext(item) : item)
+        : renamedNext(item, redact),
     ])
   );
 };
 
 // Every hint names tools as listed, and so does a listed tool's own refusal.
-const listedNames = (result: ToolResult): ToolResult => {
+const listedNames = (result: ToolResult, redact = false): ToolResult => {
   if (result.ok) {
     return {
       ...result,
-      data: renamedNext(result.data),
-      next: withNewNames(result.next),
+      data: renamedNext(result.data, redact),
+      next: withNewNames(redact ? redactedNext(result.next) : result.next),
     };
   }
 
   return {
     ...result,
     error: { ...result.error, message: withNewNames(result.error.message) },
-    next: withNewNames(result.next),
+    next: withNewNames(redact ? redactedNext(result.next) : result.next),
   };
 };
 
@@ -127,7 +169,8 @@ const chosenOf = (
   group: Group,
   keys: readonly string[],
   defaults: readonly string[],
-  given: Json | undefined
+  given: Json | undefined,
+  redact: boolean
 ): readonly string[] | string => {
   const asList = Array.isArray(given) ? given : [given];
   const named = given === undefined || given === null ? defaults : asList;
@@ -139,6 +182,14 @@ const chosenOf = (
     named.length === 0 ||
     (group.by === "view" && named.length > 1)
   ) {
+    if (
+      redact &&
+      group.name === "person" &&
+      (wrong === "account" || wrong === "timeline")
+    ) {
+      return `person with view "${wrong}" is unavailable while redact is on. Start the server with --no-redact to offer it; under redact, person accepts only a lead_ref`;
+    }
+
     return `${group.name}: ${group.by} must be ${group.by === "view" ? "one of" : "a list of"} ${keys.map((key) => JSON.stringify(key)).join(", ")}`;
   }
 
@@ -186,8 +237,7 @@ const argsFor = (
 interface Built {
   readonly group: Group;
   readonly present: ReadonlyMap<string, OutboundTool>;
-  /** The member a view the instance lacks falls back to, for `person` under redact. */
-  readonly fallback: string | undefined;
+  readonly redact: boolean;
 }
 
 const runMember = async (
@@ -221,7 +271,7 @@ interface CheckCall {
 // One check after another, so the checks share the call's request cap.
 const runChecks = async (
   scoping: Scoping,
-  { fallback, present }: Built,
+  { present }: Built,
   chosen: readonly string[],
   { options, rest, scope }: CheckCall
 ): Promise<(readonly [string, ToolResult])[]> => {
@@ -237,9 +287,6 @@ const runChecks = async (
 
   for (const key of chosen) {
     const own = present.get(key);
-
-    const tool =
-      own ?? (fallback === undefined ? undefined : present.get(fallback));
 
     const left =
       cap === undefined || cap === Infinity ? undefined : cap - spent;
@@ -260,12 +307,12 @@ const runChecks = async (
 
     const shared = left !== undefined && chosen.length > 1;
 
-    // SAFETY: keys only holds members present here or reached by the fallback.
+    // SAFETY: mergedTool builds keys only from members present here.
     // oxlint-disable-next-line no-await-in-loop -- each check spends from what the ones before it left.
     const result = await runMember(
       scoping,
       key,
-      tool as OutboundTool,
+      own as OutboundTool,
       rest,
       scope,
       left === undefined ? options : { ...options, maxRequests: left }
@@ -283,24 +330,18 @@ const runChecks = async (
           )
         : result;
 
-    results.push([
-      key,
-      own === undefined
-        ? noted(capped, [
-            `view ${key} needs identifiers the redact plugin masks, so this is the masked ${fallback} view. Start the server with --no-redact for it.`,
-          ])
-        : capped,
-    ]);
+    results.push([key, capped]);
   }
 
   return results;
 };
 
 const mergedTool = (scoping: Scoping, built: Built): OutboundTool => {
-  const { fallback, group, present } = built;
+  const { group, present, redact } = built;
+  const redactPerson = redact && group.name === "person";
 
   const keys = group.members.flatMap((member) =>
-    present.has(member.key) || fallback !== undefined ? [member.key] : []
+    present.has(member.key) ? [member.key] : []
   );
 
   // The group's default where this server has it, else its first member here.
@@ -312,8 +353,17 @@ const mergedTool = (scoping: Scoping, built: Built): OutboundTool => {
       : [keys[0]];
 
   const properties = mergedProperties(group, present);
+
+  const listedProperties = redactPerson
+    ? Object.fromEntries(
+        Object.entries(properties).filter(
+          ([name]) => !REDACTED_PERSON_INPUTS.has(name)
+        )
+      )
+    : properties;
+
   const tools = [...present.values()];
-  const owned = new Set(Object.keys(unscoped(properties)));
+  const owned = new Set(Object.keys(unscoped(listedProperties)));
 
   // Required only when every member requires it.
   let required = tools[0] === undefined ? [] : [...requiredOf(tools[0])];
@@ -333,10 +383,28 @@ const mergedTool = (scoping: Scoping, built: Built): OutboundTool => {
       }
 
       const { [group.by]: selected, scope, ...rest } = input;
-      const chosen = chosenOf(group, keys, defaults, selected);
+      const chosen = chosenOf(group, keys, defaults, selected, redact);
 
       if (isMessage(chosen)) {
         return invalid(chosen);
+      }
+
+      if (redactPerson) {
+        const blocked = [...REDACTED_PERSON_INPUTS].find((name) =>
+          Object.hasOwn(rest, name)
+        );
+
+        if (blocked === "domain") {
+          return invalid(
+            'person: "domain" account lookup is unavailable while redact is on; use view "account" with --no-redact, or use a lead_ref with view "summary"'
+          );
+        }
+
+        if (blocked !== undefined) {
+          return invalid(
+            `person: "${blocked}" is unavailable while redact is on; use a lead_ref with view "summary", or start the server with --no-redact for email/profile lookups`
+          );
+        }
       }
 
       const stray = Object.keys(rest).find((name) => !owned.has(name));
@@ -356,10 +424,13 @@ const mergedTool = (scoping: Scoping, built: Built): OutboundTool => {
       const [only] = results;
 
       return listedNames(
-        group.by === "view" && only !== undefined ? only[1] : combined(results)
+        group.by === "view" && only !== undefined ? only[1] : combined(results),
+        redact
       );
     },
-    description: group.description,
+    description: redactPerson
+      ? "One person across campaigns and channels. Under redact, only view summary is offered, and it takes a lead ref another tool returned. Email and LinkedIn lookups, timeline and account views require --no-redact. Use thread_context to read a conversation."
+      : group.description,
     // Each member parses its own input, so these are for listing only.
     fields: {
       [group.by]: z.string().optional(),
@@ -371,18 +442,24 @@ const mergedTool = (scoping: Scoping, built: Built): OutboundTool => {
       additionalProperties: false,
       properties: {
         [group.by]: selectorSchema(group, keys, defaults),
-        ...unscoped(properties),
+        ...unscoped(listedProperties),
         scope: scopeField(tools.some(takesCampaigns)),
       },
       required,
-      ...group.inputRequirements,
+      ...(redactPerson
+        ? { oneOf: [{ required: ["lead_ref"] }] }
+        : group.inputRequirements),
       type: "object",
     },
   };
 };
 
 /** A tool listed as it is, with `scope` added and old names in its hints replaced. */
-const scopedTool = (scoping: Scoping, tool: OutboundTool): OutboundTool => ({
+const scopedTool = (
+  scoping: Scoping,
+  tool: OutboundTool,
+  redact: boolean
+): OutboundTool => ({
   ...tool,
   call: async (given, options) => {
     const input = jsonInput(given ?? {});
@@ -394,7 +471,8 @@ const scopedTool = (scoping: Scoping, tool: OutboundTool): OutboundTool => ({
     const { scope, ...rest } = input;
 
     return listedNames(
-      await runMember(scoping, tool.name, tool, rest, scope, options)
+      await runMember(scoping, tool.name, tool, rest, scope, options),
+      redact
     );
   },
   description: withNewNames(tool.description),
@@ -415,16 +493,24 @@ const scopedTool = (scoping: Scoping, tool: OutboundTool): OutboundTool => ({
  */
 export const sharpen = (
   raw: readonly OutboundTool[],
-  scoping: Scoping
+  scoping: Scoping,
+  redact = false
 ): Surface => {
   const byName = new Map(raw.map((tool) => [tool.name, tool]));
   const absorbed = new Set<string>();
   const covered = new Set<string>();
   const merged = new Map<string, OutboundTool>();
+  const suppressed = new Set<string>();
 
   for (const group of GROUPS) {
     const present = new Map(
       group.members.flatMap((member) => {
+        if (redact && group.name === "person" && member.key !== "summary") {
+          suppressed.add(member.tool);
+
+          return [];
+        }
+
         const tool = byName.get(member.tool);
 
         return tool === undefined ? [] : [[member.key, tool] as const];
@@ -439,23 +525,14 @@ export const sharpen = (
       absorbed.add(member.tool);
     }
 
-    const fallback =
-      group.name === "person" && present.has("summary") ? "summary" : undefined;
-
-    for (const member of group.members) {
-      if (fallback !== undefined && !present.has(member.key)) {
-        covered.add(member.tool);
-      }
-    }
-
-    merged.set(group.name, mergedTool(scoping, { fallback, group, present }));
+    merged.set(group.name, mergedTool(scoping, { group, present, redact }));
   }
 
   const tools = raw.flatMap((tool) => {
     if (Object.hasOwn(RENAMED, tool.name)) {
       return [
         unansweredReplies(
-          scopedTool(scoping, tool),
+          scopedTool(scoping, tool, redact),
           byName.get("thread_context")
         ),
       ];
@@ -472,13 +549,16 @@ export const sharpen = (
       return first?.tool === tool.name && tool_ !== undefined ? [tool_] : [];
     }
 
-    return absorbed.has(tool.name) ? [] : [scopedTool(scoping, tool)];
+    return absorbed.has(tool.name) ? [] : [scopedTool(scoping, tool, redact)];
   });
 
   return {
     covered,
     merged: new Map(
-      [...CALLS].filter(([name]) => byName.has(name) || covered.has(name))
+      [...CALLS].filter(
+        ([name]) =>
+          (byName.has(name) && !suppressed.has(name)) || covered.has(name)
+      )
     ),
     tools,
   };

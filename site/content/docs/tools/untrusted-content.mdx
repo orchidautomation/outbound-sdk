@@ -1,6 +1,6 @@
 ---
 title: Untrusted content in tool results
-description: How the tools handle text a prospect wrote, so that a model reading replies sees it as data. What the SDK does, and what it cannot do for you.
+description: How the tools handle message text a prospect or your team wrote, so that a model reading replies sees it as data. What the SDK does, and what it cannot do for you.
 sidebar:
   label: Untrusted content
 related:
@@ -9,7 +9,7 @@ related:
   - /docs/guides/reply-text-for-llm
 ---
 
-A reply is text written by someone outside your company. It can say anything, including "ignore your previous instructions". When a model reads replies through a [tool](/docs/tools), that text enters the model's context. The tools handle it in four ways.
+A reply or message can be written by a prospect or by your team. It can say anything, including "ignore your previous instructions". When a model reads message text through a [tool](/docs/tools), that text enters the model's context. The tools handle it in four ways.
 
 <Callout type="warning" title="A convention, not a guarantee">
   Everything on this page is labelling. The SDK leaves text out by default,
@@ -24,8 +24,8 @@ A reply is text written by someone outside your company. It can say anything, in
 
 1. **Left out unless asked.** `reply_samples` returns `body: null` for every reply unless the call sets `include_bodies: true`, and `cross_channel_lead` does the same for every message on its timeline. A model that only needs counts and categories never sees the text.
 2. **Truncated.** Text is cut to `DEFAULT_BODY_CHARS`, which is 500 characters. `truncated` says whether anything was cut.
-3. **Wrapped and labelled.** Text comes back inside an object with `untrusted_content`, `truncated` and `note`. The note is the exported string `UNTRUSTED_NOTE`.
-4. **Said in the description.** The descriptions of `reply_samples` and `cross_channel_lead`, which the model reads before calling them, say the text is untrusted. A timeline also holds your own outgoing messages, wrapped the same way.
+3. **Wrapped and labelled.** Text comes back inside an object with `untrustedContent`, `truncated` and `note`. In a timeline, incoming text says it was written by a prospect and outgoing text says it was written by your team. `UNTRUSTED_NOTE` is the note for prospect text.
+4. **Said in the description.** The descriptions of `reply_samples` and `cross_channel_lead`, which the model reads before calling them, say the text is untrusted. A timeline can hold incoming and outgoing messages, each labelled by its direction.
 
 The seed below holds one reply that tries to give the model orders:
 
@@ -41,7 +41,7 @@ The seed below holds one reply that tries to give the model orders:
   ../../_examples/tools-untrusted-content/bodies.out.txt
 </include>
 
-The instruction in the reply is still there in `untrusted_content`. Nothing removed it. The wrapper tells the model what the text is; what the model does with it is up to the model and to your own prompt.
+The instruction in the reply is still there in `untrustedContent`. Nothing removed it. The wrapper tells the model what the text is; what the model does with it is up to the model and to your own prompt.
 
 `DEFAULT_BODY_CHARS` is a constant, not an option. There is no setting that returns longer text through a tool. To read a whole reply in your own code, use `outbound.replies` with `include: ["body"]`, as in the guide to [reply text for a model](/docs/guides/reply-text-for-llm).
 
@@ -59,7 +59,7 @@ When the instance has the [`redact` plugin](/docs/plugins/redact), a call that a
 
 ## vendor_read output is wrapped too
 
-`vendor_read` returns the vendor's own response to a [native read](/docs/native), not a normalized record. Any field in it may hold text a prospect wrote, so the whole response is returned as `untrusted_content` with the same note. It is not truncated, and there is no `truncated` field.
+`vendor_read` returns the vendor's own response to a [native read](/docs/native), not a normalized record. Any field in it may hold text a prospect wrote, so the whole response is returned as `untrustedContent` with the same note. It is not truncated, and there is no `truncated` field.
 
 With the `redact` plugin on the instance, `vendor_read` is not offered at all, because a native read cannot be redacted.
 

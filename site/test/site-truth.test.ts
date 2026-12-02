@@ -295,3 +295,24 @@ test("Eve guidance matches the actual memory tool result fields", async () => {
   assert.match(weekly, /`meta\.notes`/u);
   assert.doesNotMatch(weekly, /(?<!meta\.)`(?:complete|notes)`/u);
 });
+
+test("MCP and untrusted-content docs match the current output contract", () => {
+  const mcp = read("site/content/docs/cli/mcp.mdx");
+  const guide = read("site/content/docs/guides/mcp-server.mdx");
+  const untrusted = read("site/content/docs/tools/untrusted-content.mdx");
+
+  assert.match(mcp, /two `content` text blocks/u);
+  assert.match(mcp, /capped at 25,000 characters/u);
+  assert.match(mcp, /Pages default to 25 items, max 50/u);
+  assert.doesNotMatch(
+    mcp,
+    /whole result as JSON text to a client on a protocol older/u
+  );
+  assert.match(
+    guide,
+    /progress notifications and accepts cancellation notifications/u
+  );
+  assert.match(untrusted, /`untrustedContent`/u);
+  assert.match(untrusted, /outgoing text says it was written by your team/u);
+  assert.doesNotMatch(untrusted, /`untrusted_content`/u);
+});
