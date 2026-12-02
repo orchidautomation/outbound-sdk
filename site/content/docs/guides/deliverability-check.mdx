@@ -56,9 +56,10 @@ How the two insights judge:
   ../../_examples/deliverability-check/run.ts
 </include>
 
-Three things to know before you wire `notify` to a pager:
+Four things to know before you wire `notify` to a pager:
 
 - **It is called per read, so the same alert can arrive twice in one run.** Above, the disconnected mailbox fired once when `domainHealth` listed the senders and again when `bounceWatch` listed the senders of the campaign over the threshold. Deduplicate by `rule` and `subject`, or pass `dedupe: memoryAlertDedupe()` to `alerts`, which does that for as long as the instance lives.
+- **A read returns before `notify` has run.** In a cron route, `await outbound.alerts.flush()` before the handler returns (or `waitUntil(outbound.alerts.flush())`), or the runtime can stop with the alert unsent. With `dedupe`, a notifier that fails is retried on the next run.
 - **The SDK stores nothing, so it does not remember yesterday.** A sender that stays disconnected alerts on every run. If you want "only when it changes", keep the last set of alerts in your own store and compare.
 - **The rules are separate from the insights' thresholds.** `bounceRateAbove(0.03, { minSent: 100 })` looks at any stats row a read returns, for a campaign or a sender. `bounceWatch({ max_bounce_rate })` decides what the summary lists. Set both.
 
