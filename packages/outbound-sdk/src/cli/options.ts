@@ -2,6 +2,7 @@
 // each command's own list (see `checkFlags` in commands.ts).
 
 export const OPTIONS = {
+  agent: { type: "string" },
   bodies: { type: "boolean" },
   by: { type: "string" },
   cache: { type: "string" },
@@ -13,15 +14,19 @@ export const OPTIONS = {
   compact: { type: "boolean" },
   config: { type: "string" },
   cursor: { type: "string" },
+  "dry-run": { type: "boolean" },
+  force: { type: "boolean" },
   from: { type: "string" },
   help: { short: "h", type: "boolean" },
   "include-inbox": { type: "boolean" },
   input: { type: "string" },
+  json: { type: "boolean" },
   jsonl: { type: "boolean" },
   limit: { type: "string" },
   list: { type: "string" },
   "max-requests": { type: "string" },
   "no-redact": { type: "boolean" },
+  project: { type: "boolean" },
   provider: { type: "string" },
   raw: { type: "boolean" },
   redact: { type: "boolean" },

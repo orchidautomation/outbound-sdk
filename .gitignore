@@ -8,3 +8,4 @@ dist/
 .DS_Store
 .agent-artifacts/
 .scratch/
+packages/outbound-sdk/skills/

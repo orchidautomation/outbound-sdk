@@ -19,6 +19,7 @@ const PACKAGE = "outbound-sdk";
 
 // Commands that need no adapter and no key, with the flags each takes.
 export const STANDALONE: ReadonlyMap<string, readonly string[]> = new Map([
+  ["install", ["agent", "dry-run", "force", "json", "project"]],
   ["mcp", ["time-budget", "tools"]],
   ["providers", []],
   ["update", []],

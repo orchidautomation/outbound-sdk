@@ -1,6 +1,6 @@
 import { defineMeta } from "blume";
 
 export default defineMeta({
-  pages: ["commands", "mcp"],
+  pages: ["commands", "install", "mcp"],
   title: "CLI",
 });

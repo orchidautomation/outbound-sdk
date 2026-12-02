@@ -38,6 +38,7 @@ The output shows what the CLI does with the demo data. It does not show what a v
 | `person <email, URL or lead ref>` | Every campaign one person is in, across every tool | `runInsightByName("person_summary")` |
 | `native [name]` | Lists the vendor's [own reads](/docs/native), or runs one | `outbound.native` |
 | `mcp` | Starts the [MCP server](/docs/cli/mcp) on stdio | `createMcpServer` |
+| `install` | Sets up the skills and the MCP server in each coding agent on the `PATH`. Needs no adapter, and writes only local agent config. See [`outbound install`](/docs/cli/install). | the `claude` and `codex` CLIs |
 | `help` | The usage text. Also `--help`, `-h`, or no command. |  |
 | `version` | The installed version. Also `--version` or `-v`. Needs no adapter. | the package's `package.json` |
 | `update` | Whether npm has a newer version, and how to get it. Needs no adapter. | `npm view outbound-sdk version` |
@@ -74,6 +75,11 @@ The output shows what the CLI does with the demo data. It does not show what a v
 | `--card` | `tool`, `insight`, `person` | Print the answer as a [card](/docs/cards) in plain text, for a person to read. Not JSON and not in the envelope. |
 | `--slack-text` | `tool`, `insight`, `person` | Print the card as text in Slack's mrkdwn, ready to paste into the message composer. Not in the envelope. |
 | `--slack` | `tool`, `insight`, `person` | Print the card as a Slack message's JSON alone, `{ text, blocks }`, not in the envelope, ready for `chat.postMessage` or an incoming webhook. Pass one of `--card`, `--slack-text` and `--slack`. |
+| `--agent <claude or codex>` | `install` | Set up only this agent. Without it, every agent on the `PATH`. |
+| `--project` | `install` | Install into the current project instead of for your user. |
+| `--dry-run` | `install` | Print every change it would make, and make none. |
+| `--force` | `install` | Replace a skill folder that was changed by hand. |
+| `--json` | `install` | Print the report as JSON. |
 | `--redact`, `--no-redact` | all that need an adapter | Mask personal fields, or do not. Masking is on by default for `mcp` only. |
 | `--cache <seconds>` | all that need an adapter | Reuse an answer for this long, within this process. Each command is a new process, so only `mcp` reuses answers; a one-shot command says so on stderr. Use a store in a config file to persist. |
 | `--max-requests <n>` | all that need an adapter | The most vendor requests one command, or one MCP tool call, may make. |

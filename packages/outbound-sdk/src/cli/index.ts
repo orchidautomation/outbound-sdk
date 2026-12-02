@@ -11,6 +11,9 @@ import { COMMANDS, listProviders } from "./commands.ts";
 import { insightToolCaps, setupFor } from "./config.ts";
 import { requestCounter, valueOf, Answer } from "./envelope.ts";
 import type { Printed, RunFacts } from "./envelope.ts";
+import { machineEnv } from "./install-env.ts";
+import type { InstallSettings } from "./install-env.ts";
+import { runInstall } from "./install.ts";
 import { printAnswer, printFailure, printLine } from "./output.ts";
 import { throttleMonitor } from "./progress.ts";
 import { namedTools, serve } from "./serve.ts";
@@ -38,6 +41,8 @@ export type { ThrottleMonitor, ThrottleTotal } from "./progress.ts";
 
 export type { NpmRunner } from "./update.ts";
 
+export type { InstallSettings } from "./install-env.ts";
+
 export type { StdioOptions } from "./stdio.ts";
 
 export interface CliIo {
@@ -55,6 +60,8 @@ export interface CliIo {
   readonly npm?: ((args: readonly string[]) => Promise<string>) | undefined;
   /** Waits between `outbound update` install retries. Meant for tests. */
   readonly sleep?: ((ms: number) => Promise<void>) | undefined;
+  /** The HOME, PATH, project and skills folder `outbound install` uses. Meant for tests. */
+  readonly install?: InstallSettings | undefined;
 }
 
 /** The exit code of a command that printed its answer. */
@@ -101,6 +108,10 @@ export const run = async (
 
     if (await runSelf(name, values, io.npm ?? runNpm, io.stdout, io.sleep)) {
       return 0;
+    }
+
+    if (name === "install" && values.help !== true) {
+      return await runInstall(values, io.stdout, machineEnv(io.install));
     }
 
     if (help !== undefined) {

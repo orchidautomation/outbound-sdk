@@ -1,0 +1,5 @@
+---
+"outbound-sdk": minor
+---
+
+`outbound install` (also `npx -y outbound-sdk install`) sets up outbound-sdk in every coding agent on the `PATH`. Claude Code gets the `outbound-sdk@outbound-sdk` plugin through `claude plugin marketplace add orchidautomation/outbound-sdk` and `claude plugin install`; when the plugin cannot be installed, the skill folders are copied to `~/.claude/skills` and the server added with `claude mcp add` instead, never both. Codex gets the skill folders in `~/.agents/skills` and `codex mcp add outbound -- npx -y outbound-sdk@<version> mcp`, with `env_vars` naming the key variables to forward. Any other agent gets the steps to do it by hand. It takes `--agent`, `--project`, `--dry-run`, `--force` and `--json`, changes nothing on a second run, leaves a skill folder changed by hand and someone else's `outbound` server alone, and names the key variables that are set without reading their values. It writes only local agent config, never anything at a vendor. The package now ships the skills (`skills/`), so they match the installed version.
