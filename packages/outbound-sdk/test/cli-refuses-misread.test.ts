@@ -266,6 +266,15 @@ test("a misspelled config key is refused, so redact cannot silently be off", asy
     second.err,
     /leadField is not a config key.*Did you mean "leadFields"/u
   );
+
+  const plural = await configFile("export default { adaptersx: [] };\n");
+  const third = await cli(["leads", "--config", plural, "--compact"]);
+  assert.equal(third.code, 1);
+  assert.equal(third.json().error?.code, "Invalid");
+  assert.match(
+    third.err,
+    /adaptersx is not a config key.*Did you mean "adapters"/u
+  );
 });
 
 test("a config whose default export is not an object says so, not that it has no default", async () => {

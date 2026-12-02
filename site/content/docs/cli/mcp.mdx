@@ -81,7 +81,7 @@ The server's `instructions` end with the plugins that are on, so a model can tel
 
 ### A config file
 
-For any other plugin, or for a plugin's options, pass `--config` with the path to a file whose default export lists the plugins. `defineConfig` from `outbound-sdk/cli` returns what it is given, so an editor can check the shape.
+For any other plugin, or for a plugin's options, pass `--config` with the path to a file exported with `defineConfig` from `outbound-sdk/cli`. It returns what it is given, so an editor can check the shape. The file may select one `adapter` or an `adapters` list as well; when it does, that selection replaces environment-based adapter discovery. Do not set both keys.
 
 <include meta='title="outbound.config.ts"'>
   ../../_examples/cli-mcp/outbound.config.ts
@@ -93,7 +93,8 @@ For any other plugin, or for a plugin's options, pass `--config` with the path t
 - A `redact()` in the file replaces the default one, with the options you gave it. Setting `--no-redact` as well is refused.
 - The file may also export `rateLimitStore`, the store `createOutbound` takes. A vendor's limit covers the whole workspace, so two terminals, or the CLI and an MCP server, on one key slow each other down; with one shared store, such as [`redisRateLimitStore()`](/docs/guides/shared-rate-budget), they spend one budget instead of drawing 429s from each other.
 - The file may also export `leadFields`, the custom fields every tool reads a lead field from where the vendor's own is empty, as each adapter's `leadFields` option takes them. `{ linkedinUrl: ["linkedin_profile", "linkedin_url"] }` gives Instantly leads the LinkedIn profiles an account keeps in custom fields, so `person` with view `timeline` can link them to HeyReach. Without a config file, `OUTBOUND_LEAD_FIELDS` takes the same map as JSON.
-- A file that cannot be loaded, has no default export, or exports something other than a list of plugins and a rate limit store stops the command with exit code 1 before the server answers anything.
+- `adapter` is one already constructed adapter. `adapters` is a list; the CLI combines it so each tool call can read every configured provider and workspace. Give adapters on the same provider distinct `workspaceId` values. For example, the runnable config below uses two in-memory workspaces; replace them with the vendor adapters and keys you use.
+- A file that cannot be loaded, has no default export, or exports a misshapen adapter, plugin list, rate limit store or lead-field map stops the command with exit code 1 before the server answers anything. Unknown keys and the combination of both `adapter` and `adapters` are refused too.
 
 ### Waits on rate limits
 
