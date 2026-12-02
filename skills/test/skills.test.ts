@@ -19,6 +19,10 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 
 import { run } from "../../packages/outbound-sdk/src/cli/index.ts";
+import {
+  GROUPS,
+  RENAMED,
+} from "../../packages/outbound-sdk/src/cli/surface-groups.ts";
 import { listInsights } from "../../packages/outbound-sdk/src/insights/index.ts";
 import { TOOL_NAMES } from "../../packages/outbound-sdk/src/tools/index.ts";
 
@@ -369,15 +373,51 @@ test("every recorded output belongs to a script", () => {
   }
 });
 
+/**
+ * How `outbound mcp` and `outbound tool` name a tool or insight, as the
+ * question map writes it: the merged tool and its view or check, or the name
+ * it is listed under.
+ */
+const surfaceName = (name: string): string => {
+  for (const group of GROUPS) {
+    const member = group.members.find((each) => each.tool === name);
+
+    if (member !== undefined) {
+      const by = group.by === "view" ? "view" : "check";
+
+      return `\`${group.name}\` ${by} \`${member.key}\``;
+    }
+  }
+
+  const renamed: Readonly<Record<string, string>> = RENAMED;
+
+  return `\`${renamed[name] ?? name}\``;
+};
+
 test("the question map names every tool and insight once, and nothing else", () => {
   const map = readFileSync(
     path.join(SKILLS, "outbound-sdk-answering/references/questions.md"),
     "utf-8"
   );
 
-  const named = [...map.matchAll(/^\|[^|\n]+\| `(?<name>[a-z_]+)` \|$/gmu)].map(
-    (match) => match.groups?.name ?? ""
-  );
+  const rows = [
+    ...map.matchAll(
+      /^\| (?<question>[^|\n]+) \| (?<surface>[^|\n]+) \| `(?<name>[a-z_]+)` \|$/gmu
+    ),
+  ].map((match) => ({
+    name: match.groups?.name ?? "",
+    surface: match.groups?.surface ?? "",
+  }));
+
+  const named = rows.map((row) => row.name);
+
+  for (const row of rows) {
+    assert.equal(
+      row.surface,
+      surfaceName(row.name),
+      `the MCP and CLI name of ${row.name}`
+    );
+  }
 
   const known = [
     ...TOOL_NAMES,
