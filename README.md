@@ -4,6 +4,17 @@
 
 One small, typed, read-only TypeScript API over outbound sending tools: Instantly, Smartlead, HeyReach and EmailBison. What they share is normalized; everything else each one can report is still there through a typed native catalog, so nothing readable is dropped. It never writes to a vendor tool, stores nothing and calls no AI model.
 
+To use it from a coding agent, run one line:
+
+```sh
+npm i -g outbound-sdk && outbound install   # the CLI and the skills
+npx -y outbound-sdk install                 # or the same setup, with nothing installed globally
+```
+
+Either one sets up Claude Code and Codex with the outbound-sdk skills and the `outbound mcp` server, prints the steps for any other agent, and writes only local agent config ([what it does](https://outbound-sdk.dev/docs/cli/install)). `install` is new in 0.24.0.
+
+To use it in code, `npm install outbound-sdk`:
+
 ```ts
 import { createOutbound } from "outbound-sdk";
 import { instantly } from "outbound-sdk/instantly";
