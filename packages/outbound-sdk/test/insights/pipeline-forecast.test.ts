@@ -129,7 +129,46 @@ test("pipeline_forecast sets the pace from the days it is given, and says when m
   assert.equal(capped.data.leadsComplete, false);
   assert.equal(capped.data.remaining, 24);
   assert.match(capped.data.finding, /^At least 24 leads remain/u);
+  assert.equal(capped.data.expectedReplies.high, null);
+  assert.equal(capped.data.expectedPositive.high, null);
+  assert.doesNotMatch(capped.data.finding, /between/u);
   assert.equal(capped.meta.complete, false);
+});
+
+test("pipeline_forecast gives capped reply and positive estimates no false upper bound", async () => {
+  const leads = Array.from({ length: 30 }, (_, index) =>
+    lead(`active${index}`, "c1", "active")
+  );
+
+  const result = await single({
+    campaigns: [{ id: "c1", name: "C" }],
+    leads,
+    stats: [
+      row("c1", "2026-11-10", {
+        contacted: 100,
+        positive: 3,
+        replied: 10,
+        sent: 300,
+      }),
+    ],
+  }).insights.pipelineForecast(
+    { campaign: "memory:agency:c1", max_leads: 5 },
+    { now: Date.parse("2026-11-15T12:00:00Z") }
+  );
+
+  assert.equal(result.data.remaining, 5);
+  assert.equal(result.data.leadsComplete, false);
+  assert.deepEqual(result.data.expectedReplies, {
+    expected: 0.5,
+    high: null,
+    low: 0.276,
+  });
+  assert.equal(result.data.expectedPositive.high, null);
+  assert.equal(
+    result.data.finding,
+    "At least 5 leads remain; expect at least about 0.5 replies. This is an estimate."
+  );
+  assert.equal(result.meta.complete, false);
 });
 
 test("pipeline_forecast keeps unknowns unknown, and reports a drained campaign as zero", async () => {
@@ -360,7 +399,7 @@ test("pipeline_forecast writes one lead in the singular and leaves out a range w
 
   assert.equal(
     none.data.finding,
-    "At least 0 leads remain; expect about 0 replies. This is an estimate."
+    "At least 0 leads remain; expect at least about 0 replies. This is an estimate."
   );
 
   const one = await single({

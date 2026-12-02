@@ -181,9 +181,11 @@ const describe = (
   ].map((value) => spoken(value));
 
   // A range whose ends read the same says nothing, so it is left out.
-  const range = low === high ? "" : ` (between ${low} and ${high})`;
+  const range = complete && low !== high ? ` (between ${low} and ${high})` : "";
 
-  return `${leads}; expect about ${expected} ${noun(Number(expected), "reply", "replies")}${range}. This is an estimate.`;
+  const estimate = complete ? "about" : "at least about";
+
+  return `${leads}; expect ${estimate} ${expected} ${noun(Number(expected), "reply", "replies")}${range}. This is an estimate.`;
 };
 
 export interface ForecastOptions {
@@ -287,7 +289,12 @@ export const forecastCampaign = async (
     await readTotals(context, campaign.ref, { from: null, to: null })
   );
 
-  const expectedReplies = project(remaining, rates.replyRate);
+  const replies = project(remaining, rates.replyRate);
+  const positives = project(remaining, rates.positiveRate);
+
+  const expectedReplies = complete ? replies : { ...replies, high: null };
+
+  const expectedPositive = complete ? positives : { ...positives, high: null };
 
   return {
     ...labelOf(campaign),
@@ -299,7 +306,7 @@ export const forecastCampaign = async (
     dailyContactRate: runway.pace,
     daysLeft: runway.daysLeft,
     estimate: true,
-    expectedPositive: project(remaining, rates.positiveRate),
+    expectedPositive,
     expectedReplies,
     finding: describe({ complete, remaining, runway }, expectedReplies),
     inSequence: split.inSequence,

@@ -82,36 +82,56 @@ export const dailyRows = (scope: RowScope, body: Json): MetricRow[] => {
 export const summedRow = (scope: RowScope, rows: readonly MetricRow[]) =>
   metricRow(scope, sumCounts(rows), { evidence: "derived" });
 
+export interface UnmatchedStepStat {
+  readonly id: string | null;
+  readonly sent: number | null;
+}
+
+export interface StepRows {
+  readonly rows: MetricRow[];
+  readonly unmatched: UnmatchedStepStat[];
+}
+
 /**
- * A row per step of `sequence_step_stats`. `places` says where each step id
- * sits; a step it does not know is left out, because its place is unknown.
+ * Rows per known step of `sequence_step_stats`, plus stats whose step id is
+ * missing from the current sequence.
  */
 export const stepRows = (
   scope: RowScope,
   summary: Json | undefined,
   places: ReadonlyMap<string, StepPlace>
-): MetricRow[] =>
-  objects(field(summary, "sequence_step_stats")).flatMap((step) => {
-    const place = places.get(text(step.sequence_step_id) ?? "");
+): StepRows => {
+  const unmatched: UnmatchedStepStat[] = [];
 
-    if (place === undefined) {
-      return [];
+  const rows = objects(field(summary, "sequence_step_stats")).flatMap(
+    (step) => {
+      const stepId = text(step.sequence_step_id);
+      const place = places.get(stepId ?? "");
+
+      if (place === undefined) {
+        unmatched.push({ id: stepId, sent: count(step.sent) });
+
+        return [];
+      }
+
+      return [
+        metricRow(
+          scope,
+          {
+            ...emptyCounts(),
+            bounced: count(step.bounced),
+            contacted: count(step.leads_contacted),
+            opened: count(step.unique_opens),
+            positive: count(step.interested),
+            replied: count(step.unique_replies),
+            sent: count(step.sent),
+            unsubscribed: count(step.unsubscribed),
+          },
+          { stepIndex: place.stepIndex, variantKey: place.variantKey }
+        ),
+      ];
     }
+  );
 
-    return [
-      metricRow(
-        scope,
-        {
-          ...emptyCounts(),
-          bounced: count(step.bounced),
-          contacted: count(step.leads_contacted),
-          opened: count(step.unique_opens),
-          positive: count(step.interested),
-          replied: count(step.unique_replies),
-          sent: count(step.sent),
-          unsubscribed: count(step.unsubscribed),
-        },
-        { stepIndex: place.stepIndex, variantKey: place.variantKey }
-      ),
-    ];
-  });
+  return { rows, unmatched };
+};

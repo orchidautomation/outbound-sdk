@@ -19,7 +19,7 @@ const SENT = [
   // The outage.
   ["2026-11-10", 50, 1],
   ["2026-11-11", 100, 2],
-  // 11-12 has no row: no data, not zero sends.
+  // 11-12 has no row, so it is inferred as zero from the earlier baseline.
   ["2026-11-13", 99, 30],
 ] as const;
 
@@ -58,18 +58,41 @@ test("anomalies returns the days that broke from their baseline, newest first, a
   assert.equal(result.data.threshold, 2.5);
   assert.deepEqual(result.data.anomalies, [
     {
-      // Baseline 11-06 to 11-11 (11-12 has no data): 1, 2, 1, 2, 1, 2. Mean 1.5,
-      // deviation sqrt(6 x 0.25 / 5) = 0.5477; z = 28.5 / 0.5477 = 52.03.
-      baselineMean: 1.5,
-      baselinePoints: 6,
+      // Baseline 11-06 to 11-12 includes the inferred zero on 11-12: 1, 2, 1, 2, 1, 2, 0.
+      baselineMean: 1.2857,
+      baselinePoints: 7,
       date: "2026-11-13",
       direction: "above",
       finding:
-        "positive was 30 on 2026-11-13, against an average of 1.5 over the 6 days with data before it (z = 52).",
+        "positive was 30 on 2026-11-13, against an average of 1.3 over the 7 earlier baseline points (z = 38).",
       judgedBy: "z_score",
       metric: "positive",
       value: 30,
-      zScore: 52.0336,
+      zScore: 37.9854,
+    },
+    {
+      baselineMean: 5,
+      baselinePoints: 7,
+      date: "2026-11-12",
+      direction: "below",
+      finding:
+        "replied was 0 on 2026-11-12, against 5 on each of the 7 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
+      judgedBy: "flat_baseline",
+      metric: "replied",
+      value: 0,
+      zScore: null,
+    },
+    {
+      baselineMean: 100.1667,
+      baselinePoints: 6,
+      date: "2026-11-12",
+      direction: "below",
+      finding:
+        "sent was 0 on 2026-11-12, against an average of 100.2 over the 6 earlier baseline points (z = -39.1).",
+      judgedBy: "z_score",
+      metric: "sent",
+      value: 0,
+      zScore: -39.0887,
     },
     {
       // Baseline 11-03 to 11-09: 102, 98, 100, 104, 96, 100, 101. Mean 100.1429,
@@ -79,7 +102,7 @@ test("anomalies returns the days that broke from their baseline, newest first, a
       date: "2026-11-10",
       direction: "below",
       finding:
-        "sent was 50 on 2026-11-10, against an average of 100.1 over the 7 days with data before it (z = -19.2).",
+        "sent was 50 on 2026-11-10, against an average of 100.1 over the 7 earlier baseline points (z = -19.2).",
       judgedBy: "z_score",
       metric: "sent",
       value: 50,
@@ -88,14 +111,14 @@ test("anomalies returns the days that broke from their baseline, newest first, a
   ]);
   assert.deepEqual(result.data.metrics, [
     {
-      daysTested: 4,
+      daysTested: 5,
       daysWithData: 4,
       metric: "sent",
       reason: null,
       testable: true,
     },
     {
-      daysTested: 4,
+      daysTested: 5,
       daysWithData: 4,
       metric: "positive",
       reason: null,
@@ -103,7 +126,7 @@ test("anomalies returns the days that broke from their baseline, newest first, a
     },
     // Replies are 5 every day: a flat baseline is tested, and nothing differs from it.
     {
-      daysTested: 4,
+      daysTested: 5,
       daysWithData: 4,
       metric: "replied",
       reason: null,
@@ -118,6 +141,7 @@ test("anomalies returns the days that broke from their baseline, newest first, a
     },
   ]);
   assert.equal(result.meta.complete, true);
+  assert.match(result.meta.notes.join("\n"), /1 checked day/u);
 });
 
 test("anomalies follows the threshold, the baseline length and the days checked", async () => {
@@ -130,7 +154,7 @@ test("anomalies follows the threshold, the baseline length and the days checked"
   );
 
   assert.deepEqual(high.data.anomalies, []);
-  assert.equal(high.data.metrics[0]?.daysTested, 4);
+  assert.equal(high.data.metrics[0]?.daysTested, 5);
 
   // The default metrics are sent, replied and bounced.
   const defaults = await outbound.insights.anomalies(
@@ -144,7 +168,11 @@ test("anomalies follows the threshold, the baseline length and the days checked"
   );
   assert.deepEqual(
     defaults.data.anomalies.map((each) => [each.metric, each.date]),
-    [["sent", "2026-11-10"]]
+    [
+      ["replied", "2026-11-12"],
+      ["sent", "2026-11-12"],
+      ["sent", "2026-11-10"],
+    ]
   );
 
   // No day has 8 earlier days of data inside a 7-day baseline.
@@ -171,7 +199,10 @@ test("anomalies follows the threshold, the baseline length and the days checked"
   );
 
   assert.deepEqual(short.data.period, { from: "2026-11-11", to: "2026-11-13" });
-  assert.deepEqual(short.data.anomalies, []);
+  assert.deepEqual(
+    short.data.anomalies.map((each) => [each.date, each.value]),
+    [["2026-11-12", 0]]
+  );
   assert.equal(short.data.metrics[0]?.daysWithData, 2);
 });
 
@@ -188,7 +219,7 @@ const FLAT: MemoryData = {
   }),
 };
 
-test("anomalies flags a break from a flat baseline on the day it happens, and says how it was judged", async () => {
+test("anomalies keeps a sustained break from a flat baseline visible, and says how it was judged", async () => {
   const result = await single(FLAT).insights.anomalies(
     {
       baseline_days: 6,
@@ -211,25 +242,28 @@ test("anomalies flags a break from a flat baseline on the day it happens, and sa
       each.direction,
     ]),
     [
-      // 11-08 is held to five 10s and one 7: mean 9.5, deviation
-      // sqrt((5 x 0.25 + 6.25) / 5) = 1.2247; z = -2.5 / 1.2247 = -2.04,
-      // inside the 2.5 threshold. So only the first day of the drop is flagged.
+      ["2026-11-13", "flat_baseline", null, "below"],
+      ["2026-11-12", "flat_baseline", null, "below"],
+      ["2026-11-11", "flat_baseline", null, "below"],
+      ["2026-11-10", "flat_baseline", null, "below"],
+      ["2026-11-09", "flat_baseline", null, "below"],
+      ["2026-11-08", "flat_baseline", null, "below"],
       ["2026-11-07", "flat_baseline", null, "below"],
     ]
   );
-  assert.deepEqual(result.data.anomalies[0], {
+  assert.deepEqual(result.data.anomalies.at(-1), {
     baselineMean: 10,
     baselinePoints: 6,
     date: "2026-11-07",
     direction: "below",
     finding:
-      "replied was 7 on 2026-11-07, against 10 on each of the 6 days with data before it (a flat baseline has no z-score: any other count is flagged).",
+      "replied was 7 on 2026-11-07, against 10 on each of the 6 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
     judgedBy: "flat_baseline",
     metric: "replied",
     value: 7,
     zScore: null,
   });
-  // 11-13 is held to six 7s: flat again, and equal, so tested and not flagged.
+  // The seven lower counts stay flagged against the preserved flat baseline.
   // Sends are 100 every day: every day is tested and none differs.
   assert.deepEqual(result.data.metrics, [
     {
@@ -277,7 +311,7 @@ test("anomalies flags a break from a flat baseline on the day it happens, and sa
   );
 });
 
-test("anomalies adds campaigns together for the workspace, so one campaign's dip can vanish", async () => {
+test("anomalies adds campaigns together for the workspace and infers a silent checked day", async () => {
   const result = await single(DATA).insights.anomalies(
     { baseline_days: 7, days: 5, metrics: ["sent"] },
     { now: NOW }
@@ -285,7 +319,11 @@ test("anomalies adds campaigns together for the workspace, so one campaign's dip
 
   assert.equal(result.data.scope, "workspace");
   // c2 sent 50 on 11-10, so the workspace sent 100 that day: nothing unusual.
-  assert.deepEqual(result.data.anomalies, []);
+  // 11-12 has no workspace row and is treated as zero against its baseline.
+  assert.deepEqual(
+    result.data.anomalies.map((each) => each.date),
+    ["2026-11-12"]
+  );
 });
 
 test("anomalies has nothing to test without data, and is refused without stats by day or the scope's stats", async () => {
@@ -367,7 +405,10 @@ test("anomalies adds the tools of a combined instance together day by day", asyn
       each.zScore,
       each.direction,
     ]),
-    [["2026-11-09", 130, 100, 11.619, "above"]]
+    [
+      ["2026-11-12", 0, 100, -39.5285, "below"],
+      ["2026-11-09", 130, 100, 11.619, "above"],
+    ]
   );
 
   const campaign = await outbound.insights.anomalies(
@@ -377,7 +418,7 @@ test("anomalies adds the tools of a combined instance together day by day", asyn
 
   assert.deepEqual(
     campaign.data.anomalies.map((each) => each.date),
-    ["2026-11-10"]
+    ["2026-11-12", "2026-11-10"]
   );
 });
 
@@ -419,4 +460,91 @@ test("anomalies does not judge a day whose count and baseline are both under min
     [["2026-11-10", 1, "z_score"]],
     "min_count 0 judges every day, as before"
   );
+});
+
+test("anomalies infers silent checked days as zero and keeps an outage out of later baselines", async () => {
+  const stats = Array.from({ length: 36 }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 9, 20 + index))
+      .toISOString()
+      .slice(0, 10);
+
+    return date < "2026-11-25"
+      ? [row("c1", date, { sent: 100 + (index % 3) })]
+      : [];
+  }).flat();
+
+  const result = await single({
+    campaigns: [{ id: "c1" }],
+    stats,
+  }).insights.anomalies(
+    {
+      baseline_days: 14,
+      campaign: "memory:agency:c1",
+      days: 10,
+      metrics: ["sent"],
+    },
+    { now: Date.parse("2026-11-30T12:00:00Z") }
+  );
+
+  assert.deepEqual(
+    result.data.anomalies.map((anomaly) => [anomaly.date, anomaly.value]),
+    [
+      ["2026-11-29", 0],
+      ["2026-11-28", 0],
+      ["2026-11-27", 0],
+      ["2026-11-26", 0],
+      ["2026-11-25", 0],
+    ]
+  );
+  assert.deepEqual(result.data.metrics[0], {
+    daysTested: 10,
+    daysWithData: 5,
+    metric: "sent",
+    reason: null,
+    testable: true,
+  });
+  assert.match(result.meta.notes.join("\n"), /5 checked days/u);
+
+  const nullDay = await single({
+    campaigns: [{ id: "c1" }],
+    stats: [...stats, row("c1", "2026-11-29", { sent: null })],
+  }).insights.anomalies(
+    {
+      baseline_days: 14,
+      campaign: "memory:agency:c1",
+      days: 10,
+      metrics: ["sent"],
+    },
+    { now: Date.parse("2026-11-30T12:00:00Z") }
+  );
+
+  assert.deepEqual(
+    nullDay.data.anomalies.map((anomaly) => anomaly.date),
+    ["2026-11-28", "2026-11-27", "2026-11-26", "2026-11-25"],
+    "a null count in a returned row stays unknown"
+  );
+  assert.equal(nullDay.data.metrics[0]?.daysWithData, 5);
+  assert.equal(nullDay.data.metrics[0]?.daysTested, 9);
+});
+
+test("anomalies does not infer zero without enough baseline points", async () => {
+  const result = await single({
+    campaigns: [{ id: "c1" }],
+    stats: [
+      row("c1", "2026-11-23", { sent: 100 }),
+      row("c1", "2026-11-24", { sent: 101 }),
+    ],
+  }).insights.anomalies(
+    {
+      baseline_days: 5,
+      campaign: "memory:agency:c1",
+      days: 5,
+      metrics: ["sent"],
+      min_baseline_points: 3,
+    },
+    { now: Date.parse("2026-11-30T12:00:00Z") }
+  );
+
+  assert.deepEqual(result.data.anomalies, []);
+  assert.equal(result.data.metrics[0]?.daysTested, 0);
 });

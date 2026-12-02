@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { MetricRow, Sequence } from "../../internal/entities.ts";
 import type { MetricCounts } from "../../internal/metrics.ts";
+import { plural } from "../../internal/numbers.ts";
 import { defineInsight } from "../define.ts";
 import { rangeFields } from "../fields.ts";
 import { refOf } from "../ref.ts";
@@ -264,9 +265,22 @@ const describe = (
     (step) => step.stepIndex > last.stepIndex && step.sent !== null
   );
 
+  const laterSent = total(later.map((step) => step.sent));
+  const laterReplies = total(later.map((step) => step.replies));
+
+  const sent =
+    laterSent === null
+      ? "an unknown number of messages"
+      : plural(laterSent, "message", "messages");
+
+  const replies =
+    laterReplies === null
+      ? "an unknown number of replies"
+      : plural(laterReplies, "reply", "replies");
+
   return later.length === 0
     ? `${lead} Every step up to ${stepLabel(last.stepIndex, length)} still earns its place.`
-    : `${lead} ${sentence(stepLabel(last.stepIndex, length))} is the last whose reply rate is reliably above the bar; the ${later.length === 1 ? "1 later step" : `${later.length} later steps`} sent ${total(later.map((step) => step.sent))} messages for ${total(later.map((step) => step.replies)) ?? "an unknown number of"} replies.`;
+    : `${lead} ${sentence(stepLabel(last.stepIndex, length))} is the last whose reply rate is reliably above the bar; the ${later.length === 1 ? "1 later step" : `${later.length} later steps`} sent ${sent} for ${replies}.`;
 };
 
 /** Day by day, the rows of each step added up (variants into their step). */

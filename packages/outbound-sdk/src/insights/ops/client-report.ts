@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 import { OutboundError } from "../../internal/errors.ts";
-import { count as formatCount } from "../../internal/numbers.ts";
+import { count as formatCount, plural } from "../../internal/numbers.ts";
 import { either, readCampaignsIn } from "../capped.ts";
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
@@ -241,10 +241,24 @@ const readAnomalies = async (
     to: period.to,
   });
 
+  const checkedRows = series.filter(
+    (day) => day.date >= period.from && day.date <= period.to
+  );
+
+  const missingDays =
+    options.days - new Set(checkedRows.map((day) => day.date)).size;
+
+  if (missingDays > 0) {
+    context.note(
+      `The vendor returned no daily row for ${plural(missingDays, "day")} of ${options.days} checked days; these days are treated as zero only for metrics with at least ${options.min_baseline_points} earlier data points. A missing count in a returned row stays unknown, matching the runway pace assumption.`
+    );
+  }
+
   return [
     ...findAnomalies(series, {
       baselineDays: options.baseline_days,
       firstDay: period.from,
+      lastDay: period.to,
       metrics: ["sent", "replied", "bounced"],
       minBaselinePoints: options.min_baseline_points,
       threshold: options.anomaly_threshold,

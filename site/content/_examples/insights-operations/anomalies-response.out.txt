@@ -2,26 +2,81 @@
   "data": {
     "anomalies": [
       {
+        "baselineMean": 10,
+        "baselinePoints": 8,
+        "date": "2026-11-13",
+        "direction": "below",
+        "metric": "replied",
+        "value": 7,
+        "finding": "replied was 7 on 2026-11-13, against 10 on each of the 8 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
+        "judgedBy": "flat_baseline",
+        "zScore": null
+      },
+      {
+        "baselineMean": 10,
+        "baselinePoints": 9,
+        "date": "2026-11-12",
+        "direction": "below",
+        "metric": "replied",
+        "value": 7,
+        "finding": "replied was 7 on 2026-11-12, against 10 on each of the 9 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
+        "judgedBy": "flat_baseline",
+        "zScore": null
+      },
+      {
+        "baselineMean": 10,
+        "baselinePoints": 10,
+        "date": "2026-11-11",
+        "direction": "below",
+        "metric": "replied",
+        "value": 7,
+        "finding": "replied was 7 on 2026-11-11, against 10 on each of the 10 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
+        "judgedBy": "flat_baseline",
+        "zScore": null
+      },
+      {
         "baselineMean": 4,
         "baselinePoints": 14,
         "date": "2026-11-11",
         "direction": "above",
         "metric": "bounced",
         "value": 16,
-        "finding": "bounced was 16 on 2026-11-11, against an average of 4 over the 14 days with data before it (z = 11.6).",
+        "finding": "bounced was 16 on 2026-11-11, against an average of 4 over the 14 earlier baseline points (z = 11.6).",
         "judgedBy": "z_score",
         "zScore": 11.5635
       },
       {
-        "baselineMean": 9.7857,
-        "baselinePoints": 14,
+        "baselineMean": 10,
+        "baselinePoints": 11,
+        "date": "2026-11-10",
+        "direction": "below",
+        "metric": "replied",
+        "value": 7,
+        "finding": "replied was 7 on 2026-11-10, against 10 on each of the 11 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
+        "judgedBy": "flat_baseline",
+        "zScore": null
+      },
+      {
+        "baselineMean": 10,
+        "baselinePoints": 12,
+        "date": "2026-11-09",
+        "direction": "below",
+        "metric": "replied",
+        "value": 7,
+        "finding": "replied was 7 on 2026-11-09, against 10 on each of the 12 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
+        "judgedBy": "flat_baseline",
+        "zScore": null
+      },
+      {
+        "baselineMean": 10,
+        "baselinePoints": 13,
         "date": "2026-11-08",
         "direction": "below",
         "metric": "replied",
         "value": 7,
-        "finding": "replied was 7 on 2026-11-08, against an average of 9.8 over the 14 days with data before it (z = -3.5).",
-        "judgedBy": "z_score",
-        "zScore": -3.4744
+        "finding": "replied was 7 on 2026-11-08, against 10 on each of the 13 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
+        "judgedBy": "flat_baseline",
+        "zScore": null
       },
       {
         "baselineMean": 10,
@@ -30,7 +85,7 @@
         "direction": "below",
         "metric": "replied",
         "value": 7,
-        "finding": "replied was 7 on 2026-11-07, against 10 on each of the 14 days with data before it (a flat baseline has no z-score: any other count is flagged).",
+        "finding": "replied was 7 on 2026-11-07, against 10 on each of the 14 earlier baseline points (a flat baseline has no z-score: any other count is flagged).",
         "judgedBy": "flat_baseline",
         "zScore": null
       }
@@ -69,7 +124,9 @@
   "meta": {
     "complete": true,
     "evidence": "exact",
-    "notes": [],
+    "notes": [
+      "The vendor returned no daily row for 9 checked days of 30; these days are treated as zero only for metrics with at least 5 earlier data points. A missing count in a returned row stays unknown, matching the runway pace assumption."
+    ],
     "requests": 0,
     "stale": false,
     "computedAt": "2026-11-14T12:00:00.000Z",

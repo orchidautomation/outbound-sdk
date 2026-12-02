@@ -19,6 +19,7 @@ import { OutboundError } from "../internal/errors.ts";
 import { flag } from "../internal/json.ts";
 import { metricRow } from "../internal/metrics.ts";
 import type { RowScope } from "../internal/metrics.ts";
+import { plural } from "../internal/numbers.ts";
 import {
   applyTracking,
   ownTracking,
@@ -138,7 +139,43 @@ const readSteps = async (
     `/api/campaigns/v1.1/${id(scope)}/sequence-steps`
   );
 
-  return stepRows(scope, summary, stepPlaces(steps));
+  const result = stepRows(scope, summary, stepPlaces(steps));
+
+  if (result.unmatched.length > 0) {
+    const knownSent = result.unmatched.reduce(
+      (sum, step) => sum + (step.sent ?? 0),
+      0
+    );
+
+    let sends = plural(knownSent, "send");
+
+    if (result.unmatched.some((step) => step.sent === null)) {
+      sends =
+        knownSent === 0
+          ? "an unknown number of sends"
+          : `at least ${plural(knownSent, "send")}; other counts are unknown`;
+    }
+
+    const ids = [
+      ...new Set(
+        result.unmatched.flatMap((step) => (step.id === null ? [] : [step.id]))
+      ),
+    ].toSorted();
+
+    let stepNames = `steps ${ids.join(", ")}`;
+
+    if (ids.length === 0) {
+      stepNames = "an unknown step id";
+    } else if (ids.length === 1) {
+      stepNames = `step ${ids[0] ?? "unknown"}`;
+    }
+
+    ctx.note(
+      `EmailBison reported ${sends} tied to ${stepNames}, absent from the current sequence; these sends remain in campaign totals and are left out of step rows.`
+    );
+  }
+
+  return result.rows;
 };
 
 /** A campaign's rows, judged on its open tracking. */

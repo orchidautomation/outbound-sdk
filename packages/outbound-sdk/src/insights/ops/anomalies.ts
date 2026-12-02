@@ -105,7 +105,7 @@ export interface MetricCoverage {
   readonly metric: AnomalyMetric;
   /** Checked days the vendor reports this count for. */
   readonly daysWithData: number;
-  /** Of those, the days that had a usable baseline. */
+  /** Checked days, including inferred silent days, that had a usable baseline. */
   readonly daysTested: number;
   readonly testable: boolean;
   /** Why no day could be tested. `null` when at least one was. */
@@ -121,6 +121,8 @@ export interface AnomalyOptions {
   readonly minCount?: number | undefined;
   /** The first day that is tested. Earlier days only feed baselines. */
   readonly firstDay: string;
+  /** The last day that is tested, including a day with no row. */
+  readonly lastDay: string;
 }
 
 export interface AnomalyScan {
@@ -178,7 +180,7 @@ const judge = (
       ? null
       : {
           ...shared,
-          finding: `${metric} was ${point.value} on ${point.date}, against ${spoken(center)} on each of the ${baseline.length} days with data before it (a flat baseline has no z-score: any other count is flagged).`,
+          finding: `${metric} was ${point.value} on ${point.date}, against ${spoken(center)} on each of the ${baseline.length} earlier baseline points (a flat baseline has no z-score: any other count is flagged).`,
           judgedBy: "flat_baseline",
           zScore: null,
         };
@@ -188,7 +190,7 @@ const judge = (
     ? null
     : {
         ...shared,
-        finding: `${metric} was ${point.value} on ${point.date}, against an average of ${spoken(center)} over the ${baseline.length} days with data before it (z = ${spoken(score)}).`,
+        finding: `${metric} was ${point.value} on ${point.date}, against an average of ${spoken(center)} over the ${baseline.length} earlier baseline points (z = ${spoken(score)}).`,
         judgedBy: "z_score",
         zScore: round(score) ?? 0,
       };
@@ -199,39 +201,86 @@ const scanMetric = (
   metric: AnomalyMetric,
   options: AnomalyOptions
 ): MetricScan => {
+  const byDay = new Map(series.map((day) => [day.date, day]));
+
   const points: Point[] = series.flatMap((day) => {
+    if (day.date >= options.firstDay) {
+      return [];
+    }
+
     const value = day.counts[metric];
 
     return value === null ? [] : [{ date: day.date, value }];
   });
 
-  const checked = points.filter((point) => point.date >= options.firstDay);
+  const daysWithData = series.filter(
+    (day) =>
+      day.date >= options.firstDay &&
+      day.date <= options.lastDay &&
+      day.counts[metric] !== null
+  ).length;
+
   const anomalies: Anomaly[] = [];
   let tested = 0;
+  let stableBaseline: readonly Point[] | null = null;
 
-  for (const point of checked) {
-    const start = shiftDay(point.date, -options.baselineDays);
+  for (
+    let date = options.firstDay;
+    date <= options.lastDay;
+    date = shiftDay(date, 1)
+  ) {
+    const start = shiftDay(date, -options.baselineDays);
+    const recent = points.filter((point) => point.date >= start);
 
-    // The days before the day, never the day itself.
-    const baseline = points.flatMap((other) =>
-      other.date >= start && other.date < point.date ? [other.value] : []
-    );
+    // When consecutive outliers outlast the rolling window, keep the last
+    // usable baseline until a normal point is observed.
+    const baseline: readonly Point[] =
+      recent.length >= options.minBaselinePoints
+        ? recent
+        : (stableBaseline ?? recent);
+
+    const day = byDay.get(date);
+    const value = day?.counts[metric];
+    const missingDay = day === undefined;
+
+    const inferredZero =
+      missingDay && baseline.length >= options.minBaselinePoints;
+
+    let point: Point | null = null;
+
+    if (value !== undefined && value !== null) {
+      point = { date, value };
+    } else if (inferredZero) {
+      point = { date, value: 0 };
+    }
+
+    if (point === null) {
+      continue;
+    }
 
     const minCount = options.minCount ?? MIN_COUNT;
+    const baselineValues = baseline.map((earlier) => earlier.value);
 
     // Too few to tell a break from noise: tested, never flagged.
-    const tooSmall = point.value < minCount && (mean(baseline) ?? 0) < minCount;
+    const tooSmall =
+      point.value < minCount && (mean(baselineValues) ?? 0) < minCount;
 
-    if (baseline.length >= options.minBaselinePoints) {
+    if (baselineValues.length >= options.minBaselinePoints) {
       tested += 1;
 
       const anomaly = tooSmall
         ? null
-        : judge(metric, point, baseline, options.threshold);
+        : judge(metric, point, baselineValues, options.threshold);
 
-      if (anomaly !== null) {
+      if (anomaly === null) {
+        points.push(point);
+        stableBaseline = null;
+      } else {
         anomalies.push(anomaly);
+        stableBaseline ??= baseline;
       }
+    } else {
+      points.push(point);
     }
   }
 
@@ -239,9 +288,9 @@ const scanMetric = (
     anomalies,
     coverage: {
       daysTested: tested,
-      daysWithData: checked.length,
+      daysWithData,
       metric,
-      reason: tested > 0 ? null : reasonFor(metric, checked.length),
+      reason: tested > 0 ? null : reasonFor(metric, daysWithData),
       testable: tested > 0,
     },
   };
@@ -324,7 +373,7 @@ export const findAnomalies = (
 
 export const anomalies = defineInsight({
   description:
-    "Days that broke from trend, for one campaign or the whole workspace: each of the last `days` complete days is held to the `baseline_days` before it, and a daily count `threshold` standard deviations or more from the baseline mean is returned, newest first, with its value, the baseline mean, the z-score, the direction and how it was judged. Use it to spot an outage, a bounce spike or a reply surge. Days the vendor has no count for are skipped, never read as zero. Costs a stats request; without workspace stats, one per campaign.",
+    "Days that broke from trend, for one campaign or the whole workspace: each of the last `days` complete days is held to the `baseline_days` before it, and a daily count `threshold` standard deviations or more from the baseline mean is returned, newest first, with its value, the baseline mean, the z-score, the direction and how it was judged. Use it to spot an outage, a bounce spike or a reply surge. Missing rows are zero with a usable baseline; null counts stay unknown. Costs a stats request; without workspace stats, one per campaign.",
   inputSchema: input,
   key: "anomalies",
   cost: (values, price) =>
@@ -358,6 +407,19 @@ export const anomalies = defineInsight({
         ? await campaignDays(context, range)
         : await readDaily(context, options.campaign, range);
 
+    const checkedRows = series.filter(
+      (day) => day.date >= period.from && day.date <= period.to
+    );
+
+    const missingDays =
+      options.days - new Set(checkedRows.map((day) => day.date)).size;
+
+    if (missingDays > 0) {
+      context.note(
+        `The vendor returned no daily row for ${plural(missingDays, "checked day")} of ${options.days}; these days are treated as zero only for metrics with at least ${options.min_baseline_points} earlier data points. A missing count in a returned row stays unknown, matching the runway pace assumption.`
+      );
+    }
+
     const answer: Anomalies = {
       ...findAnomalies(series, {
         baselineDays: options.baseline_days,
@@ -366,6 +428,7 @@ export const anomalies = defineInsight({
         minBaselinePoints: options.min_baseline_points,
         minCount: options.min_count,
         threshold: options.threshold,
+        lastDay: period.to,
       }),
       period,
       scope:
