@@ -97,8 +97,15 @@ const REDACTED_PERSON_INPUTS = new Set([
   "person",
 ]);
 
-const redactedNext = (value: string): string =>
-  REDACTED_NEXT.get(value) ?? value;
+const redactedNext = (value: string): string => {
+  let result = value;
+
+  for (const [source, replacement] of REDACTED_NEXT) {
+    result = result.replaceAll(source, replacement);
+  }
+
+  return result;
+};
 
 // Every `next` in an answer, findings' included, names tools as listed.
 const renamedNext = (value: Json, redact: boolean): Json => {
