@@ -1,0 +1,79 @@
+site/content/docs/plugins/sync.mdx
+  s_aa50a70417c935::t_fbd39454608e5d 103
+packages/outbound-sdk/test/cli-refuses-misread.test.ts
+  s_aa50a70417c935::t_cf25af6a94e701 22-25,56,169-180
+  s_aa50a70417c935::t_e4256c8736bdc5 158-162,164-165
+  s_aa50a70417c935::t_c011d0181c94ff 50
+  s_aa50a70417c935::t_86c3803fe3f035 124,130,137,150,163,186
+  s_aa50a70417c935::t_a19d32b099e511 122-123,125-129,131-132,138-139,145,151-152,156-157,166-168,181,187,189-197
+  s_aa50a70417c935::t_ae0552c7b8b88f 133-136,140-144,146-149,153-155,182-185
+  s_aa50a70417c935::t_16091ba2848e3f 188
+packages/outbound-sdk/src/internal/scope/campaigns.ts
+  s_aa50a70417c935::t_fbd39454608e5d 113-115
+  s_aa50a70417c935::t_bf489cb2a15b00 116
+  s_aa50a70417c935::t_5464f610d4a045 3-4,123,178-179
+site/content/docs/cli/commands.mdx
+  s_aa50a70417c935::t_f32717f53315ce 55,57,129
+  s_aa50a70417c935::t_788cb7585ea11e 60,69
+packages/outbound-sdk/src/cli/by-name.ts
+  s_aa50a70417c935::t_d6c6efe6e53d71 4,125,129
+packages/outbound-sdk/test/reply-people.test.ts
+  s_aa50a70417c935::t_083fbf7297f37d 57-63
+  s_aa50a70417c935::t_86c3803fe3f035 140
+  s_aa50a70417c935::t_ae0552c7b8b88f 141-144,164-167,171-177,180-183
+  s_aa50a70417c935::t_33ce5539ac0380 79,87,131-139,145-163,168-170,178-179
+site/content/_examples/insights-index/campaign-scope.out.txt
+  s_aa50a70417c935::t_01f3960cf58c08 4
+packages/outbound-sdk/src/cli/commands.ts
+  s_aa50a70417c935::t_488784b4eaf4c2 365,369-376,392-396,398-399,409-411,416-422
+  s_aa50a70417c935::t_86c3803fe3f035 397
+packages/outbound-sdk/src/cli/listing.ts
+  s_aa50a70417c935::t_461ef0d52fc9df 200,214,227-229
+  s_aa50a70417c935::t_86c3803fe3f035 237,247
+  s_aa50a70417c935::t_51c72869a3e59b 190-199,201-213,215-226,230-236,238-246,248-256,271
+  s_aa50a70417c935::t_4ef833cf15b824 17,267-268,270,272-273
+packages/outbound-sdk/src/tools/by-name.ts
+  s_aa50a70417c935::t_03a5f2490d857d 199-200
+  s_aa50a70417c935::t_ae0552c7b8b88f 168
+  s_aa50a70417c935::t_0ba218187f6781 3-4
+  s_aa50a70417c935::t_df43ef0df66772 8,96,98-99,152-164,166-167,169,171-197
+  s_aa50a70417c935::t_86c3803fe3f035 97,100,165,170
+  s_aa50a70417c935::t_437f3d5283a9a3 198,204
+site/content/_examples/cli-index/help.out.txt
+  s_aa50a70417c935::t_452dc77522d48f 18
+site/content/docs/insights/index.mdx
+  s_aa50a70417c935::t_fbd39454608e5d 188,190
+packages/outbound-sdk/src/internal/scope/rule.ts
+  s_aa50a70417c935::t_d6c6efe6e53d71 40,42,55,73-76,85,94,97
+  s_aa50a70417c935::t_fbd39454608e5d 155
+  s_aa50a70417c935::t_ae0552c7b8b88f 7
+  s_aa50a70417c935::t_86c3803fe3f035 41
+packages/outbound-sdk/src/internal/campaign-name.ts
+  s_aa50a70417c935::t_df43ef0df66772 1-3
+packages/outbound-sdk/test/insights/campaign-scope.test.ts
+  s_aa50a70417c935::t_c9cc731daf357a 138,144,151-152,171,173
+  s_aa50a70417c935::t_b0325ad842bbf0 34,115-116,118-122,124-130
+  s_aa50a70417c935::t_ae0552c7b8b88f 33
+  s_aa50a70417c935::t_e4256c8736bdc5 131-133
+  s_aa50a70417c935::t_9f89999fb769ab 179-186
+  s_aa50a70417c935::t_a6faac7603eda2 9,134-137,139-143,145-150,153-170,172,174-178
+  s_aa50a70417c935::t_86c3803fe3f035 117,123
+.changeset/silly-pigs-tie.md
+  s_aa50a70417c935::t_9b9273e754b2e4 1-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "68640276d1c9ba4560fa7d5b093deb9bf6a58897",
+  "prompts": {},
+  "sessions": {
+    "s_aa50a70417c935": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2354f-8bd8-7273-a7b8-02113cbf2996",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
