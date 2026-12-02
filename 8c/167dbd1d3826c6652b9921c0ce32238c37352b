@@ -1,0 +1,41 @@
+packages/outbound-sdk/src/redis/store.ts
+  s_255084c1a275d8::t_6f91993c4c5cb8 200
+packages/outbound-sdk/src/internal/engine/rate-store.ts
+  s_255084c1a275d8::t_6f91993c4c5cb8 15-26
+site/content/docs/guides/shared-rate-budget.mdx
+  s_255084c1a275d8::t_6f91993c4c5cb8 94
+packages/outbound-sdk/test/cli.test.ts
+  s_255084c1a275d8::t_27641e9a79a6ef 125,129,148
+packages/outbound-sdk/test/instantly/email-lane.test.ts
+  s_255084c1a275d8::t_6f91993c4c5cb8 132-135,137,140-142,284,333
+docs/architecture.md
+  s_255084c1a275d8::t_6f91993c4c5cb8 31
+packages/outbound-sdk/src/internal/engine/budget.ts
+  s_255084c1a275d8::t_6f91993c4c5cb8 116-132,135-138
+packages/outbound-sdk/test/redis-store.test.ts
+  s_255084c1a275d8::t_4d82909f450ee1 100,102
+  s_255084c1a275d8::t_4a2e913497fdfa 66,69
+  s_255084c1a275d8::t_ec6cc4dd14a27d 65,99
+.changeset/good-ways-lay.md
+  s_255084c1a275d8::t_6f91993c4c5cb8 2,5,7
+site/content/docs/rate-limits.mdx
+  s_255084c1a275d8::t_6f91993c4c5cb8 45-46,85
+packages/outbound-sdk/src/cli/config.ts
+  s_255084c1a275d8::t_6f91993c4c5cb8 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8c167dbd1d3826c6652b9921c0ce32238c37352b",
+  "prompts": {},
+  "sessions": {
+    "s_255084c1a275d8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a234d0-f3ca-7cb1-9da5-84fe40516f1b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
