@@ -317,16 +317,25 @@ test("fixtures listed before identity scrubs the person keys too", async () => {
     Record<string, unknown>
   >[];
 
-  assert.equal(leads[0]?.personKey, "email:person1@example.com");
-  assert.deepEqual(leads[0]?.personKeys, [
-    "email:person1@example.com",
-    "linkedin:example-person-1",
-  ]);
+  assert.match(
+    String(leads[0]?.personKey),
+    /^email:person-[0-9a-f]{16}@example\.com$/u
+  );
+  const personKeys = leads[0]?.personKeys;
+  assert.ok(Array.isArray(personKeys));
+  assert.match(
+    String(personKeys[0]),
+    /^email:person-[0-9a-f]{16}@example\.com$/u
+  );
+  assert.match(
+    String(personKeys[1]),
+    /^linkedin:example-person-[0-9a-f]{16}$/u
+  );
   assert.equal(leads[1]?.personKey, null);
   assert.deepEqual(leads[1]?.personKeys, []);
-  assert.equal(
-    leads[1]?.sourceId,
-    "https://www.linkedin.com/in/example-person-2",
+  assert.match(
+    String(leads[1]?.sourceId),
+    /^https:\/\/www\.linkedin\.com\/in\/example-person-[0-9a-f]{16}$/u,
     "an id that is a profile URL is replaced like one that is an address"
   );
 

@@ -9,7 +9,7 @@ related:
   - /docs/guides/shared-rate-budget
 ---
 
-`budget({ maxRequests })` from `outbound-sdk/budget` caps vendor requests, so one question from an agent or one runaway loop cannot spend a vendor's whole rate limit. The cap is enforced inside the request engine, request by request. A call that reaches it stops with `RateLimited`, with `limit` set to `"call"` or `"run"` and `permanent: true`, so a retry loop does not spin on it. Retries count, because each one is a vendor request. List it last, so it sits next to the engine and counts only requests that reach the vendor.
+`budget({ maxRequests })` from `outbound-sdk/budget` caps vendor requests, so one question from an agent or one runaway loop cannot spend a vendor's whole rate limit. The cap is enforced inside the request engine, request by request. Normalized, `outbound.raw` and `outbound.native` requests all count against the same budget. A call that reaches it stops with `RateLimited`, with `limit` set to `"call"` or `"run"` and `permanent: true`, so a retry loop does not spin on it. Retries count, because each one is a vendor request. List it last, so it sits next to the engine and counts only requests that reach the vendor.
 
 ## Sample
 
@@ -37,7 +37,7 @@ The first walk spent two requests. The second walk got its first page with the t
 | `per` | `"run" \| "call"` | `"run"` | `run` allows `maxRequests` in total across every call on the instance, until `reset()`. `call` allows it for each SDK call. An [MCP server](/docs/cli/mcp#a-request-cap-per-tool-call) resets it before each tool call. |
 | `setting` | `string` | none | What a stopped run's message tells the reader to raise, for a surface that sets the budget its own way. The CLI passes `--max-requests`, so its message reads `Raise --max-requests.` and never names `budget()` or `requestBudget.reset()`. |
 
-One SDK call is one `list`, one `get`, one `stats`, or one whole `listAll` walk. A walk over ten pages is one call.
+One SDK call is one `list`, one `get`, one `stats`, one raw request, one native read, or one whole `listAll` walk. A walk over ten pages is one call.
 
 <include meta='title="per-call.ts"'>
   ../../_examples/plugins-budget/per-call.ts

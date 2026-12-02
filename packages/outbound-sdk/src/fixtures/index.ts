@@ -11,7 +11,14 @@ import path from "node:path";
 
 import { evidenceSchema } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
-import { field, objects, parseJson, toJson } from "../internal/json.ts";
+import {
+  field,
+  isJsonArray,
+  isString,
+  objects,
+  parseJson,
+  toJson,
+} from "../internal/json.ts";
 import type {
   Operation,
   OperationOutput,
@@ -78,12 +85,27 @@ const load = async (file: string): Promise<OperationOutput | undefined> => {
     );
   }
 
-  return {
+  const savedNotes = field(parsed, "notes");
+
+  const notes = isJsonArray(savedNotes)
+    ? savedNotes.filter(isString)
+    : undefined;
+
+  const validNotes =
+    notes !== undefined &&
+    isJsonArray(savedNotes) &&
+    notes.length === savedNotes.length
+      ? notes
+      : undefined;
+
+  const output: OperationOutput = {
     evidence: evidence.data,
     // SAFETY: written by this plugin from an OperationOutput; the wrapper re-validates every record against its schema.
     items: objects(field(parsed, "items")) as OutboundRecord[],
     next: field(parsed, "next") ?? undefined,
   };
+
+  return validNotes === undefined ? output : { ...output, notes: validNotes };
 };
 
 /** Records operations to disk and replays them. */

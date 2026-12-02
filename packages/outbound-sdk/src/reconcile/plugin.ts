@@ -5,8 +5,11 @@
 
 import type { OperationOptions } from "../internal/engine/engine.ts";
 import type { Message, OutboundEvent } from "../internal/entities.ts";
+import { OutboundError } from "../internal/errors.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
+import { parseRef } from "../internal/ref.ts";
+import { profileSlug } from "../internal/url.ts";
 
 export interface ReceivedEvent {
   readonly event: OutboundEvent;
@@ -64,6 +67,61 @@ export interface ReconcileExtension {
   };
 }
 
+interface RedactedApi {
+  readonly redacted: {
+    readonly fields: readonly string[];
+    readonly stableAcrossRuns: boolean;
+  };
+}
+
+const hasRedactedApi = (
+  outbound: OutboundApi
+): outbound is OutboundApi & RedactedApi => "redacted" in outbound;
+
+const assertRefsComparable = (
+  outbound: OutboundApi,
+  refs: readonly (string | null)[],
+  operation: "deletions" | "events"
+): void => {
+  if (!hasRedactedApi(outbound) || outbound.redacted.stableAcrossRuns) {
+    return;
+  }
+
+  const masksEmail = outbound.redacted.fields.includes("email");
+  const masksLinkedin = outbound.redacted.fields.includes("linkedin");
+
+  if (!masksEmail && !masksLinkedin) {
+    return;
+  }
+
+  const hasMaskedIdentifier = refs.some((ref) => {
+    if (ref === null) {
+      return false;
+    }
+
+    if (ref.includes("redacted:")) {
+      return true;
+    }
+
+    const sourceId = parseRef(ref)?.sourceId ?? ref;
+
+    return (
+      (masksEmail && sourceId.includes("@")) ||
+      (masksLinkedin && profileSlug(sourceId) !== null)
+    );
+  });
+
+  if (!hasMaskedIdentifier) {
+    return;
+  }
+
+  throw new OutboundError(
+    "Unsupported",
+    `reconcile.${operation}() is not available: redact changes identifier refs between runs without a stable key. Set OUTBOUND_REDACT_KEY or pass key to redact(), or use an instance without redact`,
+    { provider: outbound.provider }
+  );
+};
+
 const MESSAGE_EVENTS = new Set([
   "message.sent",
   "reply.received",
@@ -93,6 +151,11 @@ const checkEvents = async (
   check: EventCheck
 ): Promise<EventReport> => {
   const received = check.events.map(unwrap);
+  assertRefsComparable(
+    outbound,
+    received.map(({ event: { messageRef } }) => messageRef),
+    "events"
+  );
 
   const comparable = received.filter(
     ({ event }) => MESSAGE_EVENTS.has(event.type) && event.messageRef !== null
@@ -132,6 +195,9 @@ const checkDeletions = async (
   outbound: OutboundApi,
   check: DeletionCheck
 ): Promise<DeletionReport> => {
+  const knownRefs = [...check.known];
+  assertRefsComparable(outbound, knownRefs, "deletions");
+
   // Only what a listing takes: `collection` and `known` are not filters.
   const { campaignId, deadline, maxRequests, retries, signal, timeout } = check;
 
@@ -149,7 +215,7 @@ const checkDeletions = async (
     listed.add(record.ref);
   }
 
-  const known = new Set(check.known);
+  const known = new Set(knownRefs);
 
   return {
     added: [...listed].filter((ref) => !known.has(ref)),

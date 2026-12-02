@@ -50,6 +50,8 @@ export interface OutboundPlugin<Extension = unknown> {
     next: NextOperation,
     info: OperationInfo
   ) => Promise<OperationOutput>;
+  /** Configures each new call state before any operation or raw/native request runs. */
+  readonly onCall?: ((info: OperationInfo) => void) | undefined;
   /** Returns the capabilities to advertise. Anything it widens is ignored. */
   readonly capabilities?: (capabilities: Capabilities) => Capabilities;
   /** Adds methods to the instance. A name that already exists is an error. */

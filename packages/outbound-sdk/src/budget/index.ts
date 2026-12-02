@@ -9,7 +9,10 @@
 // insight stopped by it keeps what it read and returns `complete: false`.
 
 import { OutboundError } from "../internal/errors.ts";
-import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
+import type {
+  OperationInfo,
+  OutboundPlugin,
+} from "../internal/outbound/plugins.ts";
 import { plural } from "../internal/plural.ts";
 
 export interface BudgetOptions {
@@ -66,6 +69,38 @@ export const budget = (
       { limit: "run", provider }
     );
 
+  const onCall = ({ provider, state }: OperationInfo): void => {
+    if (
+      !perRun &&
+      (state.maxRequests === undefined ||
+        options.maxRequests < state.maxRequests)
+    ) {
+      // The engine stops the call once it has made this many requests.
+      state.maxRequests = options.maxRequests;
+      state.maxRequestsSetBy = options.setting ?? "budget()'s maxRequests";
+    }
+
+    if (live.has(state)) {
+      return;
+    }
+
+    live.set(state, 0);
+    const prior = state.beforeRequest;
+
+    // Counted as each request is sent, so calls running side by side share
+    // one allowance and a run never goes past it.
+    state.beforeRequest = () => {
+      prior?.();
+
+      if (perRun && remaining() === 0) {
+        throw spent(provider);
+      }
+
+      used += 1;
+      live.set(state, (live.get(state) ?? 0) + 1);
+    };
+  };
+
   return {
     extend: () => ({
       requestBudget: {
@@ -78,39 +113,12 @@ export const budget = (
       },
     }),
     name: "budget",
+    onCall,
     wrap: async (operation, next, info) => {
       const { state } = info;
 
       if (perRun && remaining() === 0) {
         throw spent(info.provider);
-      }
-
-      if (
-        !perRun &&
-        (state.maxRequests === undefined ||
-          options.maxRequests < state.maxRequests)
-      ) {
-        // The engine stops the call once it has made this many requests.
-        state.maxRequests = options.maxRequests;
-        state.maxRequestsSetBy = options.setting ?? "budget()'s maxRequests";
-      }
-
-      if (!live.has(state)) {
-        live.set(state, 0);
-        const prior = state.beforeRequest;
-
-        // Counted as each request is sent, so calls running side by side
-        // share one allowance and a run never goes past it.
-        state.beforeRequest = () => {
-          prior?.();
-
-          if (perRun && remaining() === 0) {
-            throw spent(info.provider);
-          }
-
-          used += 1;
-          live.set(state, (live.get(state) ?? 0) + 1);
-        };
       }
 
       const before = state.requests;

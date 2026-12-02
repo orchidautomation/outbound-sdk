@@ -210,26 +210,24 @@ export class Outbound<
     assertUniquePluginNames(plugins);
     const declared = resolveCapabilities(adapter.capabilities);
     const narrowed = narrowCapabilities(declared, plugins);
+    const all = [...plugins, ...layers];
 
     // The notes travel on the output, so a plugin that stores the output,
     // such as cache or failover, replays them with it.
-    const run = composeOperations(
-      [...plugins, ...layers],
-      async (operation, info) => {
-        const notes: string[] = [];
+    const run = composeOperations(all, async (operation, info) => {
+      const notes: string[] = [];
 
-        const output = await dispatch(
-          {
-            adapter,
-            capabilities: declared,
-            ctx: engine.contextFor(adapter, info.state, notes),
-          },
-          operation
-        );
+      const output = await dispatch(
+        {
+          adapter,
+          capabilities: declared,
+          ctx: engine.contextFor(adapter, info.state, notes),
+        },
+        operation
+      );
 
-        return notes.length === 0 ? output : { ...output, notes };
-      }
-    );
+      return notes.length === 0 ? output : { ...output, notes };
+    });
 
     this.#options = options;
     this.#plugins = plugins;
@@ -240,8 +238,13 @@ export class Outbound<
       credential: credentialFingerprint(adapter.secrets),
       engine,
       gate: { ...narrowed, provider: adapter.name },
+      onCall: (info) => {
+        for (const plugin of all) {
+          plugin.onCall?.(info);
+        }
+      },
       run,
-      variant: variantOf([...plugins, ...layers]),
+      variant: variantOf(all),
     };
     this.campaigns = makeCollection(
       this.#core,

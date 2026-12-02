@@ -27,6 +27,8 @@ export interface Core {
   readonly credential: string | undefined;
   /** See `OperationInfo.variant`. */
   readonly variant: string | undefined;
+  /** Configures a call state before its body starts, including raw and native calls. */
+  readonly onCall: (info: OperationInfo) => void;
   /** One operation through every plugin and then the adapter. */
   readonly run: (
     operation: Operation,
@@ -76,6 +78,7 @@ export const perform = async <Result>(
   };
 
   try {
+    core.onCall(infoFor(core, state));
     const result = await body(state);
     done();
 

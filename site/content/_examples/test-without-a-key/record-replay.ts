@@ -26,9 +26,12 @@ const files = await readdir(dir);
 console.log("files:", files.toSorted());
 
 // What was saved, and what the recording run itself got back, is scrubbed.
-assert.equal(recorded.items[0]?.email, "person1@example.com");
+assert.match(
+  recorded.items[0]?.email ?? "",
+  /^person-[0-9a-f]{16}@example\.com$/u
+);
 
-assert.equal(recorded.items[0]?.company, "Company 1");
+assert.match(recorded.items[0]?.company ?? "", /^Company [0-9a-f]{16}$/u);
 
 console.log("ok - personal data is replaced before it is saved");
 

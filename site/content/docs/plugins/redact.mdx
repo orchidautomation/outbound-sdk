@@ -109,7 +109,7 @@ It adds one note to `meta.notes` when it has no key and the answer holds a token
 
 | Member | Holds |
 | --- | --- |
-| `outbound.redacted` | `{ fields, strategy, hash, resolves, leadsByToken }`: the fields being masked, sorted, `"mask"` or `"hash"`, and `hash(value)`, the text this redact writes in place of `value` in a masked field (the token under `hash`, `[redacted]` under `mask`, whose keyed tokens it never gives out), so a known address can be found among hashed records. `resolves(token)` says whether a token this redact wrote stands for an `email` or a `linkedin` profile, or `null`, without giving the value. `leadsByToken(tokens, campaign)` reads the leads behind address tokens and returns them masked. Other plugins and the tools read it to know what they cannot see. |
+| `outbound.redacted` | `{ fields, strategy, stableAcrossRuns, hash, resolves, leadsByToken }`: the fields being masked, sorted, `"mask"` or `"hash"`, and whether masked identifiers stay the same across instances and processes. Keyless `mask` says `false`; `hash` and a fixed key say `true`. `hash(value)` returns the text this redact writes in place of `value` in a masked field (the token under `hash`, `[redacted]` under `mask`, whose keyed tokens it never gives out), so a known address can be found among hashed records. `resolves(token)` says whether a token this redact wrote stands for an `email` or a `linkedin` profile, or `null`, without giving the value. `leadsByToken(tokens, campaign)` reads the leads behind address tokens and returns them masked. Other plugins and the tools read it to know what they cannot see. |
 
 ## Webhook events
 

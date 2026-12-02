@@ -104,6 +104,8 @@ export interface RedactExtension {
   readonly redacted: {
     readonly fields: readonly RedactField[];
     readonly strategy: "hash" | "mask";
+    /** Whether masked identifiers stay the same across plugin instances and processes. */
+    readonly stableAcrossRuns: boolean;
     /**
      * What this redact writes in place of `value` in a masked field: the
      * token under `hash`, so a caller can find a known address among
@@ -417,6 +419,7 @@ export const redact = (
             : outbound.campaign(campaign).leads.listAll({ emails });
         },
         resolves: (token) => masks.known.kindOf(token),
+        stableAcrossRuns: key !== undefined || strategy === "hash",
         strategy,
       },
     }),

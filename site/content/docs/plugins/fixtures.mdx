@@ -1,6 +1,6 @@
 ---
 title: fixtures
-description: Record an instance's answers to files in a folder you choose, with personal data replaced by numbered placeholders, and replay them without calling the vendor.
+description: Record an instance's answers to files in a folder you choose, with personal data replaced by stable placeholders, and replay them without calling the vendor.
 sidebar:
   label: fixtures
 related:
@@ -9,7 +9,7 @@ related:
   - /docs/plugins/redact
 ---
 
-`fixtures({ dir })` from `outbound-sdk/fixtures` saves the answer to each read as a JSON file and serves it from that file afterwards, for tests and demos. Before saving, it replaces personal data with numbered placeholders. In `replay` mode it never calls the adapter. Files are written to the folder you name and nowhere else. It uses `node:fs`, so it needs Node or a runtime with that module.
+`fixtures({ dir })` from `outbound-sdk/fixtures` saves the answer to each read as a JSON file and serves it from that file afterwards, for tests and demos. Before saving, it replaces personal data with stable placeholders derived from the value, so separate recording sessions still join the same person. The placeholder is a pseudonym, not a secret: the same value is correlated across recordings, and someone who knows a candidate value can check for it. In `replay` mode it never calls the adapter. Files are written to the folder you name and nowhere else. It uses `node:fs`, so it needs Node or a runtime with that module.
 
 ## Sample
 
@@ -21,7 +21,7 @@ The sample records two reads, then replays them on an adapter that holds no data
   ../../_examples/plugins-fixtures/run.out.txt
 </include>
 
-The seed's Jane Doe at Northwind is "Person 1" at "Company 1" in the file and in what the recording read returned. Campaign names were replaced too.
+The seed's Jane Doe at Northwind is a stable fake person at a stable fake company in the file and in what the recording read returned. Campaign names were replaced too.
 
 ## Options
 
@@ -39,25 +39,25 @@ One file per operation, named `<provider>.<workspace>.<operation kind>.<hash>.js
 - A get by bare id and a get by ref are two files.
 - Two workspaces on one provider write two files for the same read, so several workspaces can share a folder.
 
-A file holds the operation's `items`, its `next` continuation and its `evidence`. Replayed records are checked against the SDK's schemas like any others, so a file edited into an invalid shape fails with `Provider`.
+A file holds the operation's `items`, its `next` continuation, its `evidence`, and `notes` when present. Replayed records are checked against the SDK's schemas like any others, so a file edited into an invalid shape fails with `Provider`.
 
 ## What scrubbing replaces
 
 | Record | Replaced | With |
 | --- | --- | --- |
-| Lead | `email`, `company`, `linkedinUrl`, `lastName`, every `custom` value | `person1@example.com`, `Company 1`, `https://www.linkedin.com/in/example-person-1`, a number, `value-1` |
+| Lead | `email`, `company`, `linkedinUrl`, `lastName`, every `custom` value | `person-<digest>@example.com`, `Company <digest>`, a placeholder profile, a digest, `value-<digest>` |
 | Lead | `firstName` | `Person` |
 | Message, reply | `subject`, `bodyText`, `bodyHtml` | `[subject]`, `[body]`, `null` |
-| Message, reply | `leadEmail`, when present (Instantly names a message's lead by address) | The placeholder the lead with that address gets, `personN@example.com` |
-| Sender | `address`, `linkedinUrl`, `name` | `person1@example.com`, a placeholder profile, `Person 1` |
-| Campaign, workspace | `name` | `Campaign 1`, `Workspace 1` |
-| Block list entry, saved list | `value`, `name` | `value-1` |
+| Message, reply | `leadEmail`, when present (Instantly names a message's lead by address) | The placeholder the lead with that address gets, `person-<digest>@example.com` |
+| Sender | `address`, `linkedinUrl`, `name` | `person-<digest>@example.com`, a placeholder profile, `Person <digest>` |
+| Campaign, workspace | `name` | `Campaign <digest>`, `Workspace <digest>` |
+| Block list entry, saved list | `value`, `name` | `value-<digest>` |
 | Sender health | `domain` | `example.com` |
-| Webhook subscription | `url`, `name` | `https://example.com/webhook`, `value-1` |
+| Webhook subscription | `url`, `name` | `https://example.com/webhook`, `value-<digest>` |
 | Stats row | Nothing, except an email address or a profile URL inside `scopeRef` | A placeholder address or profile |
-| Lead, with `identity` inside | `personKey`, `personKeys` | Keys rebuilt from the placeholders: `email:person1@example.com`, `linkedin:example-person-1` |
+| Lead, with `identity` inside | `personKey`, `personKeys` | Keys rebuilt from the placeholders: `email:person-<digest>@example.com`, `linkedin:example-person-<digest>` |
 
-The same value always gets the same placeholder within one plugin object, so records still join after scrubbing: a lead and a sender with the same address get the same `personN@example.com`. Numbering restarts with each `fixtures()` call.
+The same value always gets the same placeholder, including across separate `fixtures()` objects and recording sessions, so a lead and a sender with the same address get the same fake email. Different values normally map to different digests. Review a recorded file before committing it.
 
 `raw` is set to `null` on every record. An id that is an email address or a LinkedIn profile URL is replaced in `sourceId` and in every ref that carries it.
 
