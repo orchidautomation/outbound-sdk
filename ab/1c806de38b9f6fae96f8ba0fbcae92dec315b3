@@ -1,0 +1,23 @@
+packages/outbound-sdk/test/alerts/client.test.ts
+  s_f5cd58f2f1568a::t_093bd93ab17f12 291-338,342,349,354-375,378-382
+site/content/docs/plugins/alerts.mdx
+  s_f5cd58f2f1568a::t_d06a91c86e0efb 61,116
+packages/outbound-sdk/src/alerts/plugin.ts
+  s_f5cd58f2f1568a::t_d06a91c86e0efb 40,227-231,239-250,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ab1c806de38b9f6fae96f8ba0fbcae92dec315b3",
+  "prompts": {},
+  "sessions": {
+    "s_f5cd58f2f1568a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c52a456-b7be-4477-a33c-e4a7389e7067",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
