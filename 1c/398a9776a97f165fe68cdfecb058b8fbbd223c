@@ -1,0 +1,50 @@
+evals/test/offline-known.test.ts
+  s_28a5fabe132cb2::t_ae5b08b4de522a 10,17,28-31,52,64-71
+  s_28a5fabe132cb2::t_2f11108d295445 13,53
+  s_28a5fabe132cb2::t_0ae88c6d8a4ea7 1-9,11-12,14-16,18-27,32-51,55,57-63,73-79,81-82
+  s_28a5fabe132cb2::t_e03ef28e0c9cd5 54,56,72,80
+evals/offline-expected.json
+  s_28a5fabe132cb2::t_bea32dd8440882 8,12,28-29
+evals/test/offline.test.ts
+  s_28a5fabe132cb2::t_0ae88c6d8a4ea7 54
+.changeset/empty-files-post.md
+  s_28a5fabe132cb2::t_c691079925363f 1-5
+evals/README.md
+  s_28a5fabe132cb2::t_418cd6e6abcaba 9,24-31
+  s_28a5fabe132cb2::t_2f11108d295445 32-34
+evals/case.ts
+  s_28a5fabe132cb2::t_0833f75ea60fcf 7
+evals/offline-known.ts
+  s_28a5fabe132cb2::t_f88184edcaf449 48-50
+  s_28a5fabe132cb2::t_0833f75ea60fcf 1-10,12-47,51-57
+  s_28a5fabe132cb2::t_ae5b08b4de522a 11
+packages/outbound-sdk/test/insights/suppression-check.test.ts
+  s_28a5fabe132cb2::t_ae5b08b4de522a 378
+  s_28a5fabe132cb2::t_c352556a6923b9 9,372-377,379-390
+evals/suite.ts
+  s_28a5fabe132cb2::t_94f94d53ef942d 4
+  s_28a5fabe132cb2::t_0833f75ea60fcf 14,39,90-98
+evals/run.ts
+  s_28a5fabe132cb2::t_0833f75ea60fcf 83
+packages/outbound-sdk/src/insights/people/suppression-check.ts
+  s_28a5fabe132cb2::t_ae5b08b4de522a 352
+  s_28a5fabe132cb2::t_87965a9ca6dbda 341-342,349-351,353,465-466
+evals/cases/data.ts
+  s_28a5fabe132cb2::t_0833f75ea60fcf 316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1c398a9776a97f165fe68cdfecb058b8fbbd223c",
+  "prompts": {},
+  "sessions": {
+    "s_28a5fabe132cb2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23521-8013-7191-abdb-bd0f2ded0dec",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
