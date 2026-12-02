@@ -1,0 +1,53 @@
+site/content/_examples/cli-index/help.out.txt
+  s_eb15bd79e833e1::t_6949ad5e771a89 37
+packages/outbound-sdk/test/cli-refuses-misread.test.ts
+  s_eb15bd79e833e1::t_0a10c6962cf3a7 269-277
+site/content/_examples/cli-mcp/outbound.config.ts
+  s_eb15bd79e833e1::t_ff7c08caa55b25 3,8-11
+site/content/_examples/cli-mcp/plugins.ts
+  s_eb15bd79e833e1::t_f5effc2fdae5e3 45
+  s_eb15bd79e833e1::t_8da03531c49f17 21,46-49
+packages/outbound-sdk/test/cli-config-adapters.test.ts
+  s_eb15bd79e833e1::t_12eade1d8d9545 207-212,214-216,218-224
+  s_eb15bd79e833e1::t_0a10c6962cf3a7 1-8,10-14,16-19,24-30,32-68,74-75,85-96,98-117,142-147,149-151,163-164,166-180,182,194-197,203-206,217,245
+  s_eb15bd79e833e1::t_bd67ad70a43f3c 201-202
+  s_eb15bd79e833e1::t_1b583c0e31b9ae 124,129-131,134
+  s_eb15bd79e833e1::t_49e3610381f2be 159,228-230
+  s_eb15bd79e833e1::t_f5effc2fdae5e3 9,69-73,77-84,148,152-158,160-162,225-227,232-244
+  s_eb15bd79e833e1::t_28147a69787f37 231
+  s_eb15bd79e833e1::t_9e33d22636694e 198-200
+  s_eb15bd79e833e1::t_3994c98709b53f 15,76,97,165,181,183-193,213
+  s_eb15bd79e833e1::t_805417dd860c73 20-23,31,118-123,125-128,132-133,135-141
+.changeset/multi-adapter-config.md
+  s_eb15bd79e833e1::t_ff7c08caa55b25 1-5
+site/content/docs/cli/index.mdx
+  s_eb15bd79e833e1::t_ff7c08caa55b25 71,75
+site/content/docs/cli/mcp.mdx
+  s_eb15bd79e833e1::t_ff7c08caa55b25 84,96
+  s_eb15bd79e833e1::t_04ef6335c2f169 97
+packages/outbound-sdk/src/cli/args.ts
+  s_eb15bd79e833e1::t_e6febc33a4692b 20
+packages/outbound-sdk/src/cli/config.ts
+  s_eb15bd79e833e1::t_4d66be17864a91 161
+  s_eb15bd79e833e1::t_022332e888be4e 17
+  s_eb15bd79e833e1::t_e6febc33a4692b 8,22-25,64-65,74-75,114,193,288,295-300,346
+packages/outbound-sdk/src/cli/index.ts
+  s_eb15bd79e833e1::t_3994c98709b53f 102-107
+  s_eb15bd79e833e1::t_e6febc33a4692b 110-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "80b577f09ab7817592918a479c70346459714aa2",
+  "prompts": {},
+  "sessions": {
+    "s_eb15bd79e833e1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a237cc-0499-7be2-ab2c-aa9434ab0724",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
