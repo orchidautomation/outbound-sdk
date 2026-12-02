@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { after, test } from "node:test";
+import { after as afterAll, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { run } from "../src/cli/index.ts";
@@ -33,7 +33,7 @@ const SKILLS = readdirSync(REPO_SKILLS).filter(
 
 const made: Fakes[] = [];
 
-after(() => {
+afterAll(() => {
   for (const fakes of made.splice(0)) {
     fakes.remove();
   }
