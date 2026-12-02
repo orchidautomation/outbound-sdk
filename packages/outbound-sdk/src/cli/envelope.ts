@@ -43,19 +43,23 @@ export class Answer {
   readonly walked: Walked;
   /** Printed as it is in place of the envelope, as `--card` prints a card. */
   readonly text: string | undefined;
+  /** The underlying result when a renderer replaces its envelope. */
+  readonly result: Json | undefined;
 
   constructor(
     value: Json,
     coverage: Coverage,
     list = false,
     walked: Walked = {},
-    text?: string
+    text?: string,
+    result?: Json
   ) {
     this.value = value;
     this.coverage = coverage;
     this.list = list;
     this.walked = walked;
     this.text = text;
+    this.result = result;
   }
 
   /** How many records a list holds; 0 for an answer that is not a list. */

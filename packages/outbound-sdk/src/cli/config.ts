@@ -13,6 +13,7 @@ import {
 } from "../internal/lead-fields.ts";
 import type { LeadFieldMap } from "../internal/lead-fields.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
+import { didYouMean } from "./suggest.ts";
 
 /** What a file passed to `--config` exports as its default. */
 export interface CliConfig {
@@ -60,12 +61,31 @@ interface ConfigModule {
   };
 }
 
-const isConfigModule = (value: unknown): value is ConfigModule =>
-  typeof value === "object" &&
-  value !== null &&
-  "default" in value &&
+/** Every key a config file may export, as `CliConfig` lists them. */
+const CONFIG_KEYS: readonly string[] = [
+  "leadFields",
+  "plugins",
+  "rateLimitStore",
+];
+
+const hasDefault = (value: unknown): value is { readonly default: unknown } =>
+  typeof value === "object" && value !== null && "default" in value;
+
+const isConfigModule = (value: {
+  readonly default: unknown;
+}): value is ConfigModule =>
   typeof value.default === "object" &&
-  value.default !== null;
+  value.default !== null &&
+  !Array.isArray(value.default);
+
+const kindOf = (value: { readonly default: unknown }): string => {
+  if (value.default === null) {
+    return "null";
+  }
+
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- only names the wrong kind of default export in the message
+  return Array.isArray(value.default) ? "a list" : `a ${typeof value.default}`;
+};
 
 const isPluginList = (value: unknown): value is readonly OutboundPlugin[] =>
   Array.isArray(value) && value.every(isPlugin);
@@ -99,10 +119,31 @@ const loadConfig = async (file: string): Promise<LoadedConfig> => {
     );
   }
 
-  if (!isConfigModule(loaded)) {
+  if (!hasDefault(loaded)) {
     throw new OutboundError(
       "Invalid",
       `The config file ${file} has no default export. Export defineConfig({ plugins: [...] })`
+    );
+  }
+
+  if (!isConfigModule(loaded)) {
+    throw new OutboundError(
+      "Invalid",
+      `The default export of the config file ${file} must be an object, not ${kindOf(loaded)}. Export defineConfig({ plugins: [...] })`
+    );
+  }
+
+  // A key the CLI does not read is refused, since ignoring a misspelt
+  // `plugin` would run with no plugins, redact included, and print what it
+  // should have masked.
+  const stray = Object.keys(loaded.default).find(
+    (key) => !CONFIG_KEYS.includes(key)
+  );
+
+  if (stray !== undefined) {
+    throw new OutboundError(
+      "Invalid",
+      `${stray} is not a config key in ${file}.${didYouMean(stray, CONFIG_KEYS)} A config takes ${CONFIG_KEYS.join(", ")}`
     );
   }
 

@@ -1,6 +1,6 @@
 run 1, stopped after one page:
   page: lead_jane, lead_sam
-  checkpoint saved: {"cursor":"eyJhIjoibGVhZHMubGlzdCIsIm4iOjIsInAiOiJtZW1vcnkiLCJ2IjoxLCJ3IjoiYWdlbmN5In0","startedAt":"2026-11-14T12:00:00.000Z"}
+  checkpoint saved: {"cursor":"eyJhIjoibGVhZHMubGlzdCIsIm4iOjIsInAiOiJtZW1vcnkiLCJxIjoiM2hvcmhqNW0xYSIsInYiOjIsInciOiJhZ2VuY3kifQ","startedAt":"2026-11-14T12:00:00.000Z"}
 {
   collection: 'leads',
   complete: false,
@@ -49,7 +49,7 @@ run 3, asks only for leads created since run 1 began, less 5 minutes:
 after reset, the next run starts over:
   checkpoint deleted
   page: lead_jane, lead_sam
-  checkpoint saved: {"cursor":"eyJhIjoibGVhZHMubGlzdCIsIm4iOjIsInAiOiJtZW1vcnkiLCJ2IjoxLCJ3IjoiYWdlbmN5In0","startedAt":"2026-11-14T12:00:00.000Z"}
+  checkpoint saved: {"cursor":"eyJhIjoibGVhZHMubGlzdCIsIm4iOjIsInAiOiJtZW1vcnkiLCJxIjoiM2hvcmhqNW0xYSIsInYiOjIsInciOiJhZ2VuY3kifQ","startedAt":"2026-11-14T12:00:00.000Z"}
   page: lead_priya, lead_omar
   checkpoint saved: {"startedAt":"2026-11-14T12:00:00.000Z"}
   checkpoint saved: {"since":"2026-11-14T12:00:00.000Z"}

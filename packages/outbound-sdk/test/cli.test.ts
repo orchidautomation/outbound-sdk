@@ -175,7 +175,15 @@ test("tools lists each tool's inputs, and a tool that needs input fails with the
   const tools = (await cli("tools")).items() as {
     name: string;
     description: string;
-    parameters: { type: string; properties: Record<string, unknown> };
+    parameters: {
+      type: string;
+      properties: Record<string, unknown>;
+      oneOf?: { required: string[] }[];
+      anyOf?: {
+        required?: string[];
+        properties?: Record<string, { const?: unknown }>;
+      }[];
+    };
   }[];
 
   // Every tool, built-in and insight alike, carries its JSON Schema, as `insight` does.
@@ -204,6 +212,40 @@ test("tools lists each tool's inputs, and a tool that needs input fails with the
     assert.ok(Object.hasOwn(senders?.parameters.properties ?? {}, name), name);
   }
 
+  const person = tools.find((tool) => tool.name === "person");
+
+  const personAlternatives = person?.parameters.oneOf as
+    | { required: string[] }[]
+    | undefined;
+
+  assert.deepEqual(
+    personAlternatives?.map((branch) => branch.required[0]).toSorted(),
+    ["email", "lead_ref", "linkedin_url", "person"],
+    "person advertises one required identifier"
+  );
+
+  const copyReview = tools.find((tool) => tool.name === "copy_review");
+
+  const copyReviewRules = copyReview?.parameters.anyOf as
+    | {
+        required?: string[];
+        properties?: Record<string, { const?: unknown }>;
+      }[]
+    | undefined;
+
+  assert.ok(
+    copyReviewRules?.some((branch) => branch.required?.includes("campaign")),
+    "the default copy review requires a campaign"
+  );
+  assert.ok(
+    copyReviewRules?.some(
+      (branch) =>
+        branch.properties?.checks?.const !== undefined &&
+        JSON.stringify(branch.properties.checks.const) === '["reuse"]'
+    ),
+    "reuse-only copy review does not require a campaign"
+  );
+
   // lead_runway requires `campaign`: with no --input it fails with what it
   // takes, and exits 2 so a script cannot read it as an answer.
   const schema = await cli("tool", "lead_runway");
@@ -223,6 +265,23 @@ test("tools lists each tool's inputs, and a tool that needs input fails with the
     schema.data(),
     tools.find((tool) => tool.name === "lead_runway")
   );
+
+  for (const name of ["person", "copy_review"]) {
+    const required = await cli("tool", name);
+
+    const refusal = required.json() as {
+      ok: boolean;
+      error: { code: string };
+    };
+
+    assert.equal(required.code, 2, name);
+    assert.equal(refusal.ok, false, name);
+    assert.equal(refusal.error.code, "InputRequired", name);
+    assert.deepEqual(
+      required.data(),
+      tools.find((tool) => tool.name === name)
+    );
+  }
 
   // Given --input, it runs and fails on the missing input, as before.
   const empty = await cli("tool", "lead_runway", "--input", "{}");

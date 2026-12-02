@@ -14,6 +14,7 @@ import {
   countReplies,
   describeReplyCounts,
   repliesByPerson,
+  repliesOfFirstPeople,
 } from "../internal/reply-people.ts";
 import { Answer } from "./envelope.ts";
 import type { Coverage, Walked } from "./envelope.ts";
@@ -186,6 +187,73 @@ export const WINDOW_LIMIT = 2000;
 export const WINDOW_STOP =
   ", the most a --since window reads without --limit; more exist. Pass --limit to read more, or a later --since.";
 
+const listedByPerson = async (
+  walk: ListAll<Reply>,
+  input: ListingInput,
+  peopleLimit: number,
+  windowed: boolean
+): Promise<Answer> => {
+  const start = walk.cursor;
+  const replies: Reply[] = [];
+  let records = 0;
+
+  const trackReplies = async function* trackReplies(): AsyncGenerator<Reply> {
+    for await (const reply of walk) {
+      records += 1;
+      replies.push(reply);
+      yield reply;
+    }
+  };
+
+  let grouped: {
+    readonly replies: Reply[];
+    readonly morePeople: boolean;
+  };
+
+  try {
+    grouped = await repliesOfFirstPeople(trackReplies(), peopleLimit);
+  } catch (error) {
+    if (OutboundError.is(error)) {
+      throw resumable(error, walk, repliesByPerson(replies), start);
+    }
+
+    throw error;
+  }
+
+  const counted = `${describeReplyCounts(countReplies(grouped.replies))}.`;
+  let stopped: string | undefined;
+
+  if (grouped.morePeople) {
+    stopped = windowed
+      ? `Stopped at ${plural(peopleLimit, "person")}, the most a --since window reads without --limit; more people replied. Pass --limit to read more, or a later --since.`
+      : `Stopped at ${plural(peopleLimit, "person")} (limit); more people replied.`;
+  }
+
+  const notes = [
+    ...(walk.meta?.notes ?? []),
+    ...(stopped === undefined ? [] : [stopped]),
+    counted,
+  ];
+
+  const complete =
+    !grouped.morePeople && !walk.truncated && (walk.meta?.complete ?? true);
+
+  if (stopped !== undefined) {
+    input.note(stopped);
+  }
+
+  input.note(counted);
+
+  const walked: Walked = complete ? { records } : { records, truncated: true };
+
+  return new Answer(
+    toJson(repliesByPerson(grouped.replies)),
+    { complete, notes },
+    true,
+    walked
+  );
+};
+
 /**
  * Replies, one record per message or, `byPerson`, one row per person. A note
  * says how many people sent them, since each record is a message. A
@@ -196,8 +264,13 @@ export const listedReplies = async (
   walk: ListAll<Reply>,
   input: ListingInput,
   byPerson: boolean,
-  windowed = false
+  windowed = false,
+  peopleLimit?: number
 ): Promise<Answer> => {
+  if (byPerson && peopleLimit !== undefined) {
+    return listedByPerson(walk, input, peopleLimit, windowed);
+  }
+
   const { coverage, items, walked } = await listed(
     walk,
     input,

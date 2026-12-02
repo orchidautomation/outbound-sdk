@@ -1,10 +1,11 @@
 // A campaign or list given by name instead of by ref or id. Every tool, every
 // insight and the CLI take a `campaign` the same way: a ref or a vendor id is
-// used as given, at no cost; anything that cannot be an id of this vendor is
-// looked up by name, which reads the whole listing once.
+// ids are used as given; digit-only campaign ids are checked against exact
+// names to catch collisions. Other values are looked up in the whole listing.
 
 import { z } from "zod";
 
+import { foldCampaignName } from "../internal/campaign-name.ts";
 import { OutboundError } from "../internal/errors.ts";
 import type { ListAll, OutboundApi } from "../internal/outbound/api.ts";
 import { parseRef } from "../internal/ref.ts";
@@ -74,6 +75,9 @@ const wordStarts = (name: string, wanted: string): boolean =>
   name.startsWith(wanted) ||
   name.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(wanted));
 
+/** Says a name matched only part of a record's name, with what it matched. */
+export type OnPartial = (line: string) => void;
+
 /**
  * What `value` names among `records`: the record whose id it is, by its ref;
  * else the record whose name it is, ignoring case and outer spaces; else the
@@ -86,17 +90,24 @@ const wordStarts = (name: string, wanted: string): boolean =>
 const pick = (
   records: readonly Named[],
   value: string,
-  what: string
+  what: string,
+  onPartial?: OnPartial
 ): string | undefined => {
-  const wanted = value.trim().toLowerCase();
-  const nameOf = (record: Named) => (record.name ?? "").trim().toLowerCase();
+  const wanted = foldCampaignName(value.trim());
+
+  const nameOf = (record: Named) =>
+    foldCampaignName((record.name ?? "").trim());
+
   const byId = records.filter((record) => record.sourceId === value);
   const exact = records.filter((record) => nameOf(record) === wanted);
 
   const words = records.filter((record) => wordStarts(nameOf(record), wanted));
 
+  const whole = [byId, exact].find((found) => found.length > 0);
+
   const matches =
-    [byId, exact, words].find((found) => found.length > 0) ??
+    whole ??
+    (words.length > 0 ? words : undefined) ??
     records.filter((record) => nameOf(record).includes(wanted));
 
   if (matches.length > 1) {
@@ -106,7 +117,18 @@ const pick = (
     );
   }
 
-  return matches[0]?.ref;
+  const [match] = matches;
+
+  // Another record's numbers must not pass for the one asked about unsaid.
+  if (match !== undefined && whole === undefined) {
+    const how = words.length > 0 ? "a word of its name" : "part of its name";
+
+    onPartial?.(
+      `${what} "${value}" matched "${match.name ?? ""}" (${match.ref}) by ${how}; give the full name or the ref to name it exactly`
+    );
+  }
+
+  return match?.ref;
 };
 
 /** Reads a whole listing. An insight passes its own, which counts the requests. */
@@ -124,13 +146,62 @@ const resolve = async (
   outbound: OutboundApi,
   value: string,
   what: string,
-  records: () => Promise<Named[]>
+  records: () => Promise<Named[]>,
+  onPartial?: OnPartial
 ): Promise<string> => {
-  if (isIdentifier(outbound, value)) {
+  const numericCampaign =
+    what === "campaign" &&
+    ID_FORMS.get(outbound.provider) === DIGITS &&
+    DIGITS.test(value);
+
+  if (isIdentifier(outbound, value) && !numericCampaign) {
     return value;
   }
 
-  const found = pick(await records(), value, what);
+  const all = await records();
+
+  if (numericCampaign) {
+    const idMatch = all.find((record) => record.sourceId === value);
+
+    const exactNames = all.filter(
+      (record) =>
+        foldCampaignName((record.name ?? "").trim()) === foldCampaignName(value)
+    );
+
+    const conflictingNames = exactNames.filter(
+      (record) => record.ref !== idMatch?.ref
+    );
+
+    if (idMatch !== undefined && conflictingNames.length > 0) {
+      throw new OutboundError(
+        "Invalid",
+        `Campaign "${value}" matches both campaign id ${idMatch.ref} and name ${listed(conflictingNames)}. Give the campaign's ref to disambiguate`
+      );
+    }
+
+    if (idMatch !== undefined) {
+      return value;
+    }
+
+    if (exactNames.length > 1) {
+      throw new OutboundError(
+        "Invalid",
+        `${exactNames.length} campaign names match "${value}": ${listed(exactNames)}. Give the ref`
+      );
+    }
+
+    const [exactName] = exactNames;
+
+    if (exactName !== undefined) {
+      return exactName.ref;
+    }
+
+    // A vendor may expose an id through get-by-id without listing it, so keep
+    // id-shaped inputs when the campaign listing has no exact name match.
+    return value;
+  }
+
+  const found = pick(all, value, what, onPartial);
 
   if (found !== undefined) {
     return found;
@@ -150,18 +221,30 @@ const resolve = async (
 export const resolveCampaign = (
   outbound: OutboundApi,
   value: string,
-  read: ReadAll = toArray
+  read: ReadAll = toArray,
+  onPartial?: OnPartial
 ): Promise<string> =>
-  resolve(outbound, value, "campaign", () =>
-    read(outbound.campaigns.listAll())
+  resolve(
+    outbound,
+    value,
+    "campaign",
+    () => read(outbound.campaigns.listAll()),
+    onPartial
   );
 
 /** A lead list's ref or id as given, or the ref of the list it names. */
 export const resolveList = (
   outbound: OutboundApi,
-  value: string
+  value: string,
+  onPartial?: OnPartial
 ): Promise<string> =>
-  resolve(outbound, value, "list", () => toArray(outbound.lists.listAll()));
+  resolve(
+    outbound,
+    value,
+    "list",
+    () => toArray(outbound.lists.listAll()),
+    onPartial
+  );
 
 // The one field read from any tool's or insight's input.
 const withCampaignField = z.looseObject({ campaign: z.string() });
@@ -208,7 +291,8 @@ export const routedByCampaign = <Input>(
 export const withCampaign = async <Input>(
   outbound: OutboundApi,
   input: Input,
-  read: ReadAll = toArray
+  read: ReadAll = toArray,
+  onPartial?: OnPartial
 ): Promise<Input> => {
   const parsed = withCampaignField.safeParse(input);
 
@@ -217,7 +301,7 @@ export const withCampaign = async <Input>(
   }
 
   const given = parsed.data.campaign;
-  const campaign = await resolveCampaign(outbound, given, read);
+  const campaign = await resolveCampaign(outbound, given, read, onPartial);
 
   // SAFETY: only `campaign` changes, from one string to another.
   return campaign === given ? input : ({ ...parsed.data, campaign } as Input);

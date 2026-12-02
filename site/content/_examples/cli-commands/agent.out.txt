@@ -104,7 +104,7 @@ $ outbound tool step_funnel
 }
 (exit code 2)
 
-$ outbound tool sender_health --input '{"limit":1}'
+$ outbound tool sender_health --input '{"checks":["status"]}'
 {
   "data": {
     "status": {
@@ -123,6 +123,18 @@ $ outbound tool sender_health --input '{"limit":1}'
           "warmupEnabled": true,
           "warmupScore": 96,
           "workspaceId": "default"
+        },
+        {
+          "address": "outreach2@example.com",
+          "dailyLimit": 40,
+          "kind": "mailbox",
+          "name": "Outreach Two",
+          "provider": "memory",
+          "sender": "memory:default:mbx_2",
+          "status": "active",
+          "warmupEnabled": true,
+          "warmupScore": 88,
+          "workspaceId": "default"
         }
       ],
       "total": 2,
@@ -130,12 +142,10 @@ $ outbound tool sender_health --input '{"limit":1}'
     }
   },
   "meta": {
-    "complete": false,
+    "complete": true,
     "computedAt": "2026-11-14T12:00:00.000Z",
     "evidence": "exact",
-    "notes": [
-      "status: Listed 1 sender (limit); more were checked."
-    ],
+    "notes": [],
     "provider": "memory",
     "requests": 0,
     "today": "2026-11-14",

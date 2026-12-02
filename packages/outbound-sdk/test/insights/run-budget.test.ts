@@ -125,7 +125,7 @@ test("a budget that stops dropped_replies' conversation reads keeps what it read
   );
 });
 
-test("the CLI returns the partial answer at --max-requests, exit 0, not a RateLimited failure", async () => {
+test("the CLI returns the partial answer at --max-requests with exit 3, not a RateLimited failure", async () => {
   const out: string[] = [];
   const err: string[] = [];
 
@@ -143,7 +143,7 @@ test("the CLI returns the partial answer at --max-requests, exit 0, not a RateLi
     }
   );
 
-  assert.equal(code, 0, err.join("\n"));
+  assert.equal(code, 3, err.join("\n"));
 
   const printed = JSON.parse(out.join("\n")) as {
     data: { totals: { violations: number | null } } | null;

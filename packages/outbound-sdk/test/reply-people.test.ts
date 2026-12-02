@@ -54,7 +54,13 @@ const adapter = (messages: readonly Seed[]) =>
 const cli = async (
   messages: readonly Seed[],
   ...argv: string[]
-): Promise<{ code: number; err: string[]; json: unknown; notes: unknown }> => {
+): Promise<{
+  code: number;
+  complete: boolean;
+  err: string[];
+  json: unknown;
+  notes: unknown;
+}> => {
   const out: string[] = [];
   const err: string[] = [];
 
@@ -70,7 +76,7 @@ const cli = async (
 
   const printed = JSON.parse(out.join("")) as {
     data: { items: unknown } | null;
-    meta: { notes: unknown };
+    meta: { complete: boolean; notes: unknown };
   };
 
   // The records, inside the envelope (`null` on failure), and the notes stdout carries.
@@ -78,6 +84,7 @@ const cli = async (
     code,
     err,
     json: printed.data?.items ?? null,
+    complete: printed.meta.complete,
     notes: printed.meta.notes,
   };
 };
@@ -119,6 +126,61 @@ test("replies --by person: one row per person, with their message count", async 
       workspaceId: "acme",
     },
   ]);
+});
+
+test("replies --by person --limit counts people and includes their full message groups", async () => {
+  const six = Array.from({ length: 6 }, (_, index) =>
+    reply(
+      `msg_${index + 1}`,
+      "lead_1",
+      "thr_1",
+      `2026-11-${String(index + 1).padStart(2, "0")}T09:00:00.000Z`
+    )
+  );
+
+  const messages = [
+    ...six,
+    reply("msg_7", "lead_2", "thr_2", "2026-11-07T09:00:00.000Z"),
+  ];
+
+  const result = await cli(messages, "--by", "person", "--limit", "1");
+
+  assert.equal(result.code, 3);
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.json, [
+    {
+      automatic: 0,
+      categories: ["positive"],
+      firstAt: "2026-11-01T09:00:00.000Z",
+      lastAt: "2026-11-06T09:00:00.000Z",
+      leadEmail: null,
+      leadRef: "memory:acme:lead_1",
+      messages: 6,
+      provider: "memory",
+      threadIds: ["thr_1"],
+      workspaceId: "acme",
+    },
+  ]);
+  assert.match(
+    String(result.notes),
+    /Stopped at 1 person \(limit\); more people replied/u
+  );
+});
+
+test("replies --by person refuses a message cursor", async () => {
+  const result = await cli(
+    ONE_PERSON_TWICE,
+    "--by",
+    "person",
+    "--cursor",
+    "opaque"
+  );
+
+  assert.equal(result.code, 1);
+  assert.match(
+    result.err.join("\n"),
+    /--cursor cannot be used with --by person/u
+  );
 });
 
 test("replies: people are not counted when a reply has no lead, and those replies group by thread", async () => {
