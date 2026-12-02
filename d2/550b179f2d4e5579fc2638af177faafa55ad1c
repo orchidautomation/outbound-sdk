@@ -1,0 +1,19 @@
+packages/outbound-sdk/src/combine/adapter.ts
+  s_68ee8b607be256::t_1d6bf082dc181e 422-427
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d2550b179f2d4e5579fc2638af177faafa55ad1c",
+  "prompts": {},
+  "sessions": {
+    "s_68ee8b607be256": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3ab48ad-333e-4c6d-81eb-bc944272cff2",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
