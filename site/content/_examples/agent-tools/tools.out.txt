@@ -4,7 +4,7 @@ with identity and three insights: campaign_overview, campaign_trend, winning_ste
 
 only: campaign_overview, reply_samples
 
-every insight as a tool: 28
+every insight as a tool: 29
 
 campaign_overview: How every campaign with the given status is doing, or the one campaign given, over a date range (the whole history when from and to are left out): sends, replies, positive replies, bounces and reply rate. replyRateBasis names the count replies were divided by; metrics is null for a campaign the vendor reported no stats for. One vendor request per campaign. meta.complete: false means the answer covers part of the data, and meta.notes says why.
 {

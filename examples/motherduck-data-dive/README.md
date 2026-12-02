@@ -48,7 +48,7 @@ npm run load -- --days 30  # a shorter window
 npm run report
 ```
 
-A tool that does not offer a read, such as per-sender stats on some plans, is skipped with a note instead of failing the load. A count the tool does not report stays `NULL` in DuckDB, so a rate built on it is `NULL` too, never 0%.
+A tool that does not offer a read, such as per-sender stats on some plans, is skipped with a note instead of failing the load. A missing count stays `NULL` in DuckDB. Reply and open rates use `sent`, and each rate includes only rows that report both its numerator and denominator, so a missing count is not silently treated as zero or dropped from just one side.
 
 ## Send it to MotherDuck
 

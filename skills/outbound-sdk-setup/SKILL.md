@@ -69,7 +69,7 @@ claude mcp get outbound
 
 Once the demo works, replace `--env OUTBOUND_SDK_PROVIDER=memory` with the user's key, such as `--env INSTANTLY_API_KEY=...`: with no provider named, the server reads every vendor whose key is set. Set `OUTBOUND_SDK_PROVIDER` only to pick one vendor when several keys are set. `claude mcp add` stores the server, key included, in the user's local Claude Code configuration. With `--scope project` it is written to `.mcp.json` in the project instead, which is a file that may get committed: keep keys out of it. Cursor (`.cursor/mcp.json`) and Claude Desktop (`claude_desktop_config.json`) take the same `command`, `args` and `env`. The [MCP server guide](https://outbound-sdk.dev/docs/guides/mcp-server) has the JSON form.
 
-On 2026-11-14 a tarball install was checked in Claude Code: version 2.1.325 reported the server as connected, and it answered `initialize` with 35 tools on `memory`. On 2026-11-15 `npx -y outbound-sdk mcp` downloaded 0.2.0 from npm and answered `initialize`, `ping` and `tools/list` (35 tools, with `redact` on) on `memory`; that form was not run in a client. No model was run against either.
+Historical snapshots: on 2026-11-14 a tarball install was checked in Claude Code 2.1.325 and answered `initialize` with 35 tools on `memory`. On 2026-11-15 `npx -y outbound-sdk mcp` downloaded 0.2.0 from npm and answered `initialize`, `ping` and `tools/list` (35 tools, with `redact` on) on `memory`; that form was not run in a client. No model was run against either. The current in-repository memory server with `redact` lists 23 tools (see [the recorded tools/list output](examples/check.out.txt)).
 
 To check the server without a client, send it a line on standard input:
 

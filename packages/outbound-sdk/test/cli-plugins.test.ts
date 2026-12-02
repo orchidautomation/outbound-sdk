@@ -226,8 +226,12 @@ test("outbound mcp names the tools redact left out in its instructions, and --no
   const masked = instructionsOf(await outbound(["mcp"], [initialize]));
 
   // person still lists its timeline and account views and answers them
-  // with the masked summary, so nothing is left out here (OUT-168).
-  assert.doesNotMatch(masked, /Left out/u);
+  // with the masked summary (OUT-168). The one insight left out is
+  // bounces_by_recipient_domain: a masked address has no domain to group by.
+  assert.match(
+    masked,
+    /Left out while redact is on: bounces_by_recipient_domain\. /u
+  );
 
   // The tools person and list_hygiene merged are named only as answered by a listed tool.
   const [listed = "", merged = ""] = masked.split(

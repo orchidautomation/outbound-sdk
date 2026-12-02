@@ -1,6 +1,6 @@
 ---
 title: Sender and deliverability insights
-description: Reference for the six insights about senders (domainHealth, senderCapacity, bounceWatch, warmupReadiness, senderLoad, settingsAudit), with every input, what the answer holds and a sample that runs.
+description: Reference for the seven insights about senders and bounces (domainHealth, senderCapacity, bounceWatch, bouncesByRecipientDomain, warmupReadiness, senderLoad, settingsAudit), with every input, what the answer holds and a sample that runs.
 sidebar:
   label: Senders and deliverability
 related:
@@ -10,7 +10,7 @@ related:
   - /docs/guides/pre-launch-audit
 ---
 
-Six insights about the mailboxes and LinkedIn seats that send, and the settings campaigns send under. Each is a method on `outbound.insights` once the [insights plugin](/docs/insights) is added. What every answer carries and how inputs are checked is on the [overview](/docs/insights).
+Seven insights about the mailboxes and LinkedIn seats that send, the settings campaigns send under, and which recipient domains bounce. Each is a method on `outbound.insights` once the [insights plugin](/docs/insights) is added. What every answer carries and how inputs are checked is on the [overview](/docs/insights).
 
 These insights report. None of them pauses a sender, changes a limit or edits a setting.
 
@@ -162,6 +162,47 @@ The campaigns whose bounce rate (bounced divided by sent) is over a threshold, a
 </CodeGroup>
 
 The third sender of "Agency owners", `ana@send-one.example.com`, bounced 6 of 420. That is under the threshold, so that sender is not listed.
+
+## `bouncesByRecipientDomain`
+
+Which recipient domains bounce. It reads the leads in scope, groups them by the domain of their email address, and counts the leads the vendor marks bounced. It answers from vendor data alone: no DNS lookup or other outside call.
+
+| Input | Default | Range | What it is |
+| --- | --- | --- | --- |
+| `min_leads` | 20 | 1 or more, whole | A domain with fewer leads of known bounce status than this is too small to judge, and is listed apart. |
+| `max_leads` | 5000 | 1 to 20,000 | The most leads to read. A vendor request returns about 50 to 100 leads. |
+| `from` | `null` | `YYYY-MM-DD` or `null` | Only leads created on or after this day. |
+| `to` | `null` | `YYYY-MM-DD` or `null` | Only leads created on or before this day. |
+
+It also takes the [campaign scope](/docs/insights#campaign-scope) every insight takes (`campaign_ids`, `tag`, `campaign_name`), so one client's leads can be read alone.
+
+`data` (`RecipientBounces`):
+
+- `domains`: domains with at least `min_leads` leads of known status, worst bounce rate first. Each has `domain`, `leads` (the leads with a known status, which the rate is divided by), `bounced`, `rate`, and `low` and `high`, the 95% Wilson interval of the rate.
+- `tooFew`: domains under `min_leads`, in the same shape, worst first. A 3 of 3 here is a weak claim, not a finding.
+- `unknown`: `leads` with an email address whose bounce status the tool does not report, and `providers`: for each tool, how many and why. They are left out of every rate and never counted as clean.
+- `totals`: `leadsRead`, `checked`, `bounced` and `rate` over the domains, `unknown`, `noEmail` (leads with no email address, such as a LinkedIn lead), `domains` and `tooFew`.
+- `minLeads`: what was used.
+
+- **Needs:** `leads.list`.
+- **Costs:** one request per page of leads read, up to `max_leads`.
+- **Per tool:** Instantly marks every lead bounced or not. Smartlead does too, but its status BLOCKED also covers block-listed leads that were never sent to, so its counts can be too high, and a note says so. EmailBison marks a lead bounced when its verification says so and says nothing about the rest, so its leads are `unknown`. HeyReach sends on LinkedIn, so none of its leads carries a bounce status.
+- **Notes it can add:** the leads left out as unknown, by tool; the Smartlead caveat; `max_leads` stopped the read (`meta.complete` is then `false`).
+- **Does not:** look up mail servers or security gateways. It groups by the exact domain of the address, so `mail.acme.com` and `acme.com` are two domains. It is not available while the [redact plugin](/docs/plugins/redact) masks email addresses, which hides the domain.
+
+The sample runs on one tool with leads at three domains and one LinkedIn lead.
+
+<include meta='title="recipient-bounces-outbound.ts"'>
+  ../../_examples/insights-senders/recipient-bounces-outbound.ts
+</include>
+
+<include meta='title="recipient-bounces.ts"'>
+  ../../_examples/insights-senders/recipient-bounces.ts
+</include>
+
+<include lang="text" meta='title="Output"'>
+  ../../_examples/insights-senders/recipient-bounces.out.txt
+</include>
 
 ## `warmupReadiness`
 

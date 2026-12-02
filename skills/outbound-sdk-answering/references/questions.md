@@ -39,6 +39,7 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | Are DNS, sign-in and warmup in order for each sender? | `sender_health` check `deliverability` | `deliverability_check` |
 | How is each sending domain doing? | `sender_health` check `domains` | `domain_health` |
 | Which campaigns or senders are bouncing too much? | `sender_health` check `bounces` | `bounce_watch` |
+| Which recipient domains are bouncing? (not offered while `redact` masks emails) | `bounces_by_recipient_domain` | `bounces_by_recipient_domain` |
 | Which senders are not ready to send yet? | `sender_health` check `warmup` | `warmup_readiness` |
 | Can my senders send what my campaigns ask of them? | `sender_capacity` view `capacity` | `sender_capacity` |
 | Which senders are on too many campaigns, and which sit idle? | `sender_capacity` view `load` | `sender_load` |

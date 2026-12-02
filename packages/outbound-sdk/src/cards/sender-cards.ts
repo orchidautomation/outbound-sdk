@@ -67,6 +67,42 @@ const bounceWatch: CardBuilder = (data) => {
   };
 };
 
+const bouncesByRecipientDomain: CardBuilder = (data) => {
+  const totals = child(data, "totals");
+  const domains = rows(data, "domains");
+  const [worst] = domains;
+  const minLeads = int(num(data, "minLeads"));
+
+  return {
+    finding: verdict(
+      num(totals, "checked"),
+      worst === undefined
+        ? `⚪ No domain has ${minLeads} leads of known bounce status yet.`
+        : `Most bounces: ${show(worst, "domain")}, ${int(num(worst, "bounced"))} of ${int(num(worst, "leads"))} leads (${pct(num(worst, "rate"))}).`,
+      ""
+    ),
+    stats: [
+      ["Domains judged", int(num(totals, "domains"))],
+      ["Too few leads to judge", int(num(totals, "tooFew"))],
+      ["Leads checked", int(num(totals, "checked"))],
+      ["Overall bounce rate", pct(num(totals, "rate"))],
+      ["Status not reported", int(num(totals, "unknown"))],
+      ["No email address", int(num(totals, "noEmail"))],
+    ],
+    table: {
+      align: [LEFT, RIGHT, RIGHT, RIGHT],
+      headers: ["Domain", "Leads", "Bounced", "Bounce rate"],
+      rows: domains.map((domain) => [
+        show(domain, "domain"),
+        int(num(domain, "leads")),
+        int(num(domain, "bounced")),
+        measured(domain),
+      ]),
+    },
+    title: "Bounces by recipient domain",
+  };
+};
+
 const RISK_ORDER = ["high", "medium", "unknown", "low"];
 
 // A low risk is good news, unlike a low severity, so it is green.
@@ -266,6 +302,7 @@ const warmupReadiness: CardBuilder = (data) => {
 
 export const SENDER_CARDS: ReadonlyMap<string, CardBuilder> = new Map([
   ["bounce_watch", bounceWatch],
+  ["bounces_by_recipient_domain", bouncesByRecipientDomain],
   ["domain_health", domainHealth],
   ["sender_capacity", senderCapacity],
   ["sender_load", senderLoad],

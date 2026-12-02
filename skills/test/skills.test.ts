@@ -24,6 +24,7 @@ import {
   RENAMED,
 } from "../../packages/outbound-sdk/src/cli/surface-groups.ts";
 import { listInsights } from "../../packages/outbound-sdk/src/insights/index.ts";
+import { providers } from "../../packages/outbound-sdk/src/providers/index.ts";
 import { TOOL_NAMES } from "../../packages/outbound-sdk/src/tools/index.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -429,4 +430,55 @@ test("the question map names every tool and insight once, and nothing else", () 
     [...new Set(known)].toSorted(),
     "each tool and insight has exactly one row"
   );
+});
+
+test("the answering skill names every provider and explains unverified maturity", () => {
+  const answer = readFileSync(
+    path.join(SKILLS, "outbound-sdk-answering/SKILL.md"),
+    "utf-8"
+  );
+
+  for (const provider of providers) {
+    assert.ok(
+      answer.toLowerCase().includes(provider.id.toLowerCase()),
+      `the answering skill names provider ${provider.id}`
+    );
+  }
+
+  const unverified = providers.filter(
+    (provider) => provider.maturity === "unverified"
+  );
+
+  assert.ok(
+    unverified.length > 0,
+    "there is an unverified provider to describe"
+  );
+  assert.match(answer, /`meta\.provider`/u);
+  assert.match(answer, /maturity/u);
+  assert.match(answer, /unverified/u);
+  assert.match(answer, /unconfirmed/u);
+
+  for (const provider of unverified) {
+    assert.ok(
+      answer.toLowerCase().includes(provider.id.toLowerCase()),
+      `the answering skill names unverified provider ${provider.id}`
+    );
+  }
+});
+
+test("the Eve example uses the supported per-call request cap", () => {
+  const source = readFileSync(
+    path.join(ROOT, "examples/eve-outbound-desk/agent/lib/outbound.ts"),
+    "utf-8"
+  );
+
+  const readme = readFileSync(
+    path.join(ROOT, "examples/eve-outbound-desk/README.md"),
+    "utf-8"
+  );
+
+  assert.match(source, /maxRequestsPerCall:\s*150/u);
+  assert.doesNotMatch(source, /\bmaxRequests\s*:/u);
+  assert.match(readme, /`maxRequestsPerCall: 150`/u);
+  assert.doesNotMatch(readme, /`maxRequests: 150`/u);
 });

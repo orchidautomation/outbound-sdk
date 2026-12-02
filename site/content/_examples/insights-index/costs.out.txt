@@ -16,6 +16,7 @@ reply_timing: 72, 47, 45
 domain_health: 85, 53, 147
 sender_capacity: 38, 1427, 725
 bounce_watch: 835, 1598, 1460
+bounces_by_recipient_domain: 84, 147, 85
 warmup_readiness: 34, 34, 33
 sender_load: 724, 1362, 660
 settings_audit: -, 160, 85
