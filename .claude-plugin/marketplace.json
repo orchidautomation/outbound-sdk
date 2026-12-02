@@ -1,0 +1,83 @@
+{
+  "name": "outbound-sdk",
+  "description": "The outbound-sdk plugin for Claude Code: agent skills for outbound operators and the read-only outbound MCP server.",
+  "owner": {
+    "name": "Orchid Automation",
+    "url": "https://github.com/orchidautomation/outbound-sdk"
+  },
+  "plugins": [
+    {
+      "name": "outbound-sdk",
+      "source": "./skills",
+      "description": "Read your outbound tools (Instantly, Smartlead, HeyReach, EmailBison) from Claude Code: job skills for triage, client reports, deliverability, campaign diagnosis, replies, capacity and exports, and the read-only outbound MCP server. Nothing is sent, paused or edited.",
+      "version": "0.23.1",
+      "author": {
+        "name": "Orchid Automation",
+        "url": "https://github.com/orchidautomation"
+      },
+      "homepage": "https://outbound-sdk.dev",
+      "repository": "https://github.com/orchidautomation/outbound-sdk",
+      "license": "MIT",
+      "keywords": [
+        "outbound",
+        "cold-email",
+        "instantly",
+        "smartlead",
+        "heyreach",
+        "emailbison",
+        "mcp"
+      ],
+      "skills": ["./"],
+      "userConfig": {
+        "instantly_api_key": {
+          "type": "string",
+          "title": "Instantly API key",
+          "description": "An API V2 key; the all:read scope is enough. Leave empty to use INSTANTLY_API_KEY from your shell, or to skip Instantly.",
+          "sensitive": true
+        },
+        "smartlead_api_key": {
+          "type": "string",
+          "title": "Smartlead API key",
+          "description": "Leave empty to use SMARTLEAD_API_KEY from your shell, or to skip Smartlead.",
+          "sensitive": true
+        },
+        "heyreach_api_key": {
+          "type": "string",
+          "title": "HeyReach API key",
+          "description": "A workspace API key. Leave empty to use HEYREACH_API_KEY from your shell, or to skip HeyReach.",
+          "sensitive": true
+        },
+        "emailbison_api_key": {
+          "type": "string",
+          "title": "EmailBison API key",
+          "description": "Leave empty to use EMAILBISON_API_KEY from your shell, or to skip EmailBison.",
+          "sensitive": true
+        },
+        "emailbison_base_url": {
+          "type": "string",
+          "title": "EmailBison URL",
+          "description": "The URL you log in to EmailBison with. Leave empty for https://dedi.emailbison.com."
+        },
+        "provider": {
+          "type": "string",
+          "title": "Provider",
+          "description": "One adapter to use: instantly, smartlead, heyreach, emailbison, or memory for the demo data. Leave empty to use every provider whose key is set."
+        }
+      },
+      "mcpServers": {
+        "outbound": {
+          "command": "npx",
+          "args": ["-y", "outbound-sdk@0.23.1", "mcp"],
+          "env": {
+            "INSTANTLY_API_KEY": "${INSTANTLY_API_KEY:-${user_config.instantly_api_key}}",
+            "SMARTLEAD_API_KEY": "${SMARTLEAD_API_KEY:-${user_config.smartlead_api_key}}",
+            "HEYREACH_API_KEY": "${HEYREACH_API_KEY:-${user_config.heyreach_api_key}}",
+            "EMAILBISON_API_KEY": "${EMAILBISON_API_KEY:-${user_config.emailbison_api_key}}",
+            "EMAILBISON_BASE_URL": "${EMAILBISON_BASE_URL:-${user_config.emailbison_base_url}}",
+            "OUTBOUND_SDK_PROVIDER": "${OUTBOUND_SDK_PROVIDER:-${user_config.provider}}"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -27,6 +27,23 @@ Job skills, one per piece of work an operator does:
 
 The job skills pre-approve the read-only CLI (`allowed-tools: Bash(npx outbound-sdk *), Bash(outbound *)`) in clients that read that field. Every command the CLI has only reads.
 
+## Claude Code plugin
+
+In Claude Code, the skills and the `outbound` MCP server install together as one plugin, from this repository's marketplace:
+
+```sh
+claude plugin marketplace add orchidautomation/outbound-sdk
+claude plugin install outbound-sdk@outbound-sdk
+```
+
+Start a new session, or run `/reload-plugins`. The skills are then listed as `outbound-sdk:<skill>`, for example `outbound-sdk:outbound-sdk-triage`, and `/mcp` shows the `outbound` server. Remove it with `claude plugin uninstall outbound-sdk@outbound-sdk`.
+
+The server runs `npx -y outbound-sdk@<version> mcp`, at the plugin's own version, so the skills match the SDK they call. It is the plain `outbound mcp`, with redact on.
+
+Each key is read from your shell first, under the usual name, such as `INSTANTLY_API_KEY`. A key not set there comes from the plugin's settings: run `/plugin configure outbound-sdk@outbound-sdk` in Claude Code. The API keys are stored in Claude Code's secure storage. To try it without keys, set the Provider setting (or `OUTBOUND_SDK_PROVIDER`) to `memory`.
+
+The marketplace is `.claude-plugin/marketplace.json` at the root of the repository. Its plugin entry is the whole manifest, and the plugin is this folder: Claude Code copies only `skills/` into its plugin cache, not the repository. `npm run version-packages` keeps the plugin's version and its `outbound-sdk@<version>` equal to the package's, through `scripts/sync-plugin-version.mjs`. `skills/test/plugin.test.ts` fails if they differ, and `claude plugin validate --strict .` checks the manifest.
+
 ## Install them
 
 Copy the folders into the agent's skills directory. For Claude Code that is `.claude/skills/` in a project, or `~/.claude/skills/` for every project:
