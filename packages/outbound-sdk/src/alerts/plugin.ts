@@ -37,7 +37,7 @@ export interface Alert {
   readonly day?: string | null | undefined;
   /**
    * The client the subject belongs to, as the `clients` plugin assigns it,
-   * `unassigned` included. Absent when no client is known.
+   * `unassigned` included. Absent when no client is known, including when it cannot be looked up.
    */
   readonly client?: string | undefined;
 }
@@ -224,7 +224,11 @@ interface Fired {
 const withClient = (alert: Alert, client: string | undefined): Alert =>
   client === undefined ? alert : { ...alert, client };
 
-/** Names the client of an alert whose record has not been tagged yet. */
+/**
+ * Names the client of an alert whose record has not been tagged yet. A lookup
+ * that fails leaves the alert with no client, not even one its rule named:
+ * alerting never fails the read, and never guesses.
+ */
 const assignClients = async (
   fired: readonly Fired[],
   clientOf: NonNullable<OperationInfo["clientOf"]>
@@ -232,12 +236,20 @@ const assignClients = async (
   const assigned: Fired[] = [];
 
   for (const each of fired) {
-    const client =
-      taggedClient(each.record) ??
-      // oxlint-disable-next-line no-await-in-loop -- a campaign lookup is memoised, so later records reuse it.
-      (await clientOf(each.record));
+    let client = taggedClient(each.record);
+    let { alert } = each;
 
-    assigned.push({ ...each, alert: withClient(each.alert, client) });
+    if (client === undefined) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- a campaign lookup is memoised, so later records reuse it.
+        client = await clientOf(each.record);
+      } catch {
+        const { client: unconfirmed, ...unrouted } = alert;
+        alert = unrouted;
+      }
+    }
+
+    assigned.push({ ...each, alert: withClient(alert, client) });
   }
 
   return assigned;

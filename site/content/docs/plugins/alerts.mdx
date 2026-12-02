@@ -58,7 +58,7 @@ An `Alert` is:
 | `value` | `number \| string \| null` | What was measured. |
 | `threshold` | `number \| string \| null` | What it was compared with. |
 | `day` | `string \| null` | The day of the stats row, `YYYY-MM-DD`, for an alert about one day's counts. `null` for a row that totals a range. Absent from an alert about another record. |
-| `client` | `string` (optional) | The client the record belongs to, as [`clients()`](/docs/plugins/clients#route-alerts-to-each-client) assigns it, `unassigned` included. Absent when no `clients()` plugin saw the record. It is not part of the repeat key. |
+| `client` | `string` (optional) | The client the record belongs to, as [`clients()`](/docs/plugins/clients#route-alerts-to-each-client) assigns it, `unassigned` included. Absent when no `clients()` plugin saw the record, and when the client cannot be looked up. It is not part of the repeat key. |
 
 A rule can also be written as data, a JSON object that can be stored and edited: see [checks as data](/docs/plugins/checks), and `checkRule(check)` to run one here.
 
@@ -113,7 +113,7 @@ It changes no capability, no record and nothing in `meta`. Records pass through 
 | `notify` throws or rejects | Nothing. The read succeeds. With `dedupe`, the alerts are not marked as notified and are sent again on the next read. Without `dedupe`, they are lost. | Pass `dedupe` and a persistent store so a failed alert is retried. |
 | `notify` is slow | Nothing. The read does not wait for it. | An alert can arrive after the read returns. `await outbound.alerts.flush()` before a scheduled run exits. |
 | The `dedupe` store's `add` fails after a good `notify` | Nothing. The read succeeds. | The alert is sent again next time. Make the notifier safe to repeat. |
-| With `clients()` listed first, its campaign lookup for an alert fails | The read fails with that error, and that read's alerts are not sent | Handle it as you would the read's own failure. The next read checks again. |
+| With `clients()` listed first, the client cannot be looked up | The alert has no `client` and is still sent; the other alerts keep theirs. Alerting does not fail the read, but if the lookup still fails when `clients()` tags the records, [`clients()` fails it](/docs/plugins/clients#when-it-fails). With `dedupe`, the alert is not sent again with a client. | Send an alert with no `client` to a default channel. |
 | A rule's `check` throws | The read fails with that error | Guard a rule you write against records it does not expect. |
 | The read fails | No rules run | Nothing. A failed read is not an alert. Watch for errors with [hooks](/docs/api/hooks). |
 | A row is too small for a rate | No alert | Lower `minSent` if small rows matter to you. |
