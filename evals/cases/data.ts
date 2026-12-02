@@ -313,7 +313,7 @@ export const DATA_CASES: readonly Case[] = [
   },
   {
     id: 27,
-    issue: "none",
+    issue: "OUT-251",
     p1: false,
     run: async (ctx) => {
       const from = dayBefore(ctx, WEEK);

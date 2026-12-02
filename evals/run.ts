@@ -80,7 +80,7 @@ export const summarize = (result: InvariantRun, previous: unknown): string => {
   const lines = [
     `### Eval invariants: ${result.red ? "red" : "green"} (${result.mode}, ${result.version}${result.commit === null ? "" : ` at ${result.commit}`})`,
     "",
-    `${count("pass")} pass, ${count("fail")} fail, ${count("skip")} skip of ${result.cases.length} cases. ${result.requests} vendor requests (budget ${result.maxRequests}), ${Math.round(result.seconds)} s.`,
+    `${count("pass")} pass, ${count("fail")} fail, ${count("skip")} skip, ${count("known")} known of ${result.cases.length} cases. ${result.requests} vendor requests (budget ${result.maxRequests}), ${Math.round(result.seconds)} s.`,
     "",
     changeLine(changes, previous),
     "",

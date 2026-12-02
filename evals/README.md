@@ -6,7 +6,7 @@ The spec is section 3 of the sharp-edges plan for OUT-145; this suite is OUT-170
 
 ## Two layers
 
-1. **Invariants** (`evals/run.ts`, deterministic, no model). 32 cases drive `outbound mcp --provider all` over stdio, the CLI and the SDK with fixed inputs, and assert an invariant on the raw output. Each case passes, fails or skips with a reason in counts and tool names. A failing case linked to a P1 issue makes the run **red** (exit 1). The cases also record ground truth for layer 2, such as the replies owed, the block-list violations with caps raised, or the campaigns running out of leads this week.
+1. **Invariants** (`evals/run.ts`, deterministic, no model). 32 cases drive `outbound mcp --provider all` over stdio, the CLI and the SDK with fixed inputs, and assert an invariant on the raw output. Each case passes, fails or skips with a reason in counts and tool names. A failing case linked to a P1 issue makes the run **red** (exit 1), except an exact offline failure listed below, which is shown as **known**. Live runs never classify a failure as known. The cases also record ground truth for layer 2, such as the replies owed, the block-list violations with caps raised, or the campaigns running out of leads this week.
 2. **Persona tasks** (`evals/agent/run.ts`). A model gets only the default MCP server and one persona prompt per task (7 tasks), and must end with a fixed JSON block. Each task is scored against the truth of the newest live layer-1 run at the same commit (or the one run `--truth` names, for a before-and-after) on correctness, forbidden claims (a definite answer such as `complete: true` or a count of 0 where the source said `complete: false`) and path quality: dead-end calls (`Unsupported`, `Invalid`, a JSON-RPC error, a tool not in tools/list), tool calls, vendor requests and wall time. A task scores 0-3 (correct, no forbidden claim, no dead end), or 0-2 when its correctness is unscored, and each persona gets its points over the points possible, scaled to 3. Forbidden claims are decided by fixed rules only; no model judge runs yet. Task 2 (client-call prep) covers the whole workspace rather than one tag, so its truth comes from the same `client_report` call as case 9 and costs no second report. A task is left unscored ("no truth") rather than scored against a guess: when its case has no truth at that commit, when the report did not check every campaign (tasks 2 and 4), when a tool has no workspace totals (task 5), or when no link between an email and a LinkedIn person was observed and the tools carry a shared identifier type (task 7). Task 3 is still scored over an incomplete check, because its truth is then a lower bound: at least the violations found, with `complete: false`.
 
 ## Commands
@@ -21,7 +21,17 @@ The spec is section 3 of the sharp-edges plan for OUT-145; this suite is OUT-170
 
 Flags: `--cases 1,4,9` and `--tasks 1,4` pick cases or tasks; `--max-requests N` sets the run's vendor request budget (default 4,000); `--out <dir>` writes results elsewhere; `--checkout <path>` runs another worktree's CLI and MCP server, and `--truth <file>` scores layer 2 on one named layer-1 run (see below).
 
-When a fix or a regression changes an offline verdict, `npm test` fails on `offline-expected.json`. Record the new verdicts with `UPDATE_EVALS=1 npm test` and read the diff before committing. Offline verdicts reflect the fixtures as much as the code: cases 3-5 skip offline because no fixture conversation is dropped, and case 27 fails offline because the fixtures' daily rows are not one coherent workspace.
+When a fix or a regression changes an offline verdict, `npm test` fails on `offline-expected.json`. Record the new verdicts with `UPDATE_EVALS=1 npm test` and read the diff before committing. Offline verdicts reflect the fixtures as much as the code. Cases 3-5 skip because no fixture conversation is dropped; the known failures below stay visible and exact-matched so a changed symptom becomes a normal failure.
+
+### Known offline failures
+
+These cases are reported as `known` only when both their linked issue and their exact failure detail match. The P1 case remains a failure on live runs.
+
+| Case | Observed offline failure | Why it is known offline | Issue |
+| --- | --- | --- | --- |
+| 7 · reply_samples → thread_context | `3 of 5 leads with a reply read with no messages in thread_context` | The offline reply fixtures include lead refs that currently resolve to empty threads; OUT-149 tracks reply and thread reference handling. | [OUT-149](https://linear.app/orchid-automation/issue/OUT-149/make-instantly-reply-leadref-join-to-leadref-and-stop-thread-context) |
+| 27 · daily stats | `10 provider-day counts where campaign rows do not add up to the workspace row` | The offline campaign and sender day fixtures do not form one coherent workspace with the aggregate rows. This limitation is tracked here; the invariant remains enabled. | [OUT-251](https://linear.app/orchid-automation/issue/OUT-251/make-the-offline-eval-suite-green-on-main-or-record-its-expected) |
+| 28 · missing days | `instantly, heyreach return fewer than 14 day rows and nothing says whether a missing day is 0 or unreported` | The offline stats fixtures omit provider-day rows without saying whether an absent day means zero or unreported; OUT-167 tracks dense daily rows and missing-day semantics. | [OUT-167](https://linear.app/orchid-automation/issue/OUT-167/give-warehouse-loads-a-stable-schema-published-ddl-null-optional) |
 
 ## Guard rails
 

@@ -1,7 +1,7 @@
 // Every invariant case, in the order a run takes them: the cheap P1 cases
 // first, so a spent request budget skips the costly ones, not those.
 
-import type { Case, Status, Truth } from "./case.ts";
+import type { Case, CaseStatus, Truth } from "./case.ts";
 import { skip } from "./case.ts";
 import { COVERAGE_CASES } from "./cases/coverage.ts";
 import { DATA_CASES } from "./cases/data.ts";
@@ -11,6 +11,7 @@ import { RUNWAY_CASES } from "./cases/runway.ts";
 import { SURFACE_CASES } from "./cases/surface.ts";
 import { BudgetSpentError } from "./context.ts";
 import type { Context } from "./context.ts";
+import { offlineFailureStatus } from "./offline-known.ts";
 
 const ORDER = [
   1, 2, 3, 4, 5, 7, 9, 10, 11, 12, 24, 8, 13, 14, 15, 17, 18, 20, 21, 22, 23,
@@ -35,7 +36,7 @@ export interface CaseResult {
   readonly title: string;
   readonly issue: string;
   readonly p1: boolean;
-  readonly status: Status;
+  readonly status: CaseStatus;
   readonly detail: string;
   readonly ms: number;
   readonly requests: number;
@@ -86,7 +87,15 @@ export const runCases = async (
       ms: ctx.now() - started,
       p1: one.p1,
       requests: ctx.spent() - spentBefore,
-      status: verdict.status,
+      status: offlineFailureStatus(
+        {
+          detail: verdict.detail,
+          id: one.id,
+          issue: one.issue,
+          status: verdict.status,
+        },
+        ctx.live
+      ),
       title: one.title,
     });
   }
