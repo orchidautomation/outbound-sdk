@@ -1,0 +1,178 @@
+packages/outbound-sdk/test/cli-mcp-tools.test.ts
+  s_ac412b60baf21c::t_81a6b27c71ece4 9,13-17,22,76-110,119-126,128-134,136-137,146,154-158,160-161,170,173,178-179
+  s_ac412b60baf21c::t_774a2925b3e426 46-55,118,135,159
+  s_ac412b60baf21c::t_3d001f3fbf87c5 70-74
+  s_ac412b60baf21c::t_d49fd4331ab1fc 75,111-117,127,138-145,147-153,162-169,171-172,174-177
+packages/outbound-sdk/src/cli/tool-call.ts
+  s_ac412b60baf21c::t_c939563f14daf7 27-29
+evals/test/judges.test.ts
+  s_ac412b60baf21c::t_f07a6aec836afb 72,452-457
+  s_6ae5fc723cc840::t_53a61f14bc8edd 290,292,295,297
+  s_ac412b60baf21c::t_6b585bf082e208 450-451,458-460
+packages/outbound-sdk/test/insights/hot-leads.test.ts
+  s_ac412b60baf21c::t_763fadc62b0cf3 266-280
+packages/outbound-sdk/test/tools-offered.test.ts
+  s_ac412b60baf21c::t_eaa3b9f6565e00 113-116,122-127
+packages/outbound-sdk/src/cli/mcp.ts
+  s_ac412b60baf21c::t_ae4aa391ea7787 110
+  s_ac412b60baf21c::t_e4dbd0b545f30b 29
+  s_6ae5fc723cc840::t_924442db06e773 347,356-357
+  s_ac412b60baf21c::t_8903ebedcb84e6 373-382,385-390
+  s_ac412b60baf21c::t_d49fd4331ab1fc 383-384
+  s_ac412b60baf21c::t_2311e4c2208e40 392-399,401-418,420-437,501-510
+  s_ac412b60baf21c::t_235d65917610cf 34,250
+skills/outbound-sdk-replies/SKILL.md
+  s_6ae5fc723cc840::t_15c9579e2b14f6 18,75
+packages/outbound-sdk/test/instantly/mcp-time-budget.test.ts
+  s_ac412b60baf21c::t_4f803bfd82496c 407
+packages/outbound-sdk/src/insights/people/hot-leads.ts
+  s_ac412b60baf21c::t_2c12de3b17f12b 72,75,93,96
+  s_6ae5fc723cc840::t_e95508437e1735 438
+packages/outbound-sdk/test/cli.test.ts
+  s_ac412b60baf21c::t_b636a5a92c61ea 537-543,597,599-600
+  s_ac412b60baf21c::t_63dc12a4c94857 559,561,582-593,601-605,607-619,621,623-628,633-640,642-647
+  s_ac412b60baf21c::t_d49fd4331ab1fc 606,620,622,629-632,641,648-651
+  s_ac412b60baf21c::t_ba475d199b4cad 594-596,598
+site/content/docs/tools/untrusted-content.mdx
+  s_ac412b60baf21c::t_c9b53f80187120 12,27-28,44,62
+  s_ac412b60baf21c::t_15f0f50860b2f9 3
+evals/session.ts
+  s_ac412b60baf21c::t_44bebaec05c0ab 79-81,84-87
+  s_ac412b60baf21c::t_9017c4ad160298 78
+  s_ac412b60baf21c::t_f155fb2a2ad274 25-26,76-77,82,88,98
+site/content/_examples/mcp-server/session.out.txt
+  s_ac412b60baf21c::t_0b246a3e3b5429 11,32-34
+packages/outbound-sdk/src/internal/outbound/validate.ts
+  s_ac412b60baf21c::t_d49fd4331ab1fc 37
+  s_ac412b60baf21c::t_afbb47e7b553c0 10
+  s_ac412b60baf21c::t_73f01caa032a9d 8-9,11-12,31-35,65
+site/content/docs/insights/people.mdx
+  s_6ae5fc723cc840::t_15c9579e2b14f6 56,58
+packages/outbound-sdk/test/insights/thread-context.test.ts
+  s_ac412b60baf21c::t_f1f34188921a93 204-206
+  s_ac412b60baf21c::t_01f9115b5274d2 207-211
+skills/outbound-sdk-setup/examples/check.out.txt
+  s_13b003224d0939::t_9e7f205540a04d 6
+site/test/site-truth.test.ts
+  s_ac412b60baf21c::t_d49fd4331ab1fc 307-314
+  s_ac412b60baf21c::t_3f364890d402c4 316
+  s_ac412b60baf21c::t_d3112052408a0f 298-306,315,317-318
+evals/cases/surface.ts
+  s_ac412b60baf21c::t_e3ae263ae6f01b 248-249
+  s_6ae5fc723cc840::t_850e4ae97daa7f 89-92,94,96-101
+  s_6ae5fc723cc840::t_c75fc642797311 79-83,93,95
+skills/outbound-sdk-setup/SKILL.md
+  s_6ae5fc723cc840::t_15c9579e2b14f6 84
+site/content/docs/guides/mcp-server.mdx
+  s_ac412b60baf21c::t_76f015ddf8a82a 38,174,184,210
+packages/outbound-sdk/src/insights/people/thread-contexts.ts
+  s_ac412b60baf21c::t_f1f34188921a93 11
+  s_ac412b60baf21c::t_01f9115b5274d2 166-167
+packages/outbound-sdk/src/cli/serve.ts
+  s_ac412b60baf21c::t_4e579215c032ae 13,65,67,70
+site/content/docs/cli/mcp.mdx
+  s_6ae5fc723cc840::t_15c9579e2b14f6 60,160
+  s_ac412b60baf21c::t_69afcbb3d9be59 112,125,130,154
+site/content/_examples/cli-mcp/server.out.txt
+  s_ac412b60baf21c::t_0b246a3e3b5429 13
+packages/outbound-sdk/src/cli/surface-groups.ts
+  s_6ae5fc723cc840::t_0c7c8a3deaea56 124
+packages/outbound-sdk/src/cli/offered.ts
+  s_6ae5fc723cc840::t_4e9404befef94d 173-193
+  s_6ae5fc723cc840::t_2ef798693f2a98 171
+skills/outbound-sdk-answering/references/questions.md
+  s_6ae5fc723cc840::t_15c9579e2b14f6 56-58
+packages/outbound-sdk/test/cli-plugins.test.ts
+  s_6ae5fc723cc840::t_fcf270139e169d 128,195-196,200,207,213,217,219,235,242,244
+  s_6ae5fc723cc840::t_349f6cd8e7b3e3 308,321-324,329,333,335-336
+  s_6ae5fc723cc840::t_3ddb7f8ff35f7c 385
+  s_6ae5fc723cc840::t_4b820099ee36d1 137
+  s_6ae5fc723cc840::t_1d51701dd63e19 245-246,251,253
+  s_6ae5fc723cc840::t_1989c6dc5a417d 2,112-127,129,131-136,138-143,192-194,197-198,201-206,208-209,211,214-216,218,220-234,236-241,243,247-250,252,254-260
+  s_6ae5fc723cc840::t_60a1ab54d746d9 339-342
+  s_6ae5fc723cc840::t_d7782b9b702e01 386-390
+  s_6ae5fc723cc840::t_4e9404befef94d 267,272
+  s_6ae5fc723cc840::t_3150233f7ca2a6 130,210,212
+  s_6ae5fc723cc840::t_4c844f8986708e 263-266,268-271,273-288
+  s_13b003224d0939::t_42a42b0054e0c2 364-370
+site/content/_examples/cli-mcp/plugins.out.txt
+  s_6ae5fc723cc840::t_a439fc595ea91b 2-3,14-15
+packages/outbound-sdk/src/tools/shared.ts
+  s_ac412b60baf21c::t_6d5b4f389c1f2a 106-108,136-137,142
+  s_ac412b60baf21c::t_799f448f2dc078 111-115,118-120
+  s_ac412b60baf21c::t_f5ab573a96d787 117
+  s_ac412b60baf21c::t_326023963cc850 116
+packages/outbound-sdk/test/tools.test.ts
+  s_ac412b60baf21c::t_d49fd4331ab1fc 647-654
+  s_ac412b60baf21c::t_c8d0a601cdbee9 229-237,630,636-639,645
+  s_ac412b60baf21c::t_9d53718b573d6b 226
+packages/outbound-sdk/src/cli/surface.ts
+  s_6ae5fc723cc840::t_d01d13f149b6de 341,357-359,361-363,366,386,392,395-409,427-428,431-433,445,449-451
+  s_6ae5fc723cc840::t_8dc1e7ae07365c 109,111,113,123-125,131,135-136,143
+  s_6ae5fc723cc840::t_4e9404befef94d 356,364
+  s_6ae5fc723cc840::t_59982b7fb5a4a4 458-462,474-475,496-497,535,552
+  s_6ae5fc723cc840::t_63611fd764ce25 508,511-513
+  s_6ae5fc723cc840::t_0db6e57ce26900 172-173,185-189,191-192,240
+  s_6ae5fc723cc840::t_7a2d27f522be3e 190
+  s_ac412b60baf21c::t_d510baa5b7d8fb 274,310,315
+  s_6ae5fc723cc840::t_876756ef78d12d 100-108
+  s_6ae5fc723cc840::t_30216b66c54097 70-99,360,393-394
+  s_ac412b60baf21c::t_fed9db7d49f0ec 333,340,344,528
+  s_6ae5fc723cc840::t_6f7a125b1a2c7c 503,509-510,558-561
+packages/outbound-sdk/test/mcp-surface.test.ts
+  s_ac412b60baf21c::t_81a27adb0c3eba 742,779
+  s_ac412b60baf21c::t_6582f3322cd1d3 771-774
+  s_ac412b60baf21c::t_9af5291e22578b 804,806
+  s_ac412b60baf21c::t_6653ab23259aba 805,807
+  s_6ae5fc723cc840::t_10888dcd41da15 552-555
+  s_6ae5fc723cc840::t_60a1ab54d746d9 538
+  s_ac412b60baf21c::t_003109ee076662 787-803,808-817,819-825
+  s_6ae5fc723cc840::t_ad76c40212e69f 514,518-526,533-537,539-547,556-560,565-581,583-587,595
+  s_6ae5fc723cc840::t_221f781378fbde 548-551,561-564,592-594
+  s_ac412b60baf21c::t_22d3f5d6400a4a 818
+  s_6ae5fc723cc840::t_4e9404befef94d 582,597-598
+packages/outbound-sdk/src/tools/people-tools.ts
+  s_ac412b60baf21c::t_d49fd4331ab1fc 20,248
+  s_ac412b60baf21c::t_f95412776046af 244-247,249-250
+packages/outbound-sdk/src/cli/replies-thread.ts
+  s_ac412b60baf21c::t_25a5785d3a979f 187,191,200,215
+  s_ac412b60baf21c::t_60c5e70bc2e00d 15,19-41,47-67,177-178,192-194,199,201-205,210-214,216-218,223-225,228-236
+  s_ac412b60baf21c::t_8ede36f9ac536f 195-198
+  s_ac412b60baf21c::t_6582f3322cd1d3 18
+  s_ac412b60baf21c::t_d49fd4331ab1fc 5,42-46,206-209,219-222
+  s_ac412b60baf21c::t_818a8602053f4b 9
+  s_ac412b60baf21c::t_003109ee076662 84,149
+  s_ac412b60baf21c::t_22d3f5d6400a4a 150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f56b2b9201ce08b6f7a31f1875b1cbdaff11b51e",
+  "prompts": {},
+  "sessions": {
+    "s_13b003224d0939": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "34dc3e3b-1f33-4dcf-9a32-8e598def8ef8",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    },
+    "s_6ae5fc723cc840": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2354f-52a4-77b2-a806-a46e1da885e3",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    },
+    "s_ac412b60baf21c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23584-18f7-79c0-928a-f94bda74dc05",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
