@@ -1,0 +1,11 @@
+process 1:
+  sent: memory:acme:reply_1
+  sent: memory:acme:reply_2
+  sent: memory:acme:reply_3
+  sent: memory:acme:reply_4
+  Error: process killed
+process 2:
+  sent: memory:acme:reply_4
+  sent: memory:acme:reply_5
+  sent: memory:acme:reply_6
+  waiting 60s

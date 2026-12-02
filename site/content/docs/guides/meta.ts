@@ -21,6 +21,7 @@ export default defineMeta({
     "sync-to-database",
     "duckdb",
     "export-leads",
+    "reply-polling",
     "webhooks-and-reconcile",
     "run-many-clients",
     "portable-code",
