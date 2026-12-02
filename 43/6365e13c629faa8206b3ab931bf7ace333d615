@@ -1,0 +1,59 @@
+packages/outbound-sdk/test/smartlead/native.test.ts
+  s_712e49d429b20a::t_f368c607154dc8 54-58,63,75
+site/content/_examples/adapters-heyreach/caveats.out.txt
+  s_712e49d429b20a::t_21c15955805b92 77
+packages/outbound-sdk/src/internal/outbound/native.ts
+  s_712e49d429b20a::t_f1d6f57301e196 45-46,69,109,205-206,221
+  s_712e49d429b20a::t_64196e67011935 21-22,39-41,127-135,142-169,204,207-214
+  s_712e49d429b20a::t_dde498756f79ef 219-220
+packages/outbound-sdk/src/instantly/client.ts
+  s_712e49d429b20a::t_27dff7e33c12e2 17,96
+packages/outbound-sdk/src/internal/query-flags.ts
+  s_712e49d429b20a::t_27dff7e33c12e2 1-5,7-13,15-16,21-26
+  s_712e49d429b20a::t_86b12507ae6bcd 6,14,17-20
+packages/outbound-sdk/src/heyreach/client.ts
+  s_712e49d429b20a::t_86b12507ae6bcd 12,68-71,73-74,79-82,85-97,99,102-112,119-130
+packages/outbound-sdk/src/internal/outbound/raw.ts
+  s_712e49d429b20a::t_10bd4df82169ea 13,48
+  s_712e49d429b20a::t_44c36303c28645 50-55
+  s_712e49d429b20a::t_7d44b8a2a9cfbe 57-59
+packages/outbound-sdk/src/heyreach/capabilities.ts
+  s_712e49d429b20a::t_1c7545a131f9ed 305
+site/content/docs/webhooks/verification.mdx
+  s_712e49d429b20a::t_1c7545a131f9ed 70-71
+packages/outbound-sdk/src/redact/plugin.ts
+  s_712e49d429b20a::t_403d86c8a50613 319-327,382-385
+.changeset/close-native-raw-read-guards.md
+  s_712e49d429b20a::t_1c7545a131f9ed 1-5
+packages/outbound-sdk/src/internal/outbound/resolve.ts
+  s_712e49d429b20a::t_44c36303c28645 1-27,42-43,45-75
+  s_712e49d429b20a::t_10bd4df82169ea 28-41,44
+packages/outbound-sdk/test/helpers/http.ts
+  s_712e49d429b20a::t_f368c607154dc8 182-183
+packages/outbound-sdk/src/internal/adapter.ts
+  s_712e49d429b20a::t_27dff7e33c12e2 230-231
+  s_712e49d429b20a::t_64196e67011935 234
+packages/outbound-sdk/src/smartlead/client.ts
+  s_712e49d429b20a::t_27dff7e33c12e2 12,62
+packages/outbound-sdk/test/native-raw-guards.test.ts
+  s_712e49d429b20a::t_f4827fd2d341c6 1-10,16-32,34-113,118-119,121-153,156-184,186-190,192-199,201-205,207-272,278-318,325-326,331-371,373-448
+  s_712e49d429b20a::t_85a8ef2aca17a8 11-15,33
+  s_712e49d429b20a::t_fa8f14e3f5282c 372
+  s_712e49d429b20a::t_a233b4c1203913 114-117,120,154-155,185,191,200,206,273-277,319-324,327-330
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "436365e13c629faa8206b3ab931bf7ace333d615",
+  "prompts": {},
+  "sessions": {
+    "s_712e49d429b20a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3bb281d4-e09b-4006-8618-be9a754e316b",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
