@@ -67,6 +67,7 @@
         "rank": 4
       }
     ],
+    "replyRateBasis": "contacted",
     "tooFewSends": [],
     "unknown": [],
     "campaignsRead": 4,

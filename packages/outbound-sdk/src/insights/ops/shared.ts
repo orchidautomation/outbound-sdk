@@ -17,6 +17,8 @@ import type { Price } from "../cost.ts";
 import type { InsightContext } from "../define.ts";
 import { statusesInput } from "../fields.ts";
 import { rate, total, wilson } from "../stats.ts";
+import { replyBasisAcross } from "./reply-basis.ts";
+import type { ReplyBasis } from "./reply-basis.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -152,8 +154,7 @@ export const measure = (count: number | null, of: number | null): Measured => {
   };
 };
 
-/** What a reply rate divides by: leads contacted or messages sent. */
-export type ReplyBasis = "contacted" | "sent";
+export type { ReplyBasis } from "./reply-basis.ts";
 
 /** What a rate's replies are divided by. */
 export type Base = (counts: Totals) => number | null;
@@ -169,49 +170,6 @@ export const perLeadBasis = (counts: Totals): ReplyBasis =>
   counts.contacted !== null && counts.contacted > 0 ? "contacted" : "sent";
 
 export const perLeadBase: Base = (counts) => counts[perLeadBasis(counts)];
-
-/**
- * What a rate over several rows divides replies by, the same for every row:
- * leads contacted, unless a row has replies and messages sent but no lead
- * contacted (its leads were first contacted before the range, so only
- * follow-ups went out), when it is messages sent. A row that does not
- * report the basis is left out of the rate, never divided by another count.
- */
-export const replyBasisAcross = (rows: readonly Totals[]): ReplyBasis =>
-  rows.some(
-    (row) =>
-      (row.contacted ?? 0) === 0 && (row.replied ?? 0) > 0 && row.sent !== null
-  )
-    ? "sent"
-    : "contacted";
-
-/**
- * What two periods divide replies by, the same for both: messages sent when
- * both report them, since replies in a week answer messages sent that week
- * to leads first contacted weeks before, so a week's leads contacted can be
- * far fewer than its replies. Otherwise leads contacted for both, so the
- * two rates are never over different bases.
- */
-export const periodBasis = (current: Totals, previous: Totals): ReplyBasis =>
-  current.sent !== null && previous.sent !== null ? "sent" : "contacted";
-
-/** The rate's name, to start a sentence: "Replies per message sent". */
-export const RATE_WORDS: Readonly<Record<ReplyBasis, string>> = {
-  contacted: "Replies per lead contacted",
-  sent: "Replies per message sent",
-};
-
-/** Says why rates over several campaigns divide replies by messages sent, when they do. */
-export const noteSentBasis = (
-  context: InsightContext,
-  basis: ReplyBasis
-): void => {
-  if (basis === "sent") {
-    context.note(
-      "Reply rates divide by messages sent, not leads contacted, for every campaign: a campaign has replies in the range but contacted no new lead in it."
-    );
-  }
-};
 
 export interface Rates {
   /** Replies divided by the base: leads contacted (or messages sent when contacted is unknown) unless the caller passes another. */

@@ -67,14 +67,15 @@ test("channel_mix adds campaigns up per channel and tests the difference in repl
       positive: 12,
       positiveRate: {
         count: 12,
-        high: 0.0209,
-        low: 0.0069,
-        of: 1000,
-        rate: 0.012,
+        high: 0.0139,
+        low: 0.0046,
+        of: 1500,
+        rate: 0.008,
       },
       replied: 60,
-      // 60 replies of 1,000 leads contacted, not of 1,500 messages.
-      replyRate: { count: 60, high: 0.0765, low: 0.0469, of: 1000, rate: 0.06 },
+      // Over a date range: 60 replies of 1,500 messages sent, not of 1,000
+      // leads contacted, since a window's replies also answer earlier leads.
+      replyRate: { count: 60, high: 0.0511, low: 0.0312, of: 1500, rate: 0.04 },
       sent: 1500,
     },
     {
@@ -93,26 +94,32 @@ test("channel_mix adds campaigns up per channel and tests the difference in repl
       positive: 9,
       positiveRate: {
         count: 9,
-        high: 0.0833,
-        low: 0.0239,
-        of: 200,
-        rate: 0.045,
+        high: 0.056,
+        low: 0.0159,
+        of: 300,
+        rate: 0.03,
       },
       replied: 20,
-      replyRate: { count: 20, high: 0.1494, low: 0.0657, of: 200, rate: 0.1 },
+      replyRate: {
+        count: 20,
+        high: 0.1007,
+        low: 0.0436,
+        of: 300,
+        rate: 0.0667,
+      },
       sent: 300,
     },
   ]);
-  // Pooled 80 of 1,200 = 0.0667; error = sqrt(0.0667 x 0.9333 x (1/1000 + 1/200))
-  // = 0.01932; z = (0.06 - 0.1) / 0.01932 = -2.07; two-sided p = 0.0384.
+  // Pooled 80 of 1,800 = 0.0444; z = (0.04 - 0.0667) / sqrt(0.0444 x 0.9556
+  // x (1/1500 + 1/300)) = -2.046; two-sided p = 0.0408.
   assert.deepEqual(result.data.comparison, {
-    difference: 0.04,
+    difference: 0.0267,
     higher: "linkedin",
-    test: { pValue: 0.0384, significant: true, z: -2.0702 },
+    test: { pValue: 0.0408, significant: true, z: -2.046 },
   });
   assert.equal(
     result.data.finding,
-    "The reply rate is 10% on LinkedIn against 6% on email; the difference is more than chance (p = 0.0384)."
+    "The reply rate is 6.7% on LinkedIn against 4% on email; the difference is more than chance (p = 0.0408)."
   );
   assert.deepEqual(
     result.data.byProvider.map((each) => [
@@ -123,15 +130,15 @@ test("channel_mix adds campaigns up per channel and tests the difference in repl
       each.replyRate.rate,
     ]),
     [
-      ["lntool", "linkedin", 1, 300, 0.1],
-      ["mailtool", "email", 2, 1500, 0.06],
+      ["lntool", "linkedin", 1, 300, 0.0667],
+      ["mailtool", "email", 2, 1500, 0.04],
     ]
   );
   assert.equal(result.meta.complete, true);
   assert.equal(result.meta.provider, "combined");
   assert.ok(
-    !result.meta.notes.some((note) => note.includes("by messages sent")),
-    "no basis note when replies are per lead"
+    result.meta.notes.some((note) => note.includes("divide by messages sent")),
+    "a date range divides by messages sent, and says so"
   );
 });
 
@@ -145,7 +152,7 @@ test("channel_mix divides by messages sent when a campaign contacted no new lead
       row("m1", "2026-11-03", { contacted: 400, replied: 20, sent: 400 }),
       row("m2", "2026-11-04", { contacted: 0, replied: 6, sent: 300 }),
     ],
-  }).insights.channelMix(NOVEMBER, { now: NOW });
+  }).insights.channelMix({}, { now: NOW });
 
   assert.equal(result.data.replyRateBasis, "sent");
   assert.ok(
@@ -167,7 +174,7 @@ test("channel_mix holds the difference to the alpha it is given, and counts the 
   assert.equal(strict.data.comparison?.test.significant, false);
   assert.equal(
     strict.data.finding,
-    "The reply rate is 10% on LinkedIn against 6% on email; the difference could be chance (p = 0.0384)."
+    "The reply rate is 6.7% on LinkedIn against 4% on email; the difference could be chance (p = 0.0408)."
   );
 
   const whole = await outbound.insights.channelMix({
@@ -242,10 +249,10 @@ test("channel_mix says there is nothing to compare with one channel, with none, 
   });
 
   assert.equal(reversed.data.comparison?.higher, "email");
-  assert.equal(reversed.data.comparison?.difference, 0.05);
+  assert.equal(reversed.data.comparison?.difference, 0.03);
   assert.match(
     reversed.data.finding,
-    /^The reply rate is 6% on email against 1% on LinkedIn/u
+    /^The reply rate is 4% on email against 1% on LinkedIn/u
   );
 });
 
@@ -303,7 +310,7 @@ test("channel_mix divides replies only by the leads of the campaigns that report
       ],
     }
   ).insights.channelMix(
-    { ...NOVEMBER, statuses: ["active", "paused", "completed"] },
+    { statuses: ["active", "paused", "completed"] },
     { now: NOW }
   );
 

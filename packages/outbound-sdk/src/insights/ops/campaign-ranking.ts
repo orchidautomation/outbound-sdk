@@ -7,13 +7,13 @@ import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import { rangeFields } from "../fields.ts";
 import { median, round } from "../stats.ts";
+import { isRanged, noteSentBasis, rangeBasisAcross } from "./reply-basis.ts";
 import {
   baseIn,
   campaignTotalsCost,
   descending,
   labelOf,
   listFields,
-  perLeadBasis,
   ratesOf,
   readCampaignTotals,
   toolsLeftOut,
@@ -81,6 +81,8 @@ export interface Ranking {
   /** Campaigns whose count for this metric the vendor does not report. */
   readonly unknown: readonly UnrankedCampaign[];
   readonly gap: RankingGap;
+  /** What every ranked campaign's replies are divided by, the same for all. */
+  readonly replyRateBasis: ReplyBasis;
 }
 
 export interface CampaignRanking extends Ranking, CampaignsRead {
@@ -120,14 +122,14 @@ const order = (metric: RankingMetric) => (left: Scored, right: Scored) =>
 
 /**
  * Ranks campaigns that sent enough, and sets the rest aside with the reason.
- * `replyBasis` is what replies are divided by; by default leads contacted,
- * or messages sent for a campaign that does not count leads.
+ * `replyBasis` is what replies are divided by, the same for every campaign,
+ * so a rate per lead and a rate per send are never ranked together.
  */
 export const rankCampaigns = (
   entries: readonly CampaignTotals[],
   metric: RankingMetric,
   minSent: number,
-  replyBasis?: ReplyBasis
+  replyBasis: ReplyBasis
 ): Ranking => {
   const scored: Scored[] = [];
   const tooFewSends: UnrankedCampaign[] = [];
@@ -137,8 +139,7 @@ export const rankCampaigns = (
     const label = labelOf(campaign);
     const volume = volumeOf(counts);
 
-    const basis =
-      metric === "bounce_rate" ? "sent" : (replyBasis ?? perLeadBasis(counts));
+    const basis = metric === "bounce_rate" ? "sent" : replyBasis;
 
     const result = measured(counts, metric, basis);
 
@@ -179,6 +180,7 @@ export const rankCampaigns = (
       top,
     },
     ranked,
+    replyRateBasis: replyBasis,
     tooFewSends,
     unknown,
   };
@@ -203,8 +205,17 @@ export const campaignRanking = defineInsight({
 
     const period = { from: options.from, to: options.to };
 
+    const basis = rangeBasisAcross(
+      entries.map((entry) => entry.counts),
+      options
+    );
+
+    if (options.metric !== "bounce_rate") {
+      noteSentBasis(context, basis, isRanged(options));
+    }
+
     const ranking: CampaignRanking = {
-      ...rankCampaigns(entries, options.metric, options.min_sent),
+      ...rankCampaigns(entries, options.metric, options.min_sent, basis),
       ...read,
       better: options.metric === "bounce_rate" ? "lower" : "higher",
       metric: options.metric,

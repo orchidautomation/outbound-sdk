@@ -10,7 +10,7 @@ import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
 import { rangeFields } from "../fields.ts";
 import { refOf } from "../ref.ts";
-import { compareRates, percent } from "../stats.ts";
+import { overOneHundred, compareRates, percent } from "../stats.ts";
 import { stepAt } from "../step.ts";
 import type { StepPosition } from "../step.ts";
 import {
@@ -163,8 +163,12 @@ const candidateOf = (
 
   return {
     ...measured,
+    // A rate over 100% (more replies than leads) has no test: it is not enough data.
     enoughData:
-      measured.rate !== null && measured.of !== null && measured.of >= minSent,
+      measured.rate !== null &&
+      measured.of !== null &&
+      measured.of >= minSent &&
+      !overOneHundred({ successes: measured.count, trials: measured.of }),
     sent: counts.sent,
     variantKey,
   };
@@ -200,6 +204,14 @@ const reasonFor = (
     return `The variants of this step report different bases (${basesInWords(
       candidates.map((each) => ({ basis: each.basis, name: each.variantKey }))
     )}), so their rates cannot be compared.`;
+  }
+
+  if (
+    candidates.some((each) =>
+      overOneHundred({ successes: each.count, trials: each.of })
+    )
+  ) {
+    return `A variant has a rate over 100% (more ${settings.metric} than what they are divided by), so no test applies to this step.`;
   }
 
   return candidates.some((each) => each.count === null)

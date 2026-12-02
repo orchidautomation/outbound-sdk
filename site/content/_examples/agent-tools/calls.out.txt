@@ -106,6 +106,7 @@ campaign_ranking {"metric":"reply_rate"}
         "rank": 2
       }
     ],
+    "replyRateBasis": "contacted",
     "tooFewSends": [],
     "unknown": [],
     "campaignsRead": 2,

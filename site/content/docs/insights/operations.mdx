@@ -15,7 +15,7 @@ Eight insights computed from campaign stats. Each is a method on `outbound.insig
 Three things hold for all of them:
 
 - **A reply rate is replies divided by leads contacted**, or by messages sent when the vendor does not count leads. A bounce rate is bounces divided by messages sent.
-- **A rate over a time window is per message sent.** `periodComparison` and `clientReport` divide replies and positive replies by messages sent in the period, and say so in `replyRateBasis: "sent"`. A week's replies also answer leads first contacted weeks before, so a week that contacted 5 new leads and sent 300 follow-ups could otherwise show 8 replies as 160%. Where a period does not report messages sent, as some vendors do not, both periods are divided by leads contacted instead, with `replyRateBasis: "contacted"` and a sentence that reads "Replies per lead contacted went from …". The two periods are never on different bases.
+- **A rate over a time window is per message sent.** `periodComparison` and `clientReport` divide replies and positive replies by messages sent in the period, and say so in `replyRateBasis: "sent"`. So do `campaignRanking`, `channelMix` and `tagRollup` whenever `from` or `to` is set and every campaign reports sends, with a note saying so; without a range they divide by leads contacted. A week's replies also answer leads first contacted weeks before, so a week that contacted 5 new leads and sent 300 follow-ups could otherwise show 8 replies as 160%. Where a period does not report messages sent, as some vendors do not, both periods are divided by leads contacted instead, with `replyRateBasis: "contacted"` and a sentence that reads "Replies per lead contacted went from …". The two periods are never on different bases. A test is never run on a rate over 100%: where a sample has more replies than what it is divided by, `compareRates` gives no result, the verdict is `unknown` and the finding says why.
 - **A rate comes with its count, its base and its 95% interval** as `count`, `of`, `rate`, `low` and `high`.
 - **"The last N days" means N complete UTC days ending yesterday.** Today is left out because it is not over.
 - **Every campaign row has `campaign`, its ref, and `campaignName`.**
@@ -283,7 +283,8 @@ Which campaigns are best, ranked so a small sample cannot win on luck.
 `data` (`CampaignRanking`):
 
 - `metric`, `better` (`higher` or `lower`), `period`, `campaignsRead`, `moreCampaignsExist`.
-- `ranked`: best first, each with `rank`, `sent` (messages sent, `null` when not reported), and the rate as `count`, `of`, `rate`, `low` and `high`, with `basis` saying what `of` counts: `contacted` (leads contacted) or `sent`, which it is for a campaign that does not count leads and always for bounce rate.
+- `ranked`: best first, each with `rank`, `sent` (messages sent, `null` when not reported), and the rate as `count`, `of`, `rate`, `low` and `high`, with `basis` saying what `of` counts: `contacted` (leads contacted) or `sent`, which it is always for bounce rate. The reply and positive reply rates all divide by one basis, `replyRateBasis`, so campaigns are never ranked on different bases.
+- `replyRateBasis`: `"contacted"`, or `"sent"` when `from` or `to` is set and every campaign reports sends, or when a campaign has replies in the range but contacted no new lead in it.
 - `tooFewSends`: campaigns under `min_sent`, with the `reason`.
 - `unknown`: campaigns whose count for this metric the vendor does not report, with the `reason`.
 - `gap`: `top` (the rate of the campaign ranked first), `median` and `difference`.
@@ -291,7 +292,7 @@ Which campaigns are best, ranked so a small sample cannot win on luck.
 
 - **Needs:** `stats.campaign`.
 - **Costs:** one listing per status, plus one stats request per campaign (one for all of them on a vendor that reports every campaign in one call with every count).
-- **Notes it can add:** a cap was reached.
+- **Notes it can add:** rates divide by messages sent, not leads contacted; a cap was reached.
 - **Does not:** rank by the raw rate. It ranks by the low end of the 95% interval, or for a bounce rate by the high end, lowest first. A campaign with a `null` rate is in `unknown`, never ranked last.
 
 <include meta='title="campaign-ranking.ts"'>
@@ -330,7 +331,7 @@ Email against LinkedIn, from campaign totals added up per channel.
 - `comparison`: `higher` (the channel with the higher reply rate), `difference` and the `test`. `null` when there is one channel, or a channel has no counts to compare.
 - `finding`: the answer in a sentence.
 - `byProvider`: the same numbers for each tool and channel.
-- `replyRateBasis`: what every reply and positive reply rate divides by, the same for every campaign: `"contacted"`, or `"sent"` when a campaign has replies in the range but contacted no new lead in it (Instantly counts a lead as contacted on the day its sequence starts, so a range of follow-ups alone has none). Leads and sends are never added into one `of`.
+- `replyRateBasis`: what every reply and positive reply rate divides by, the same for every campaign: `"contacted"`, or `"sent"` when a `from` or `to` is set and every campaign reports sends, or when a campaign has replies in the range but contacted no new lead in it (Instantly counts a lead as contacted on the day its sequence starts, so a range of follow-ups alone has none). Leads and sends are never added into one `of`.
 
 - **Needs:** `stats.campaign`.
 - **Costs:** one listing per status, plus one stats request per campaign (one for all of them on a vendor that reports every campaign in one call with every count).
@@ -369,7 +370,7 @@ Results grouped by campaign tag, for example one tag per client, offer or audien
 - `period`, `campaigns` (campaigns read), `campaignsRead` (the same number) and `moreCampaignsExist`.
 - `tags`: one entry per tag, with `tag` (`null` for campaigns that carry none), `campaigns`, `sent`, `contacted`, `replied`, `positive`, `bounced`, and `replyRate`, `positiveRate` and `bounceRate` with their intervals. Best first, by the low end of the reply rate interval.
 - `tooFewSends`: tags under `min_sent`.
-- `replyRateBasis`: what every reply and positive reply rate divides by, the same for every campaign: `"contacted"`, or `"sent"` when a campaign has replies in the range but contacted no new lead in it (Instantly counts a lead as contacted on the day its sequence starts, so a range of follow-ups alone has none). Leads and sends are never added into one `of`.
+- `replyRateBasis`: what every reply and positive reply rate divides by, the same for every campaign: `"contacted"`, or `"sent"` when a `from` or `to` is set and every campaign reports sends, or when a campaign has replies in the range but contacted no new lead in it (Instantly counts a lead as contacted on the day its sequence starts, so a range of follow-ups alone has none). Leads and sends are never added into one `of`.
 
 - **Needs:** `stats.campaign`, and campaigns that carry tags. On an adapter whose campaigns have no tags (HeyReach; `outbound.fields.campaign.tags` is `false`) it is `Unsupported` before any request and left out of the tool list, since every campaign would be untagged. On a combined instance one tool with tags is enough; the other tool's campaigns are under the `null` tag.
 - **Costs:** one listing per status, plus one stats request per campaign (one for all of them on a vendor that reports every campaign in one call with every count).

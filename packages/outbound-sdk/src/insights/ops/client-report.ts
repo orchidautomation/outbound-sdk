@@ -18,12 +18,12 @@ import { readRunways, runwayActions } from "./client-runway.ts";
 import type { ActionItem, LeadRunway } from "./client-runway.ts";
 import { notedTotal, readPeriods } from "./period-comparison.ts";
 import type { CampaignPeriods, Comparison } from "./period-comparison.ts";
+import { RATE_WORDS } from "./reply-basis.ts";
 import {
   campaignsBasis,
   labelOf,
   lastDays,
   listFields,
-  RATE_WORDS,
   ratesOf,
   readDaily,
   shiftDay,
