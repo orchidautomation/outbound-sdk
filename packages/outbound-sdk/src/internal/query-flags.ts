@@ -16,7 +16,7 @@ export const flagIsOn = (query: URLSearchParams, name: string): boolean => {
   for (const [key, value] of query) {
     if (
       key.toLowerCase().replace(LIST_SUFFIX, "") === wanted &&
-      value.trim().toLowerCase() !== "false"
+      value.toLowerCase() !== "false"
     ) {
       return true;
     }

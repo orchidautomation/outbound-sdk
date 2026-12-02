@@ -242,6 +242,10 @@ const REPEATED: [string, () => Adapter<NativeCatalog>, string, string[]][] = [
       "with_passwords=false&with_passwords[]=true",
       "With_Passwords=true",
       "with_passwords=0&with_passwords=false",
+      "with_passwords=%20false",
+      "with_passwords=false%20",
+      "with_passwords=+false",
+      "with_passwords=false&with_passwords=%20false",
     ],
   ],
   [
@@ -257,6 +261,10 @@ const REPEATED: [string, () => Adapter<NativeCatalog>, string, string[]][] = [
       "includeWhitelabel%5B%5D=true",
       "includeWhitelabel=false&includeWhitelabel[]=1",
       "includewhitelabel=true",
+      "includeWhitelabel=%20false",
+      "includeWhitelabel=false%20",
+      "includeWhitelabel=+false",
+      "includeWhitelabel=false&includeWhitelabel=%20false",
     ],
   ],
 ];
