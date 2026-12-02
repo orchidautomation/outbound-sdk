@@ -1,6 +1,6 @@
 ---
 title: Insights
-description: The 28 computed answers in outbound-sdk/insights, what every answer carries, how inputs and capabilities are checked, and how to run one by name, as an agent tool, from the command line, or define your own.
+description: The 29 computed answers in outbound-sdk/insights, what every answer carries, how inputs and capabilities are checked, and how to run one by name, as an agent tool, from the command line, or define your own.
 sidebar:
   label: Overview
 related:
@@ -276,6 +276,7 @@ The tool and CLI name of each is the same words in snake case: `personSummary` i
 | `domainHealth` | DNS, sign-in, block list and warmup spam rate per sending domain | `senders.list`, `senders.health` |
 | `senderCapacity` | What senders can send against what campaigns ask and what went out | `senders.list` |
 | `bounceWatch` | Campaigns and senders over a bounce threshold | `stats.campaign` |
+| `bouncesByRecipientDomain` | Which recipient domains bounce, from the leads' bounce status | `leads.list` |
 | `warmupReadiness` | Senders that are not ready to send, with reasons | `senders.list` |
 | `senderLoad` | Senders on too many campaigns, and idle ones | `senders.list`, `senders.byCampaign` |
 | `settingsAudit` | Risky schedules, tracking and stop rules | `campaigns.settings` |
@@ -386,7 +387,7 @@ The arithmetic is exported from `outbound-sdk/insights` as plain functions:
 | `round(value)` | Four decimal places. `null` stays `null` |
 | `tally(values)` | How often each value occurs, as a `Map` in first-seen order |
 
-`defineInsight` does not add your insight to `outbound.insights`, `listInsights` or `insightTools`. Those hold the built-in 27.
+`defineInsight` does not add your insight to `outbound.insights`, `listInsights` or `insightTools`. Those hold the built-in 29.
 
 ## Things to know
 

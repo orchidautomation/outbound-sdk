@@ -2,6 +2,7 @@
 // the registry reads.
 
 import { bounceWatch } from "./bounce-watch.ts";
+import { bouncesByRecipientDomain } from "./bounces-by-recipient-domain.ts";
 import { domainHealth } from "./domain-health.ts";
 import { senderCapacity } from "./sender-capacity.ts";
 import { senderLoad } from "./sender-load.ts";
@@ -12,6 +13,7 @@ export const SENDERS_INSIGHTS = [
   domainHealth,
   senderCapacity,
   bounceWatch,
+  bouncesByRecipientDomain,
   warmupReadiness,
   senderLoad,
   settingsAudit,
@@ -24,6 +26,12 @@ export type {
   BounceUnknown,
   BounceWatch,
 } from "./bounce-watch.ts";
+
+export type {
+  RecipientBounces,
+  RecipientDomain,
+  UnknownProvider,
+} from "./bounces-by-recipient-domain.ts";
 
 export type {
   DomainHealth,

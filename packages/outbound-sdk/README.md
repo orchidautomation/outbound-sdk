@@ -82,7 +82,7 @@ Native reads are rate limited and retried like the rest, can only read, and retu
 
 ## Answers, not only records
 
-`outbound-sdk/insights` adds 28 computed answers on top of the reads: one person across email and LinkedIn, replies nobody answered, where a sequence's replies come from, whether an A/B winner is real, deliverability per domain, why a campaign is underperforming, a weekly client report. Each is a typed method, an agent tool and a CLI command, and none calls a model.
+`outbound-sdk/insights` adds 29 computed answers on top of the reads: one person across email and LinkedIn, replies nobody answered, where a sequence's replies come from, whether an A/B winner is real, deliverability per domain, why a campaign is underperforming, a weekly client report. Each is a typed method, an agent tool and a CLI command, and none calls a model.
 
 ```ts
 const outbound = createOutbound({ adapter, plugins: [insights()] });
