@@ -39,13 +39,23 @@ const decode = (segment: string): string => {
   }
 };
 
-/** The URL as a browser would read it: a missing scheme is taken as https. */
-const parseUrl = (text: string): URL | null => {
-  const value = text.trim();
+// A profile URL anywhere in the text, such as `see https://www.linkedin.com/in/jo`.
+// The host must start the candidate: not after a word character, dot, dash or
+// a URL's own `/`, `=`, `@`, `%`, `&`, `?` or `#`. So `notlinkedin.com`,
+// `x.linkedin.com.evil.example` and `https://t.example/?next=linkedin.com/in/jo`
+// are not profiles.
+const CANDIDATE =
+  /(?<![\w.\-=/@%&?#])(?:https?:\/\/)?(?:[\w-]+\.)*linkedin\.com\/(?:in|pub)\/[^\s?#"'<>(),;]+/iu;
 
-  const full = /^[a-z][a-z\d+.-]*:\/\//iu.test(value)
-    ? value
-    : `https://${value}`;
+/** The first profile URL in the text, as a URL, or `null`. */
+const parseUrl = (text: string): URL | null => {
+  const found = CANDIDATE.exec(text)?.[0].replace(/\.+$/u, "");
+
+  if (found === undefined) {
+    return null;
+  }
+
+  const full = /^https?:\/\//iu.test(found) ? found : `https://${found}`;
 
   return URL.canParse(full) ? new URL(full) : null;
 };

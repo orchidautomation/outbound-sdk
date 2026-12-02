@@ -131,3 +131,28 @@ test("two /pub/ profiles get two redact tokens", async () => {
   assert.notEqual(url(0), url(1));
   assert.match(String(url(0)), /^redacted:[0-9a-f]{16}$/u);
 });
+
+test("a profile URL is found inside text, but only when its host starts there", () => {
+  assert.equal(
+    profileSlug("see https://www.linkedin.com/in/Jane-Doe, thanks"),
+    "jane-doe"
+  );
+  assert.equal(profileSlug("crm: linkedin.com/in/jane-doe."), "jane-doe");
+  assert.equal(
+    profileSlug("(http://www.linkedin.com/pub/sam-placeholder/12/345/678)"),
+    "sam-placeholder/12/345/678"
+  );
+  assert.equal(profileSlug("see https://notlinkedin.com/in/jane"), null);
+  assert.equal(
+    profileSlug("see https://linkedin.com.evil.example/in/jane"),
+    null
+  );
+  assert.equal(
+    profileSlug("see https://evil.example/?next=linkedin.com/in/jane"),
+    null
+  );
+  assert.equal(
+    profileSlug("see https://evil.example/linkedin.com/in/jane"),
+    null
+  );
+});
