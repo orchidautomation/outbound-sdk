@@ -14,7 +14,8 @@ const SALT = new TextEncoder().encode("outbound-sdk:credential:v1");
  * be got back from it, and it is safe to put in a store key or a log.
  */
 export const credentialFingerprint = (
-  secrets: readonly string[]
+  secrets: readonly string[],
+  scope?: string | undefined
 ): string | undefined => {
   const held = [
     ...new Set(secrets.filter((secret) => secret !== "")),
@@ -22,5 +23,8 @@ export const credentialFingerprint = (
 
   return held.length === 0
     ? undefined
-    : hmacSha256Hex(SALT, held.join("\u001F")).slice(0, 16);
+    : hmacSha256Hex(
+        SALT,
+        (scope === undefined ? held : [...held, scope]).join("\u001F")
+      ).slice(0, 16);
 };

@@ -235,7 +235,7 @@ export class Outbound<
     this.#core = {
       adapter,
       allowWrites: options.allowWrites ?? false,
-      credential: credentialFingerprint(adapter.secrets),
+      credential: credentialFingerprint(adapter.secrets, adapter.accountScope),
       engine,
       gate: { ...narrowed, provider: adapter.name },
       onCall: (info) => {

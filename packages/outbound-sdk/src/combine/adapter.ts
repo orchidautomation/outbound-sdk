@@ -419,6 +419,12 @@ const lookups = (members: readonly Adapter[]): Lookups => ({
   },
 });
 
+/** The members' account scopes in order, or `undefined` when none has one. */
+const accountScopeOf = (members: readonly Adapter[]): string | undefined =>
+  members.some((member) => member.accountScope !== undefined)
+    ? members.map((member) => member.accountScope ?? "").join("\u001F")
+    : undefined;
+
 /**
  * Puts several adapters behind one instance.
  *
@@ -479,6 +485,7 @@ export const combine = (members: readonly Adapter[]): Adapter => {
     mapError: makeErrorMapper(COMBINED, {
       secrets: members.flatMap((member) => member.secrets),
     }),
+    accountScope: accountScopeOf(members),
     maturity: weakestMaturity(members),
     members,
     name: COMBINED,
