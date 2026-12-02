@@ -1,0 +1,73 @@
+packages/outbound-sdk/src/emailbison/stats.ts
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 149,151,166
+  s_b5cd0b3088d37e::t_46a0707c8b1969 22,142-148,159-163,172-178
+  s_b5cd0b3088d37e::t_d2ea0e862fedd9 150,152-158,164-165,167-171
+packages/outbound-sdk/test/insights/client-report.test.ts
+  s_b5cd0b3088d37e::t_159a3a0ce0df68 184-185,195-201,391-394,493
+  s_b5cd0b3088d37e::t_5698ab9d93d650 203,258-259,261-263,265-267,269-271,273-275,277-279,281-283,302-306,405,411-415
+  s_b5cd0b3088d37e::t_c28de10cd531d5 276,280,284
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 406-410
+  s_b5cd0b3088d37e::t_68e1d1601a68a8 252-256
+  s_b5cd0b3088d37e::t_59a1867f6e960d 268,272
+  s_b5cd0b3088d37e::t_fc8d62cda86cb5 260,264
+packages/outbound-sdk/test/emailbison/stats.test.ts
+  s_b5cd0b3088d37e::t_7eb581be0422be 292-322,324-325
+  s_b5cd0b3088d37e::t_f772c3f81f0f8e 323
+packages/outbound-sdk/test/insights/step-funnel.test.ts
+  s_b5cd0b3088d37e::t_d2ea0e862fedd9 14-49,460,465
+  s_b5cd0b3088d37e::t_7eb581be0422be 459,461-463,466-479
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 464
+packages/outbound-sdk/src/insights/ops/pipeline-forecast.ts
+  s_b5cd0b3088d37e::t_46a0707c8b1969 186-188,292-293,309
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 184,294-297
+docs/research/emailbison.md
+  s_b5cd0b3088d37e::t_f772c3f81f0f8e 188-194
+.changeset/smooth-mails-invent.md
+  s_b5cd0b3088d37e::t_331a20e640bdf3 1-5
+packages/outbound-sdk/src/insights/ops/anomalies.ts
+  s_b5cd0b3088d37e::t_46a0707c8b1969 108,124-125,204,207-210,216-221,225-233,235-236,238-240,242-244,246-247,257-259,262,265,268,273,276-277,282-283,291,293,410-412,414-422,431
+  s_b5cd0b3088d37e::t_b5f9ae0dea6469 237
+  s_b5cd0b3088d37e::t_d2ea0e862fedd9 249-255
+  s_b5cd0b3088d37e::t_bf01322d143404 376
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 205,222,234,241,245,248,266,275,278,280,413
+  s_b5cd0b3088d37e::t_c28b3a43b3525d 183,193
+packages/outbound-sdk/src/emailbison/map-stats.ts
+  s_b5cd0b3088d37e::t_46a0707c8b1969 85-94,96-97,103-104,110,136-137
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 106-109,111-112,114-132,134
+packages/outbound-sdk/src/insights/ops/client-report.ts
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 247-249
+  s_b5cd0b3088d37e::t_37f45758e71650 261
+  s_b5cd0b3088d37e::t_159a3a0ce0df68 244-246,250-252,254-256
+  s_b5cd0b3088d37e::t_22b7a63dc90f2d 7,253
+packages/outbound-sdk/src/insights/copy/step-funnel.ts
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 270,275
+  s_b5cd0b3088d37e::t_46a0707c8b1969 7,268-269,271-274,276-280,283
+packages/outbound-sdk/test/insights/anomalies.test.ts
+  s_b5cd0b3088d37e::t_7eb581be0422be 464-474,476-550
+  s_b5cd0b3088d37e::t_699b647da10c62 144,157,171,173-175,266
+  s_b5cd0b3088d37e::t_37f45758e71650 172,421
+  s_b5cd0b3088d37e::t_a62fb8f854b49e 22,61-63,72-78,80-90,92-95,114,121,129,222,245-250,254,314,322,408-411
+  s_b5cd0b3088d37e::t_c28b3a43b3525d 67,71,79,91,105,260
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 323-326,475
+  s_b5cd0b3088d37e::t_159a3a0ce0df68 202-205
+packages/outbound-sdk/test/insights/pipeline-forecast.test.ts
+  s_b5cd0b3088d37e::t_4cdd2384b02aca 142
+  s_b5cd0b3088d37e::t_c28b3a43b3525d 402
+  s_b5cd0b3088d37e::t_7eb581be0422be 132-134,138-141,143-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0a3c8fbe39f5bc306b46e3c34a0ccb3f1a79f023",
+  "prompts": {},
+  "sessions": {
+    "s_b5cd0b3088d37e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a234d1-9373-7da0-9990-a029290a0257",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
