@@ -1,0 +1,19 @@
+packages/outbound-sdk/src/insights/ops/reply-basis.ts
+  s_feb86563dfae8d::t_e3acfd5a7adcd2 39-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "22c68ca2ad311f382fef6aec97a0239bd14c6823",
+  "prompts": {},
+  "sessions": {
+    "s_feb86563dfae8d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1abf55d-b036-4eeb-b7a0-bdbca73a8131",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
