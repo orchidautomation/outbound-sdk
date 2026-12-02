@@ -3,7 +3,7 @@
 // built-in tools, then the insights, and every tool left out with the reason.
 
 import { OutboundError } from "../internal/errors.ts";
-import { isJsonObject, toJson } from "../internal/json.ts";
+import { isJsonArray, isJsonObject, toJson } from "../internal/json.ts";
 import type { Json } from "../internal/json.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
 import { createTools, TOOL_NAMES } from "../tools/index.ts";
@@ -244,16 +244,37 @@ export const describeTool = (tool: OutboundTool): Json => ({
   parameters: tool.parameters,
 });
 
-/** Whether the tool has an input with no default, so it cannot run on none. */
-export const requiresInput = (tool: OutboundTool): boolean => {
-  const { parameters } = tool;
+const schemaRequiresInput = (schema: Json): boolean => {
+  if (!isJsonObject(schema)) {
+    return false;
+  }
 
-  return (
-    isJsonObject(parameters) &&
-    Array.isArray(parameters.required) &&
-    parameters.required.length > 0
-  );
+  const { allOf, anyOf, oneOf, required } = schema;
+
+  if (isJsonArray(required) && required.length > 0) {
+    return true;
+  }
+
+  if (isJsonArray(allOf) && allOf.some(schemaRequiresInput)) {
+    return true;
+  }
+
+  for (const choices of [anyOf, oneOf]) {
+    if (
+      isJsonArray(choices) &&
+      choices.length > 0 &&
+      choices.every(schemaRequiresInput)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 };
+
+/** Whether the tool has an input with no default, so it cannot run on none. */
+export const requiresInput = (tool: OutboundTool): boolean =>
+  schemaRequiresInput(tool.parameters);
 
 /** A catalog list, with each left-out tool's reason as a note. */
 export const listedWith = (

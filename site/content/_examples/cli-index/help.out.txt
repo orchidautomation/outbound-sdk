@@ -14,7 +14,7 @@ Usage: outbound <command> [options]
   lists [--limit N] [--cursor C] [--jsonl]
   limits
   native [name] [--input JSON]   the vendor's own reads; no name lists them
-  person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; a lead ref is taken as another command printed it
+  person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; --limit defaults to 20 (max 50); a lead ref is taken as another command printed it
   replies [--campaign ID|NAME] [--category positive|negative|neutral|ooo|...] [--since DATE] [--limit N] [--cursor C] [--jsonl] [--bodies] [--by person] [--include-inbox]  one record per message; --by person gives one row per person. --since keeps the replies received since then; --limit defaults to 50, or with --since to the whole window up to 2000. --include-inbox adds conversations outside every campaign (HeyReach)
   senders [--limit N] [--cursor C] [--jsonl]
   stats [--scope workspace|campaign|sender] [--sender ID] [--from DATE] [--to DATE] [--by day|total] [--jsonl]  --scope campaign gives a row per campaign and --scope sender a row per sender, every sender read in batches where the tool allows; --sender reads one sender
@@ -32,6 +32,7 @@ Usage: outbound <command> [options]
 Options:
   --provider <id>          the adapter to use, or all for every provider whose key is set (default: OUTBOUND_SDK_PROVIDER)
   --compact                print JSON on one line
+  --fail-on-findings       exit 4 when an answer contains findings
   --raw                    keep each record's raw vendor payload (left out by default)
   --config <file>          load plugins from a file whose default export is defineConfig({ plugins })
   --redact                 mask personal fields (on by default for mcp)

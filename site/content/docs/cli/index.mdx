@@ -116,12 +116,13 @@ The rest of a record's, a tool's or an insight's `meta`, such as `evidence` and 
 
 | Exit code | When |
 | --- | --- |
-| `0` | The command ran and got its answer. |
-| `2` | `tool` was given no `--input` and the tool needs one. |
-| `3` | A list `--limit` stopped while more records exist. The answer is printed as usual, with `meta.complete` `false` and `meta.cursor` to resume from, so a script cannot take a cut-off load for a whole one. |
 | `1` | Anything else: an unknown command or option, a missing argument, a flag value that is not one of the allowed words, a record that does not exist (a campaign, sender, thread, or the campaign or list `leads` reads), a read the adapter cannot serve, a rejected key, or a tool whose result is `{ "ok": false }`. |
+| `2` | `tool` was given no `--input` and the tool needs one. |
+| `3` | The answer has `meta.complete: false`, including an insight stopped by a cap or a list stopped by `--limit`. A cut list also has `meta.cursor` to resume from. |
+| `4` | `--fail-on-findings` was given and the answer contains findings. |
+| `0` | The command got a complete answer; with `--fail-on-findings`, it has no findings. |
 
-A failure prints its envelope on standard output, `{ "ok": false, "data": null, "error": { "code", "message" }, "meta" }`, and `<code>: <message>` on standard error, where the code is an [`OutboundError` code](/docs/api/errors) such as `Invalid`, `NotFound`, `Unsupported` or `Unauthorized`, or `Error` for a failure that is not an `OutboundError`. A tool whose result is `{ "ok": false }` prints it in the envelope, with the tool's `error` and `next`, and writes nothing to standard error.
+A failure prints its envelope on standard output, `{ "ok": false, "data": null, "error": { "code", "message" }, "meta" }`, and `<code>: <message>` on standard error, where the code is an [`OutboundError` code](/docs/api/errors) such as `Invalid`, `NotFound`, `Unsupported` or `Unauthorized`, or `Error` for a failure that is not an `OutboundError`. An unrendered tool result with `{ "ok": false }` keeps its error and `next` in the envelope and writes nothing to standard error. With `--card`, `--slack-text` or `--slack`, it keeps the rendered card on standard output and writes the failure to standard error.
 
 <include meta='title="errors.ts"'>../../_examples/cli-index/errors.ts</include>
 

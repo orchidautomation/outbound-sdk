@@ -39,7 +39,7 @@ Try it on demo data first, with no key and no network:
 ```sh
 npx outbound-sdk providers
 OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk capabilities
-OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk tool sender_health --input '{"limit":1}'
+OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk tool sender_health --input '{"checks":["status"]}'
 ```
 
 `providers` lists each adapter with its maturity and the variables it reads, and needs no adapter. `capabilities` prints what the chosen adapter can read, plus its maturity and caveats, without making a request.

@@ -18,7 +18,6 @@ import {
   searchCampaigns,
   withMatches,
 } from "./by-name.ts";
-import { insightCaps, insightToolCaps } from "./config.ts";
 import { drawn, wantsCard } from "./drawn.ts";
 import { Answer, coverageOf, sections } from "./envelope.ts";
 import type { Printed } from "./envelope.ts";
@@ -29,7 +28,6 @@ import {
   count,
   dayFlag,
   instantFlag,
-  insightInputOf,
   parseInput,
   REPLIES_BY,
   required,
@@ -38,6 +36,7 @@ import {
   walkOptions,
 } from "./inputs.ts";
 import type { CommandInput } from "./inputs.ts";
+import { runInsight } from "./insight-command.ts";
 import {
   listedReplies,
   listing,
@@ -48,11 +47,9 @@ import {
 import { readNative } from "./native.ts";
 import {
   describeTool,
-  listedInsights,
   listedTool,
   listedTools,
   listedWith,
-  offeredTools,
   refuseLeftOut,
   requiresInput,
 } from "./offered.ts";
@@ -74,49 +71,6 @@ const fieldExceptions = (outbound: OutboundApi): Json =>
       return stated.length === 0 ? [] : [[record, Object.fromEntries(stated)]];
     })
   );
-
-/** The catalog's left-out reasons, as notes on a list of what is offered. */
-/**
- * Lists the insights this instance offers, from the catalog every surface
- * reads, or runs the one the first argument names.
- */
-const runInsight: Command = async (outbound, input) => {
-  // Loaded on demand, so the other commands do not pay for the insights.
-  const { insightTools } = await import("../insights/index.ts");
-  const { runPlaced } = await import("../insights/tools.ts");
-
-  const offered = await offeredTools(outbound, input.flags);
-  const [name] = input.positionals;
-
-  if (name === undefined) {
-    return await listedInsights(offered);
-  }
-
-  refuseLeftOut(outbound, offered, name);
-
-  const insightInput = insightInputOf(input);
-
-  // A card is drawn from the tool form of the answer.
-  const [asTool] = wantsCard(input)
-    ? insightTools(outbound, {
-        ...insightToolCaps(input.flags, false),
-        members: offered.members,
-        only: [name],
-      })
-    : [];
-
-  return asTool === undefined
-    ? asJson(
-        await runPlaced(
-          outbound,
-          name,
-          insightInput,
-          offered.members,
-          insightCaps(input.flags, false)
-        )
-      )
-    : drawn(name, await asTool.call(insightInput), input);
-};
 
 export interface CommandSpec {
   readonly help: string;
@@ -238,10 +192,19 @@ const COMMAND_TABLE = {
             note: input.note,
             search,
             status: choice(input, "status", campaignStatusSchema.options),
-          }).then(
-            (found) =>
-              new Answer(asJson(found), { complete: true, notes: [] }, true)
-          );
+          }).then(({ campaigns: found, matched, note }) => {
+            const truncated = matched > found.length;
+
+            return new Answer(
+              asJson(found),
+              {
+                complete: !truncated,
+                notes: note === undefined ? [] : [note],
+              },
+              true,
+              truncated ? { records: found.length, truncated: true } : {}
+            );
+          });
     },
   },
   capabilities: {
@@ -357,16 +320,25 @@ const COMMAND_TABLE = {
   },
   person: {
     flags: ["card", "limit", "slack", "slack-text"],
-    help: "person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; a lead ref is taken as another command printed it",
+    help: "person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; --limit defaults to 20 (max 50); a lead ref is taken as another command printed it",
     // The person_summary insight, with its input taken from the arguments.
     positionals: 1,
-    run: (outbound, input) =>
-      runInsight(outbound, {
+    run: (outbound, input) => {
+      const limit = count(input, "limit", 20);
+
+      if (limit > 50) {
+        throw new OutboundError(
+          "Invalid",
+          "--limit must be no greater than 50 for person"
+        );
+      }
+
+      return runInsight(outbound, {
         ...input,
         flags: {
           ...input.flags,
           input: JSON.stringify({
-            max_campaigns: count(input, "limit", 20),
+            max_campaigns: limit,
             person: required(
               input,
               0,
@@ -375,7 +347,8 @@ const COMMAND_TABLE = {
           }),
         },
         positionals: ["person_summary"],
-      }),
+      });
+    },
   },
   replies: {
     flags: [

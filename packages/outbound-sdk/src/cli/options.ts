@@ -14,6 +14,7 @@ export const OPTIONS = {
   config: { type: "string" },
   cursor: { type: "string" },
   from: { type: "string" },
+  "fail-on-findings": { type: "boolean" },
   help: { short: "h", type: "boolean" },
   "include-inbox": { type: "boolean" },
   input: { type: "string" },

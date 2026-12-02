@@ -107,6 +107,12 @@ export interface CampaignSearch {
   readonly note: (text: string) => void;
 }
 
+export interface CampaignSearchResult {
+  readonly campaigns: Campaign[];
+  readonly matched: number;
+  readonly note: string | undefined;
+}
+
 /**
  * The campaigns whose name contains `search`, ignoring case. No vendor
  * searches campaigns by name, so every campaign is read and matched here.
@@ -114,7 +120,7 @@ export interface CampaignSearch {
 export const searchCampaigns = async (
   outbound: OutboundApi,
   { max, note, search, status }: CampaignSearch
-): Promise<Campaign[]> => {
+): Promise<CampaignSearchResult> => {
   const wanted = search.trim().toLowerCase();
   const all = await outbound.campaigns.listAll({ status }).toArray();
 
@@ -122,11 +128,18 @@ export const searchCampaigns = async (
     campaign.name.toLowerCase().includes(wanted)
   );
 
-  if (matches.length > max) {
-    note(
-      `Stopped at ${plural(max, "campaign")} of ${matches.length} that match. Pass --limit to read more.`
-    );
+  const partialNote =
+    matches.length > max
+      ? `Stopped at ${plural(max, "campaign")} of ${matches.length} that match. Pass --limit to read more.`
+      : undefined;
+
+  if (partialNote !== undefined) {
+    note(partialNote);
   }
 
-  return matches.slice(0, max);
+  return {
+    campaigns: matches.slice(0, max),
+    matched: matches.length,
+    note: partialNote,
+  };
 };

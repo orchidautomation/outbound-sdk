@@ -2,15 +2,15 @@
 
 import type { Adapter } from "../internal/adapter.ts";
 import { OutboundError } from "../internal/errors.ts";
-import { field } from "../internal/json.ts";
 import { createOutbound } from "../internal/outbound/create.ts";
 import type { OutboundOptions } from "../internal/outbound/outbound.ts";
 import { fromEnv } from "../loader/index.ts";
 import { parse } from "./args.ts";
 import { COMMANDS } from "./commands.ts";
 import { insightToolCaps, setupFor } from "./config.ts";
-import { requestCounter, valueOf, Answer } from "./envelope.ts";
-import type { Printed, RunFacts } from "./envelope.ts";
+import { requestCounter } from "./envelope.ts";
+import type { RunFacts } from "./envelope.ts";
+import { exitCode, writeRenderedFailure } from "./exit-status.ts";
 import { printAnswer, printFailure, printLine } from "./output.ts";
 import { throttleMonitor } from "./progress.ts";
 import { listProviders } from "./provider-list.ts";
@@ -57,26 +57,6 @@ export interface CliIo {
   /** Waits between `outbound update` install retries. Meant for tests. */
   readonly sleep?: ((ms: number) => Promise<void>) | undefined;
 }
-
-/** The exit code of a command that printed its answer. */
-const exitCode = (name: string | undefined, answer: Printed): number => {
-  // A list `--limit` stopped while more records exist exits 3, so a
-  // script cannot take a cut-off load for a whole one.
-  if (answer instanceof Answer && answer.walked.truncated === true) {
-    return 3;
-  }
-
-  // A tool never throws: its failure is a result, printed like any other.
-  // The exit code still says the command did not get an answer: 2 when it
-  // was given no input to run on, 1 when it ran and failed.
-  const printed = valueOf(answer);
-
-  if (name !== "tool" || field(printed, "ok") !== false) {
-    return 0;
-  }
-
-  return field(field(printed, "error"), "code") === "InputRequired" ? 2 : 1;
-};
 
 /** Runs the CLI. Returns the process exit code. */
 export const run = async (
@@ -173,8 +153,9 @@ export const run = async (
     });
 
     printAnswer(io.stdout, answer, values, facts());
+    writeRenderedFailure(io.stderr, answer);
 
-    return exitCode(name, answer);
+    return exitCode(answer, values["fail-on-findings"] === true);
   } catch (error) {
     const code = OutboundError.is(error) ? error.code : "Error";
     const message = error instanceof Error ? error.message : String(error);

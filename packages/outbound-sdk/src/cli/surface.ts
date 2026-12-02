@@ -375,6 +375,7 @@ const mergedTool = (scoping: Scoping, built: Built): OutboundTool => {
         scope: scopeField(tools.some(takesCampaigns)),
       },
       required,
+      ...group.inputRequirements,
       type: "object",
     },
   };
