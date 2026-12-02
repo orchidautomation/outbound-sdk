@@ -1,0 +1,28 @@
+site/content/docs/retries.mdx
+  s_255084c1a275d8::t_5971ccf7e2736f 80
+site/content/docs/rate-limits.mdx
+  s_255084c1a275d8::t_a76c83fc90cd21 40,49
+  s_255084c1a275d8::t_5971ccf7e2736f 43
+.changeset/good-ways-lay.md
+  s_255084c1a275d8::t_5971ccf7e2736f 7
+packages/outbound-sdk/src/internal/engine/request.ts
+  s_255084c1a275d8::t_3f29ae8153d5fc 163-187,211-212,214
+site/content/docs/cli/index.mdx
+  s_255084c1a275d8::t_a76c83fc90cd21 103,105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "45ec56a99ac4fcaded26c228cea358782ccc291a",
+  "prompts": {},
+  "sessions": {
+    "s_255084c1a275d8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a234d0-f3ca-7cb1-9da5-84fe40516f1b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
