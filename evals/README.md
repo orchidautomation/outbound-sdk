@@ -30,8 +30,8 @@ These cases are reported as `known` only when both their linked issue and their 
 | Case | Observed offline failure | Why it is known offline | Issue |
 | --- | --- | --- | --- |
 | 7 · reply_samples → thread_context | `3 of 5 leads with a reply read with no messages in thread_context` | The offline reply fixtures include lead refs that currently resolve to empty threads; OUT-149 tracks reply and thread reference handling. | [OUT-149](https://linear.app/orchid-automation/issue/OUT-149/make-instantly-reply-leadref-join-to-leadref-and-stop-thread-context) |
-| 27 · daily stats | `10 provider-day counts where campaign rows do not add up to the workspace row` | The offline campaign and sender day fixtures do not form one coherent workspace with the aggregate rows. This limitation is tracked here; the invariant remains enabled. | [OUT-251](https://linear.app/orchid-automation/issue/OUT-251/make-the-offline-eval-suite-green-on-main-or-record-its-expected) |
-| 28 · missing days | `instantly, heyreach return fewer than 14 day rows and nothing says whether a missing day is 0 or unreported` | The offline stats fixtures omit provider-day rows without saying whether an absent day means zero or unreported; OUT-167 tracks dense daily rows and missing-day semantics. | [OUT-167](https://linear.app/orchid-automation/issue/OUT-167/give-warehouse-loads-a-stable-schema-published-ddl-null-optional) |
+| 27 · daily stats | `10 provider-day counts where campaign rows do not add up to the workspace row` | OUT-260 tracks the offline fixture consistency gap; the invariant remains enabled. | [OUT-260](https://linear.app/orchid-automation/issue/OUT-260/make-the-offline-eval-fixtures-one-coherent-workspace-with-dense-daily) |
+| 28 · missing days | `instantly, heyreach return fewer than 14 day rows and nothing says whether a missing day is 0 or unreported` | OUT-260 tracks the dense provider-day rows and missing-day semantics. | [OUT-260](https://linear.app/orchid-automation/issue/OUT-260/make-the-offline-eval-fixtures-one-coherent-workspace-with-dense-daily) |
 
 ## Guard rails
 

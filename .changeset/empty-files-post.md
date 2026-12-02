@@ -2,4 +2,4 @@
 "outbound-sdk": patch
 ---
 
-Explain incomplete suppression findings and record known offline eval failures
+Name unmatchable domain entries when suppression_check returns an incomplete answer

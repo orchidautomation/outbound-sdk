@@ -313,7 +313,7 @@ export const DATA_CASES: readonly Case[] = [
   },
   {
     id: 27,
-    issue: "OUT-251",
+    issue: "OUT-260",
     p1: false,
     run: async (ctx) => {
       const from = dayBefore(ctx, WEEK);
@@ -383,7 +383,7 @@ export const DATA_CASES: readonly Case[] = [
   },
   {
     id: 28,
-    issue: "OUT-167",
+    issue: "OUT-260",
     p1: false,
     run: async (ctx) => {
       const days = 14;

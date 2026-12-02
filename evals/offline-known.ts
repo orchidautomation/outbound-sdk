@@ -16,16 +16,16 @@ export const KNOWN_OFFLINE_FAILURES = {
   "27": {
     detail:
       "10 provider-day counts where campaign rows do not add up to the workspace row",
-    issue: "OUT-251",
+    issue: "OUT-260",
     reason:
-      "The offline campaign and sender day fixtures do not form one coherent workspace with the aggregate rows. This limitation is tracked here; the invariant remains enabled.",
+      "OUT-260 tracks the offline fixture consistency gap; the invariant remains enabled.",
   },
   "28": {
     detail:
       "instantly, heyreach return fewer than 14 day rows and nothing says whether a missing day is 0 or unreported",
-    issue: "OUT-167",
+    issue: "OUT-260",
     reason:
-      "The offline stats fixtures omit provider-day rows without saying whether an absent day means zero or unreported; OUT-167 tracks dense daily rows and missing-day semantics.",
+      "OUT-260 tracks the dense provider-day rows and missing-day semantics.",
   },
 } as const satisfies Readonly<Record<string, KnownOfflineFailure>>;
 
