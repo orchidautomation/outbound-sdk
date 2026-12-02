@@ -1,0 +1,9 @@
+--- sender_health: complete true
+Sender health: 🟢 No sender needs attention (2 checked).
+--- dropped_replies: complete true
+Replies nobody answered: 🔴 1 reply waiting. The longest has waited 2d.
+--- hot_leads: complete true
+Hot leads: 1 lead to call first.
+--- client_report: complete true
+Client report: Replies per message sent went from 2.6% to 4.1%; within what chance would give (p = 0.2671).
+--- digest: "Outbound this morning: acme", 22 blocks

@@ -1,11 +1,11 @@
 ---
 name: outbound-sdk-setup
-description: Set up outbound-sdk in a project and connect it to an agent, either by installing the package, choosing a vendor adapter (Instantly, Smartlead, HeyReach or the in-memory demo) and its API key, running `outbound mcp` as a local MCP server for Claude Code, Cursor or Claude Desktop, with plugins from flags or a config file, or by building your own MCP server. Use when someone wants an agent or a script to read their outbound campaigns, or when the `outbound` MCP server or CLI is not starting.
+description: Set up outbound-sdk in a project and connect it to an agent, either by installing the package, choosing a vendor adapter (Instantly, Smartlead, HeyReach, EmailBison or the in-memory demo) and its API key, running `outbound mcp` as a local MCP server for Claude Code, Cursor or Claude Desktop, with plugins from flags or a config file, or by building your own MCP server. Use when someone wants an agent or a script to read their outbound campaigns, or when the `outbound` MCP server or CLI is not starting.
 ---
 
 # Setting up outbound-sdk and its MCP server
 
-outbound-sdk is a read-only TypeScript SDK over Instantly, Smartlead and HeyReach. `outbound mcp` serves its tools to an agent client over stdio. It stores nothing and calls no model, and the vendor key stays in the environment of the process the client starts.
+outbound-sdk is a read-only TypeScript SDK over Instantly, Smartlead, HeyReach and EmailBison. `outbound mcp` serves its tools to an agent client over stdio. It stores nothing and calls no model, and the vendor key stays in the environment of the process the client starts.
 
 Before you start, confirm what the user has. Do not assume a working key.
 
@@ -49,11 +49,12 @@ OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk tool sender_health --input '{"limi
 | `instantly` | `INSTANTLY_API_KEY`, an API V2 key; `all:read` is enough | `beta`: run once, read-only, on one live workspace |
 | `heyreach` | `HEYREACH_API_KEY` | `beta`: run once, read-only, on one live workspace |
 | `smartlead` | `SMARTLEAD_API_KEY` | `unverified`: never run against a live account |
+| `emailbison` | `EMAILBISON_API_KEY`, and `EMAILBISON_BASE_URL` for your instance's address | `unverified`: never run against a live account |
 | `memory` | none | demo data, no vendor behind it |
 | `all` | every key above that is set | one combined instance over those vendors; `memory` is never included |
 | not set | every key above that is set | the same as `all` |
 
-Tell the user what the maturity means for their vendor: `unverified` means expect mappings to be wrong. [What is verified](https://outbound-sdk.dev/docs/status) is the current record.
+Tell the user what the maturity means for their vendor: `unverified` means expect mappings to be wrong. Each adapter also reads an optional `<VENDOR>_WORKSPACE_ID`, which labels its records' `workspaceId`; `npx outbound-sdk providers` lists every variable. [What is verified](https://outbound-sdk.dev/docs/status) is the current record.
 
 **Use a read-only key** where the vendor offers one. No method of the SDK writes, and a key that cannot write makes that true of the credential too. The key is read inside the server process. It never appears in a tool input or result, and it is removed from error messages.
 
@@ -80,7 +81,7 @@ It answers `{"id":1,"jsonrpc":"2.0","result":{}}` and exits when its input close
 
 ## 4. Plugins
 
-**`outbound mcp` masks personal data by default.** It runs with `redact()`, so emails, names, companies and message text come back masked, reply text is refused, and the tools that match people by email or LinkedIn profile, such as `cross_channel_lead` and `person_summary`, are not offered. The server's `initialize` instructions name each tool it left out. Tell the user before turning it off. Turn it off only when the agent needs reply text or the person lookup, by adding `--no-redact` to the client's `args`.
+**`outbound mcp` masks personal data by default.** It runs with `redact()`, so emails, names, companies and message text come back masked, reply text is refused, and the tools that match people by email or LinkedIn profile, such as `person` with view `summary` or `timeline`, are not offered. The server's `initialize` instructions name each tool it left out. Tell the user before turning it off. Turn it off only when the agent needs reply text or the person lookup, by adding `--no-redact` to the client's `args`.
 
 Three flags cover the usual needs. Add them after `mcp` in `args`:
 
@@ -123,4 +124,4 @@ Add the insights with `extra: insightTools(outbound)` from `outbound-sdk/insight
 
 [Troubleshooting](https://outbound-sdk.dev/docs/troubleshooting) has the rest, with the exact messages.
 
-Once it runs, the `outbound-sdk-answering` skill covers how to ask the tools and how to report what they return.
+Once it runs, the `outbound-sdk-answering` skill covers how to ask the tools and how to report what they return, and the `outbound-sdk` skill says which job skill fits what the user wants done.

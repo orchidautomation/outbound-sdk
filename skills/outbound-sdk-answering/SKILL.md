@@ -9,20 +9,22 @@ outbound-sdk reads campaigns, senders, leads, replies and stats from Instantly, 
 
 ## The tools you have
 
-- **Up to 12 built-in tools**, such as `campaign_overview`, `winning_steps`, `sender_health`, `deliverability_check` and `reply_samples`.
-- **Up to 27 insights**, such as `campaign_diagnosis`, `bounce_watch`, `variant_test` and `hot_leads`. Over MCP and in `outbound tools` they sit in the same list as the built-in tools; in the CLI run one with `outbound tool <name>` or `outbound insight <name>`.
-- **Merged over MCP and in the CLI.** `outbound mcp`, `outbound tools` and `outbound tool` list neighbours as one tool picked by `view` or `checks`: `campaign_overview` is `campaigns` with view `list`, `winning_steps` is `step_funnel` with view `winners`. The names they merged stopped answering there in 0.19.0; in code, `createTools` keeps them.
+- **Over MCP and in the CLI, about two dozen tools.** `outbound mcp`, `outbound tools` and `outbound tool` merge neighbours into one tool picked by `view` (one answer) or `checks` (one answer per check, in one call): `campaigns` with view `list`, `ranking` or `trend`; `sender_health` with checks `status`, `deliverability`, `warmup`, `domains` and `bounces`; `step_funnel` with view `funnel` or `winners`; `copy_review`, `list_hygiene`, `lead_runway`, `sender_capacity` and `person` the same way. The rest keep one name each, such as `client_report`, `unanswered_replies`, `hot_leads` and `campaign_diagnosis`.
+- **In code, the unmerged names.** `createTools` gives up to 12 built-in tools (`campaign_overview`, `winning_steps`, `deliverability_check` and so on) and `insightTools` up to 27 insights (`bounce_watch`, `variant_test`, `dropped_replies` and so on). `outbound insight <name>` runs an insight by that name too. Over MCP and in `outbound tool` those names stopped answering in 0.19.0.
 - **Only what this adapter can serve.** A tool the adapter or a plugin cannot serve is left out of the list. Call only names that are in your tool list. A name you remember from somewhere else may not be there.
+- **Name only the checks the question needs.** Each check in `checks` costs its own vendor requests.
 
-[references/questions.md](references/questions.md) maps each kind of question to the tool that answers it. Read it when the right tool is not obvious.
+[references/questions.md](references/questions.md) maps each kind of question to the tool that answers it, under both names. Read it when the right tool is not obvious.
+
+For a whole job rather than one question, the job skills give the order of calls and the report: `outbound-sdk-triage` (what needs me today), `outbound-sdk-client-report`, `outbound-sdk-deliverability`, `outbound-sdk-campaign-diagnosis`, `outbound-sdk-prelaunch`, `outbound-sdk-replies` and `outbound-sdk-capacity`. The `outbound-sdk` skill says which fits.
 
 ## How to work
 
-1. **Use `meta.today` for dates.** Every built-in tool result carries today's date in UTC as `meta.today`, and insight results do not. Work out `from` and `to` from it; never guess the date. When you do not know it yet, call `campaign_overview` first. Leave both out to cover the whole history.
-2. **Start broad, then follow `next`.** `campaign_overview` with no input covers every active campaign. Each result's `next` suggests what to ask next, and it only names tools that are in your list.
+1. **Use `meta.today` for dates.** Every built-in tool result carries today's date in UTC as `meta.today`, and insight results do not. Work out `from` and `to` from it; never guess the date. When you do not know it yet, call `campaigns` (in code, `campaign_overview`) first. Leave both out to cover the whole history.
+2. **Start broad, then follow `next`.** `campaigns` with no input covers every active campaign. Each result's `next` suggests what to ask next, and it only names tools that are in your list.
 3. **Fix `Invalid` and call again.** Input is strict. A key the tool does not take comes back as `Invalid`, together with the inputs it does take, and is never silently dropped. Correct the call; do not drop the filter and answer a wider question than the one asked.
 4. **On `Unsupported`, say so and move on.** It means this vendor's API, or a plugin on this instance, cannot serve that read. Tell the user that this vendor cannot provide it, and try another tool if one fits. Do not estimate the missing number.
-5. **Watch the cost.** `meta.requests` is how many vendor requests a call made. A call such as `campaign_overview` makes one per campaign, up to its `limit`. Narrow the call before you widen it.
+5. **Watch the cost.** `meta.requests` is how many vendor requests a call made. A call such as `campaigns` makes one per campaign, up to its `limit`. Narrow the call before you widen it.
 
 A tool never throws. Every failure comes back as `{ ok: false, error: { code, message }, next }`. Over MCP it also carries `isError: true`. The codes are `Invalid`, `NotFound`, `Unsupported`, `Unauthorized`, `RateLimited` and `Provider`.
 
