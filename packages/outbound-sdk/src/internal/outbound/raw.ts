@@ -6,75 +6,11 @@
 // does, so what a plugin could not let through there cannot go through here.
 
 import type { HttpMethod } from "../adapter.ts";
-import { OutboundError } from "../errors.ts";
 import type { Json } from "../json.ts";
-import { buildUrl } from "../url.ts";
 import type { RawClient, RawRequestOptions } from "./api.ts";
 import { perform } from "./core.ts";
 import type { Core } from "./core.ts";
-
-// An encoded slash, backslash or dot can name a different endpoint to the
-// vendor than the one the path was checked as.
-const ENCODED_SEPARATOR = /%(?:2f|5c|2e)|\\/iu;
-
-interface Target {
-  /** The URL that will be sent. */
-  readonly url: string;
-  /** Its path relative to the adapter's base URL, as the rules are written. */
-  readonly path: string;
-  readonly query: URLSearchParams;
-}
-
-const refuse = (core: Core, message: string): OutboundError =>
-  new OutboundError("Unsupported", message, {
-    provider: core.adapter.name,
-  });
-
-/**
- * Builds the URL first and reads the path back from it, so the rules judge
- * what is sent and not what was typed: the URL parser resolves `.` and `..`,
- * repeated slashes are collapsed, and a path that leaves the API or hides a
- * separator in percent-encoding is refused.
- */
-const resolve = (
-  core: Core,
-  path: string,
-  query: RawRequestOptions["query"]
-): Target => {
-  const { baseUrl } = core.adapter.raw;
-
-  if (ENCODED_SEPARATOR.test(path)) {
-    throw new OutboundError(
-      "Invalid",
-      "A raw path may not contain a backslash or an encoded slash, backslash or dot",
-      { provider: core.adapter.name }
-    );
-  }
-
-  const base = new URL(baseUrl);
-  const url = new URL(buildUrl(baseUrl, path, query));
-  const root = base.pathname.replace(/\/+$/u, "");
-
-  if (
-    url.origin !== base.origin ||
-    !(url.pathname === root || url.pathname.startsWith(`${root}/`))
-  ) {
-    throw refuse(
-      core,
-      `${path} leaves the ${core.adapter.name} API, so raw will not send it`
-    );
-  }
-
-  const relative = `/${url.pathname
-    .slice(root.length)
-    .split("/")
-    .filter((part) => part !== "")
-    .join("/")}`;
-
-  url.pathname = `${root}${relative}`;
-
-  return { path: relative, query: url.searchParams, url: url.toString() };
-};
+import { refuse, refuseHiddenSeparator, resolveTarget } from "./resolve.ts";
 
 /**
  * `nativeOffBy` names the plugin that turns the `native` capability off, when
@@ -109,9 +45,18 @@ export const makeRawClient = (
       );
     }
 
-    const target = resolve(core, path, options.query);
+    refuseHiddenSeparator(core, path);
 
-    if (adapter.raw.isSecret?.(target.path, target.query) === true) {
+    const target = resolveTarget(
+      core,
+      core.adapter.raw.baseUrl,
+      path,
+      options.query
+    );
+
+    if (
+      adapter.raw.isSecret?.(target.path, target.query, options.body) === true
+    ) {
       throw refuse(
         core,
         `${method} ${target.path} returns secrets (keys or passwords) on ${adapter.name}, so raw never reads it`

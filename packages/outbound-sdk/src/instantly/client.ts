@@ -14,6 +14,7 @@ import { objects } from "../internal/json.ts";
 import type { JsonObject } from "../internal/json.ts";
 import { listIn } from "../internal/lists.ts";
 import type { NativeRead } from "../internal/native.ts";
+import { flagIsOn } from "../internal/query-flags.ts";
 import type { Identity } from "../internal/record.ts";
 import { BASE_URL } from "./capabilities.ts";
 import { NATIVE } from "./native.ts";
@@ -89,13 +90,10 @@ const DFY_ACCOUNTS = /^\/dfy-email-account-orders\/accounts$/iu;
 
 export const isSecret = (path: string, query: URLSearchParams): boolean => {
   const normalized = normalizePath(path);
-  const passwords = query.get("with_passwords");
 
   return (
     SECRET_PATH.test(normalized) ||
-    (DFY_ACCOUNTS.test(normalized) &&
-      passwords !== null &&
-      passwords.toLowerCase() !== "false")
+    (DFY_ACCOUNTS.test(normalized) && flagIsOn(query, "with_passwords"))
   );
 };
 

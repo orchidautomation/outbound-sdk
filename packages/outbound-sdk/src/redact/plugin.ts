@@ -316,6 +316,15 @@ const BLOCK_FIELDS = new Map<string, Identifier>([
   ["linkedin", "linkedin"],
 ]);
 
+/** The URL's origin and nothing after it: the path and query are where a secret goes. */
+const maskWebhookUrl = (url: string): string => {
+  try {
+    return `${new URL(url).origin}/${MASK}`;
+  } catch {
+    return MASK;
+  }
+};
+
 // Records are told apart by a field only that kind has.
 const redactFields = (masks: Masks, record: OutboundRecord): OutboundRecord => {
   if ("scope" in record) {
@@ -368,6 +377,12 @@ const redactFields = (masks: Masks, record: OutboundRecord): OutboundRecord => {
           ? record.value
           : (maskIdentifier(masks, blocked, record.value) ?? MASK),
     };
+  }
+
+  if ("eventTypes" in record) {
+    // A webhook holds no person, but its URL carries the shared secret the
+    // SDK tells you to put there, in the path or the query.
+    return { ...record, raw: null, url: maskWebhookUrl(record.url) };
   }
 
   if (

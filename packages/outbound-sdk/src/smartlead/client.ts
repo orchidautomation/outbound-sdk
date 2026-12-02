@@ -9,6 +9,7 @@ import type {
 } from "../internal/adapter.ts";
 import { createVendorClient } from "../internal/client.ts";
 import type { VendorClient } from "../internal/client.ts";
+import { flagIsOn } from "../internal/query-flags.ts";
 import type { Identity } from "../internal/record.ts";
 import { BASE_URL } from "./capabilities.ts";
 import { DELIVERY_URL } from "./native-params.ts";
@@ -55,13 +56,10 @@ const CLIENT = /^\/client\/[^/]+$/iu;
 
 export const isSecret = (path: string, query: URLSearchParams): boolean => {
   const normalized = normalizePath(path);
-  const whitelabel = query.get("includeWhitelabel");
 
   return (
     SECRET_PATH.test(normalized) ||
-    (CLIENT.test(normalized) &&
-      whitelabel !== null &&
-      whitelabel.toLowerCase() !== "false")
+    (CLIENT.test(normalized) && flagIsOn(query, "includeWhitelabel"))
   );
 };
 

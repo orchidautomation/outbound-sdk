@@ -18,6 +18,8 @@ import type {
 } from "./api.ts";
 import { metaFor, perform } from "./core.ts";
 import type { Core } from "./core.ts";
+import { refuse, resolveTarget } from "./resolve.ts";
+import type { Target } from "./resolve.ts";
 
 const invalid = (core: Core, message: string): OutboundError =>
   new OutboundError("Invalid", message, { provider: core.adapter.name });
@@ -34,11 +36,14 @@ const TYPE_CHECKS: Readonly<
   string: (value) => String(value) === value,
 };
 
+// Path values that are not one segment of the path they are put in.
+const PATH_STEPS: ReadonlySet<string> = new Set(["", ".", ".."]);
+
 interface Built {
   readonly path: string;
   readonly query: Record<string, QueryValue>;
-  /** Query keys sent once per value, in order. */
-  readonly repeated: readonly (readonly [string, string])[];
+  /** Query keys sent once per value, after the single-valued ones. */
+  readonly lists: Record<string, readonly string[]>;
   readonly body: JsonObject | undefined;
 }
 
@@ -61,10 +66,7 @@ const place = (
   if (param.in === "query" && param.type === "list" && Array.isArray(value)) {
     return {
       ...built,
-      repeated: [
-        ...built.repeated,
-        ...value.map((item) => [name, String(item)] as const),
-      ],
+      lists: { ...built.lists, [name]: value.map(String) },
     };
   }
 
@@ -77,20 +79,6 @@ type Bound = (
   params?: NativeParams,
   options?: OperationOptions
 ) => Promise<NativeResult>;
-
-const withRepeated = (url: string, repeated: Built["repeated"]): string => {
-  if (repeated.length === 0) {
-    return url;
-  }
-
-  const parsed = new URL(url);
-
-  for (const [name, value] of repeated) {
-    parsed.searchParams.append(name, value);
-  }
-
-  return parsed.toString();
-};
 
 interface Named {
   readonly name: string;
@@ -118,7 +106,7 @@ const build = (
     body: read.method === "POST" ? {} : undefined,
     path: read.path,
     query: {},
-    repeated: [],
+    lists: {},
   };
 
   for (const [param, spec] of declared) {
@@ -136,10 +124,47 @@ const build = (
       throw invalid(core, `${name}: "${param}" must be a ${spec.type}`);
     }
 
+    // The URL parser resolves "." and ".." and drops an empty segment, so
+    // these name a different endpoint than the one the read is catalogued as.
+    if (spec.in === "path" && PATH_STEPS.has(String(value))) {
+      throw invalid(
+        core,
+        `${name}: "${param}" must be a value, not ${JSON.stringify(value)}`
+      );
+    }
+
     built = place(built, param, spec, value);
   }
 
   return built;
+};
+
+/**
+ * A native read is a catalogued read, but its path parameters are the
+ * caller's: refuse a request whose resolved path the adapter's raw rules
+ * would refuse, so a parameter cannot steer it to a secret or a write.
+ */
+const guard = (
+  core: Core,
+  method: NativeRead["method"],
+  target: Target,
+  body: JsonObject | undefined
+): void => {
+  const { raw } = core.adapter;
+
+  if (raw.isSecret?.(target.path, target.query, body) === true) {
+    throw refuse(
+      core,
+      `${method} ${target.path} returns secrets (keys or passwords) on ${core.adapter.name}, so native never reads it`
+    );
+  }
+
+  if (!raw.isRead(method, target.path)) {
+    throw refuse(
+      core,
+      `${method} ${target.path} is not a known read on ${core.adapter.name}`
+    );
+  }
 };
 
 export const makeNativeClient = <Native extends NativeCatalog>(
@@ -176,18 +201,24 @@ export const makeNativeClient = <Native extends NativeCatalog>(
     const built = build(core, { name, read: entry }, params);
 
     return await perform(core, `native.${name}`, options, async (state) => {
+      const baseUrl = entry.baseUrl ?? adapter.raw.baseUrl;
+      const query = { ...built.query, ...built.lists };
+      const target = resolveTarget(core, baseUrl, built.path, query);
+
+      // The catalog's own host has the adapter's rules; a sister service's
+      // paths are not written in them, so the segment checks above and the
+      // resolution here are what guard it.
+      if (entry.baseUrl === undefined) {
+        guard(core, entry.method, target, built.body);
+      }
+
       const spec = adapter.raw.authorize({
         body: built.body,
         lane: entry.lane,
         method: entry.method,
-        url: withRepeated(
-          buildUrl(
-            entry.baseUrl ?? adapter.raw.baseUrl,
-            built.path,
-            built.query
-          ),
-          built.repeated
-        ),
+        // The catalog's own path, as written: a vendor can tell a trailing
+        // slash apart. Its parameters are single segments, checked above.
+        url: buildUrl(baseUrl, built.path, query),
       });
 
       const response = await core.engine

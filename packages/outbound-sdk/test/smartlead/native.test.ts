@@ -51,11 +51,16 @@ const SAMPLES: Readonly<Record<NativeParam["type"], Json>> = {
   string: "a b/c",
 };
 
+// Ids on the main API are numbers, and native refuses any other; the sister
+// services take any id.
+const pathSample = (read: NativeRead): string =>
+  read.baseUrl === undefined ? "12345" : "a b/c";
+
 const sample = (read: NativeRead): Record<string, Json> =>
   Object.fromEntries(
     Object.entries(read.params ?? {}).map(([name, param]) => [
       name,
-      SAMPLES[param.type],
+      param.in === "path" ? pathSample(read) : SAMPLES[param.type],
     ])
   );
 
@@ -67,7 +72,7 @@ const named = (
 
 /** The path with every `{name}` filled by the encoded sample string. */
 const filled = (read: NativeRead): string =>
-  read.path.replaceAll(/\{[^}]+\}/gu, encodeURIComponent("a b/c"));
+  read.path.replaceAll(/\{[^}]+\}/gu, encodeURIComponent(pathSample(read)));
 
 const queryValue = (param: NativeParam): string =>
   param.type === "json"
