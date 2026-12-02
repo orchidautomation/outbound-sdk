@@ -69,9 +69,10 @@ const input = z.object({
   max_age_days: z
     .number()
     .min(1)
+    .max(3650)
     .default(90)
     .describe(
-      "A positive label fades from full points at recency_days to none at this age (full without a reply time); older ranks last."
+      "A positive label fades from full points at recency_days to none at this age, up to 3,650 days (full without a reply time); older ranks last."
     ),
   include_engagement_only: z
     .boolean()
@@ -89,9 +90,10 @@ const input = z.object({
   recency_days: z
     .number()
     .min(1)
+    .max(3650)
     .default(14)
     .describe(
-      "Replies within this many days are read and counted; recency points fade from full today to none at this age."
+      "Replies within this many days, up to 3,650, are read and counted; recency points fade from full today to none at this age."
     ),
   weight_click: weight(5, "Points for each click, up to count_cap"),
   weight_interest: weight(50, "Points for carrying a positive interest label"),

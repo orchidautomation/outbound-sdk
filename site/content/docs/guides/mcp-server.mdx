@@ -35,7 +35,7 @@ Three things to notice:
 
 - **`instructions`** tells the client that reply text is data, and names the plugins that are on: `redact`, as `outbound mcp` starts by default. A client may or may not pass it to its model.
 - **23 tools** on an instance with `redact()` and no vendor reads of its own: the built-in tools and the [insights](/docs/insights) this instance can serve, neighbours merged into one tool picked by `view` or `checks` (see [the tools it serves](/docs/cli/mcp#the-tools-it-serves)). Each carries `annotations.readOnlyHint: true` and the answer envelope as `outputSchema`.
-- **A tool result comes once**, in `structuredContent`, with a short summary as the `content` text. `meta.evidence` says how far to trust the numbers and `next` suggests the tool to call after this one.
+- **A tool result comes once**, in `structuredContent`, with a short summary as the first `content` text block and the complete JSON result as a second block for protocol `2025-06-18` and newer. Older clients get the JSON result as their single text block. The serialized answer is capped at 25,000 characters; when the cap omits records, `meta.complete` is `false` and `meta.notes` says to narrow the input. `meta.evidence` says how far to trust the numbers and `next` suggests the tool to call after this one.
 
 ## Connect a client
 
@@ -171,7 +171,7 @@ The first line per vendor is read from the real adapter's declaration, with no r
   ../../_examples/mcp-server/vendors.out.txt
 </include>
 
-HeyReach reports no per-step stats and no readable campaign settings, so four insights and two built-in tools, `winning_steps` and `campaign_setup`, are left out of its list. A model is never offered a tool the adapter could not answer.
+HeyReach reports no per-step stats and no readable campaign settings, so the `step_funnel` winners view and `campaign_setup` are left out of its list. A model is never offered a view the adapter could not answer.
 
 ## What it costs in vendor requests
 
@@ -181,7 +181,7 @@ Starting the server and `tools/list` make no vendor request. A tool call spends 
 - `sender_health` with checks `["deliverability"]` reads the sender list (up to 500 senders), then one or more requests per sender it checks in full, up to `limit` senders (default 10).
 - `vendor_read` is one request per call. With no `name` it lists the reads on offer and makes none.
 
-`outbound mcp` sets no cap unless you start it with `--max-requests <n>`. That adds `budget()`, which the server resets before each tool call, so `n` is the most one tool call may spend. A tool that reaches it returns `RateLimited` with `isError: true`.
+Each tool call has its own request cap by default: 100 requests for a built-in tool and the insight's stated maximum, up to 500, for an insight. `--max-requests <n>` adds `budget()` and sets the cap for one call; the lower cap applies to built-in tools, while it replaces the insight cap. A tool that reaches its cap returns `RateLimited` with `isError: true`.
 
 ## When it cannot answer
 
@@ -207,7 +207,7 @@ Starting the server and `tools/list` make no vendor request. A tool call spends 
 ## Limits
 
 - Standard input and output only. There is no HTTP transport and nothing to host.
-- The server implements `initialize`, `ping`, `tools/list` and `tools/call`, for protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05`. It has no resources, prompts or notifications of its own.
+- The server implements `initialize`, `ping`, `tools/list` and `tools/call`, for protocol versions `2025-06-18`, `2025-03-26` and `2024-11-05`. It sends progress notifications and accepts cancellation notifications; it has no resources, prompts, sampling or list-change notifications.
 - `outbound mcp` runs with `redact()` unless started with `--no-redact`. Other plugins come from `--cache`, `--max-requests` and `--config`. The flags were run through the CLI's own code by the test suite and the sample on [the MCP server page](/docs/cli/mcp#plugins); no MCP client was run with them.
 - A tool is listed only when the adapter declares what it needs and the plugins on the instance allow it. A tool in the list can still refuse an input that needs more, with `Unsupported`.
 - No MCP client was run against the server for this page. The exchange above was recorded by calling the server's handler directly.

@@ -359,9 +359,9 @@ export interface InsightInputs {
     readonly max_replies?: number | undefined;
 
     /**
-     * A positive label fades from full points at recency_days to none at this age (full without a reply time); older ranks last.
+     * A positive label fades from full points at recency_days to none at this age, up to 3,650 days (full without a reply time); older ranks last.
      *
-     * A number, 1 or more. Defaults to `90`.
+     * A number from 1 to 3650. Defaults to `90`.
      */
     readonly max_age_days?: number | undefined;
 
@@ -387,9 +387,9 @@ export interface InsightInputs {
     readonly read_threads?: boolean | undefined;
 
     /**
-     * Replies within this many days are read and counted; recency points fade from full today to none at this age.
+     * Replies within this many days, up to 3,650, are read and counted; recency points fade from full today to none at this age.
      *
-     * A number, 1 or more. Defaults to `14`.
+     * A number from 1 to 3650. Defaults to `14`.
      */
     readonly recency_days?: number | undefined;
 

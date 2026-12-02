@@ -739,7 +739,7 @@ const handled = async (extra: readonly OutboundTool[], args: unknown) => {
   return response.result.structuredContent;
 };
 
-test("include thread says when conversations could not be read, or were left to thread_context", async () => {
+test("include thread reports failed reads and pagination for large results", async () => {
   const failing = standIn("thread_context", () => ({
     error: {
       code: "RateLimited",
@@ -768,20 +768,60 @@ test("include thread says when conversations could not be read, or were left to 
     })
   );
 
-  const many = await handled([droppedOf(51), reading], { include: "thread" });
+  const many = await handled([droppedOf(51), reading], {
+    include: "thread",
+    limit: 50,
+  });
 
   assert.equal(many.meta?.complete, false);
   assert.ok(
     many.meta?.notes.some((note) =>
-      note.startsWith(
-        "Conversations are inline for the first 50 people; thread_context reads the other 1"
-      )
+      note.startsWith("This page has 50 replies. Continue with cursor")
     )
   );
 
   const none = await handled([droppedOf(0), reading], { include: "thread" });
 
   assert.equal(none.meta?.requests, 1);
+
+  const withoutThread = await handled([droppedOf(1)], { include: "thread" });
+
+  assert.equal(withoutThread.ok, true);
+  assert.ok(!Object.hasOwn(withoutThread.data ?? {}, "threadCoverage"));
+
+  const invalidLimit = await handled([droppedOf(1), reading], { limit: 0 });
+
+  assert.equal(invalidLimit.ok, false);
+  assert.match(invalidLimit.error?.message ?? "", /limit must be an integer/u);
+
+  const invalidCursor = await handled([droppedOf(1), reading], {
+    cursor: "01",
+  });
+
+  assert.equal(invalidCursor.ok, false);
+  assert.match(invalidCursor.error?.message ?? "", /cursor must be/u);
+
+  const invalidInput = await handled([droppedOf(1), reading], "not an object");
+
+  assert.equal(invalidInput.ok, true);
+
+  const failedList = standIn("dropped_replies", () => ({
+    error: {
+      code: "Provider",
+      message: "The replies were not read.",
+      retryable: true,
+    },
+    meta: { requests: 1 },
+    next: "Retry later.",
+    ok: false,
+  }));
+
+  const failedReplies = await handled([failedList, reading], {
+    include: "thread",
+  });
+
+  assert.equal(failedReplies.ok, false);
+  assert.equal(failedReplies.error?.message, "The replies were not read.");
 
   // Without thread_context there is no include, and the answer is dropped_replies' own.
   const alone = await handled([droppedOf(1)], {});

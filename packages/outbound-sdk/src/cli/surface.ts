@@ -231,8 +231,6 @@ interface Built {
   readonly group: Group;
   readonly present: ReadonlyMap<string, OutboundTool>;
   readonly redact: boolean;
-  /** The member a view the instance lacks falls back to. */
-  readonly fallback: string | undefined;
 }
 
 const runMember = async (
@@ -266,7 +264,7 @@ interface CheckCall {
 // One check after another, so the checks share the call's request cap.
 const runChecks = async (
   scoping: Scoping,
-  { fallback, present }: Built,
+  { present }: Built,
   chosen: readonly string[],
   { options, rest, scope }: CheckCall
 ): Promise<(readonly [string, ToolResult])[]> => {
@@ -282,9 +280,6 @@ const runChecks = async (
 
   for (const key of chosen) {
     const own = present.get(key);
-
-    const tool =
-      own ?? (fallback === undefined ? undefined : present.get(fallback));
 
     const left =
       cap === undefined || cap === Infinity ? undefined : cap - spent;
@@ -305,12 +300,12 @@ const runChecks = async (
 
     const shared = left !== undefined && chosen.length > 1;
 
-    // SAFETY: keys only holds members present here or reached by the fallback.
+    // SAFETY: mergedTool builds keys only from members present here.
     // oxlint-disable-next-line no-await-in-loop -- each check spends from what the ones before it left.
     const result = await runMember(
       scoping,
       key,
-      tool as OutboundTool,
+      own as OutboundTool,
       rest,
       scope,
       left === undefined ? options : { ...options, maxRequests: left }
@@ -328,25 +323,18 @@ const runChecks = async (
           )
         : result;
 
-    results.push([
-      key,
-      own === undefined
-        ? noted(capped, [
-            `view ${key} needs identifiers the redact plugin masks, so this is the masked ${fallback} view. Start the server with --no-redact for it.`,
-          ])
-        : capped,
-    ]);
+    results.push([key, capped]);
   }
 
   return results;
 };
 
 const mergedTool = (scoping: Scoping, built: Built): OutboundTool => {
-  const { fallback, group, present, redact } = built;
+  const { group, present, redact } = built;
   const redactPerson = redact && group.name === "person";
 
   const keys = group.members.flatMap((member) =>
-    present.has(member.key) || fallback !== undefined ? [member.key] : []
+    present.has(member.key) ? [member.key] : []
   );
 
   // The group's default where this server has it, else its first member here.
@@ -530,21 +518,7 @@ export const sharpen = (
       absorbed.add(member.tool);
     }
 
-    const fallback =
-      group.name === "person" && present.has("summary") && !redact
-        ? "summary"
-        : undefined;
-
-    for (const member of group.members) {
-      if (fallback !== undefined && !present.has(member.key)) {
-        covered.add(member.tool);
-      }
-    }
-
-    merged.set(
-      group.name,
-      mergedTool(scoping, { fallback, group, present, redact })
-    );
+    merged.set(group.name, mergedTool(scoping, { group, present, redact }));
   }
 
   const tools = raw.flatMap((tool) => {

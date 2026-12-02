@@ -245,7 +245,8 @@ export const judgeSurfaceSize = (
   const twice = outcomes.filter(
     (outcome) =>
       outcome.structuredBytes > 0 &&
-      outcome.contentBytes >= outcome.structuredBytes * 0.9
+      outcome.contentBytes - outcome.compatibilityBytes >=
+        outcome.structuredBytes * 0.9
   ).length;
 
   return firstFailure(

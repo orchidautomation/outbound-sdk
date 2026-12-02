@@ -24,6 +24,9 @@ import type { ThrottleTotal } from "./progress.ts";
  */
 export const DEFAULT_TIME_BUDGET_MS = 50_000;
 
+/** Largest timeout Node can represent without changing it to 1 ms. */
+export const MAX_TIMER_MS = 2_147_483_647;
+
 /**
  * How long a call that was stopped may take to wind down before it is
  * answered without it, as a tool that reads past the scope would need.

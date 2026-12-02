@@ -69,6 +69,7 @@ const dropped = (items: unknown[], total: number) => ({
 const outcome = (fields: Partial<CallOutcome>): CallOutcome => ({
   code: null,
   complete: true,
+  compatibilityBytes: 0,
   contentBytes: 100,
   firstProgressMs: null,
   isError: false,
@@ -444,6 +445,19 @@ verdicts({
       outcome({ contentBytes: 1000, structuredBytes: 1000 }),
     ]),
   ],
+});
+
+test("surface size allows the exact JSON compatibility text block", () => {
+  assert.equal(
+    judgeSurfaceSize(LIST_BUDGET_BYTES - 1, [
+      outcome({
+        compatibilityBytes: 1000,
+        contentBytes: 1100,
+        structuredBytes: 1000,
+      }),
+    ]).status,
+    "pass"
+  );
 });
 
 test("a next hint names the tool it points to, not the input it mentions", () => {
