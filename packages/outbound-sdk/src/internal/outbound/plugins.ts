@@ -11,7 +11,11 @@ import type { OutboundEvent } from "../entities.ts";
 import { OutboundError } from "../errors.ts";
 import type { OutboundHooks } from "../hooks.ts";
 import type { OutboundApi } from "./api.ts";
-import type { Operation, OperationOutput } from "./operations.ts";
+import type {
+  Operation,
+  OperationOutput,
+  OutboundRecord,
+} from "./operations.ts";
 
 export interface OperationInfo {
   readonly provider: string;
@@ -31,6 +35,12 @@ export interface OperationInfo {
   readonly adapter: Adapter;
   /** What the call has used so far. Plugins may read it and may add to it. */
   readonly state: CallState;
+  /**
+   * The client a record belongs to. `clients()` sets it before it passes an
+   * operation inward, so a layer inside it, which sees records not yet tagged,
+   * can still name their client. `undefined` where no such layer is outside.
+   */
+  clientOf?: ((record: OutboundRecord) => Promise<string>) | undefined;
 }
 
 export type NextOperation = (operation: Operation) => Promise<OperationOutput>;

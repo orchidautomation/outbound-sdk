@@ -3,11 +3,16 @@
 // your `notify` function is called. It is fire-and-forget: a notifier that
 // fails cannot fail the read. `flush()` waits for what is still being sent.
 
+import { z } from "zod";
+
 import type { Campaign, MetricRow, Sender } from "../internal/entities.ts";
 import { computeRates } from "../internal/metrics.ts";
 import { percentOf } from "../internal/numbers.ts";
 import type { OutboundRecord } from "../internal/outbound/operations.ts";
-import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
+import type {
+  OperationInfo,
+  OutboundPlugin,
+} from "../internal/outbound/plugins.ts";
 
 export interface Alert {
   /** The rule's name. */
@@ -30,6 +35,11 @@ export interface Alert {
    * alert. `null` or absent for a record that is not one day's.
    */
   readonly day?: string | null | undefined;
+  /**
+   * The client the subject belongs to, as the `clients` plugin assigns it,
+   * `unassigned` included. Absent when no client is known.
+   */
+  readonly client?: string | undefined;
 }
 
 export interface AlertRule {
@@ -193,6 +203,12 @@ export const noSends = (): AlertRule => ({
   name: "no-sends",
 });
 
+const tagged = z.object({ client: z.string() });
+
+/** The client `clients()` put on a record, when it has been tagged. */
+const taggedClient = (record: OutboundRecord): string | undefined =>
+  tagged.safeParse(record).data?.client;
+
 const ignore = (): void => {
   // A notifier must never fail the read it reports on.
 };
@@ -201,7 +217,31 @@ interface Fired {
   readonly alert: Alert;
   /** What makes it a repeat: `rule|subject`, then the day and a state's value when there are. */
   readonly key: string;
+  /** The record the rule fired on. */
+  readonly record: OutboundRecord;
 }
+
+const withClient = (alert: Alert, client: string | undefined): Alert =>
+  client === undefined ? alert : { ...alert, client };
+
+/** Names the client of an alert whose record has not been tagged yet. */
+const assignClients = async (
+  fired: readonly Fired[],
+  clientOf: NonNullable<OperationInfo["clientOf"]>
+): Promise<Fired[]> => {
+  const assigned: Fired[] = [];
+
+  for (const each of fired) {
+    const client =
+      taggedClient(each.record) ??
+      // oxlint-disable-next-line no-await-in-loop -- a campaign lookup is memoised, so later records reuse it.
+      (await clientOf(each.record));
+
+    assigned.push({ ...each, alert: withClient(each.alert, client) });
+  }
+
+  return assigned;
+};
 
 const keyOf = (alert: Alert, rule: AlertRule): string =>
   [
@@ -275,12 +315,16 @@ export const alerts = (
           ? []
           : [
               {
-                alert: {
-                  ...alert,
-                  subjectName:
-                    alert.subjectName ?? names.get(alert.subject) ?? null,
-                },
+                alert: withClient(
+                  {
+                    ...alert,
+                    subjectName:
+                      alert.subjectName ?? names.get(alert.subject) ?? null,
+                  },
+                  taggedClient(record)
+                ),
                 key: keyOf(alert, rule),
+                record,
               },
             ];
       })
@@ -351,9 +395,14 @@ export const alerts = (
   return {
     extend: () => ({ alerts: { evaluate, flush } }),
     name: "alerts",
-    wrap: async (operation, next) => {
+    wrap: async (operation, next, info) => {
       const output = await next(operation);
-      const fired = fire(output.items);
+      const found = fire(output.items);
+
+      const fired =
+        info.clientOf === undefined
+          ? found
+          : await assignClients(found, info.clientOf);
 
       if (fired.length > 0) {
         if (dedupe === undefined) {
