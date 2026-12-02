@@ -1,0 +1,33 @@
+packages/outbound-sdk/src/alerts/collect.ts
+  s_b4038184e59d40::t_dafc1caac42fd7 41-42,44-56
+site/content/docs/plugins/alerts.mdx
+  s_f5cd58f2f1568a::t_d06a91c86e0efb 64,135
+packages/outbound-sdk/src/alerts/types.ts
+  s_b4038184e59d40::t_162fb6418b6a16 27
+packages/outbound-sdk/test/alerts/client.test.ts
+  s_f5cd58f2f1568a::t_093bd93ab17f12 291-338,342,349,354-375,378-382
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0a0eb211a6aa15f31399690cef57efd3844463b5",
+  "prompts": {},
+  "sessions": {
+    "s_b4038184e59d40": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a237c8-63c6-7310-8514-749c4a458797",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    },
+    "s_f5cd58f2f1568a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c52a456-b7be-4477-a33c-e4a7389e7067",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
