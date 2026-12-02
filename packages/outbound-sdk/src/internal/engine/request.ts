@@ -12,7 +12,11 @@ import { plural } from "../plural.ts";
 import { redactUrl } from "../redact.ts";
 import { DEFAULT_LANE } from "./budget.ts";
 import type { Budget } from "./budget.ts";
-import { isRetryableStatus, parseRetryAfter } from "./retry.ts";
+import {
+  isRetryableStatus,
+  MAX_RETRY_AFTER_MS,
+  parseRetryAfter,
+} from "./retry.ts";
 import type { RetryPolicy } from "./retry.ts";
 import { abortedError, sleep } from "./runtime.ts";
 import type { Runtime } from "./runtime.ts";
@@ -167,6 +171,43 @@ const failureFor = async (
   const retryAfterMs = parseRetryAfter(response.headers, body, now);
   const failure: HttpFailure = { body, retryAfterMs, status: response.status };
   const error = adapter.mapError(failure);
+
+  if (
+    isRetryableStatus(response.status) &&
+    retryAfterMs !== undefined &&
+    retryAfterMs > MAX_RETRY_AFTER_MS
+  ) {
+    const { deadlineAt } = environment.state;
+
+    const waitPassesDeadline =
+      deadlineAt !== undefined && now + retryAfterMs > deadlineAt;
+
+    if (waitPassesDeadline) {
+      if (response.status === 429) {
+        await budget.rateLimited(
+          spec.lane ?? DEFAULT_LANE,
+          MAX_RETRY_AFTER_MS,
+          now
+        );
+
+        return { error, kind: "retry", vendorWaitMs: retryAfterMs };
+      }
+
+      return { error, kind: "retry", retryAfterMs };
+    }
+
+    throw new OutboundError(
+      "RateLimited",
+      `${adapter.name} asked to wait ${Math.ceil(retryAfterMs / 1000)}s before retrying, exceeding the ${MAX_RETRY_AFTER_MS / 1000}s maximum retry-after wait`,
+      {
+        cause: error,
+        limit: "vendor",
+        provider: adapter.name,
+        retryAfterMs,
+        status: response.status,
+      }
+    );
+  }
 
   if (response.status === 429) {
     const lane = spec.lane ?? DEFAULT_LANE;

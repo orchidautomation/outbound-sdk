@@ -6,6 +6,18 @@ import type { RateWindow } from "../limits.ts";
 
 export interface RateLimitStore {
   /**
+   * Atomically reserves one request in every listed key. `groupKey` names
+   * their shared budget, so a distributed store can place them in one
+   * transaction partition. If any key is paused or full, returns the longest
+   * wait without reserving anything; otherwise returns 0 and records every
+   * key. A key may appear only once in a call.
+   */
+  readonly reserveMany: (
+    groupKey: string,
+    reservations: readonly RateLimitReservation[],
+    now: number
+  ) => Promise<number>;
+  /**
    * Reserves one request in every window for `key`. Returns 0 when the
    * request may go now, otherwise how many milliseconds to wait before
    * trying again. Nothing is reserved when it returns a wait.
@@ -38,6 +50,12 @@ export interface RateLimitStore {
   readonly writeFactor?:
     | ((key: string, factor: number) => Promise<void>)
     | undefined;
+}
+
+/** One bucket in an atomic multi-key reservation. */
+export interface RateLimitReservation {
+  readonly key: string;
+  readonly windows: readonly RateWindow[];
 }
 
 interface Bucket {
@@ -98,24 +116,45 @@ export class MemoryRateLimitStore implements RateLimitStore {
     windows: readonly RateWindow[],
     now: number
   ): Promise<number> {
-    const bucket = this.#bucket(key);
+    return this.reserveMany(key, [{ key, windows }], now);
+  }
 
-    if (bucket.pausedUntil > now) {
-      return Promise.resolve(bucket.pausedUntil - now);
+  reserveMany(
+    _groupKey: string,
+    reservations: readonly RateLimitReservation[],
+    now: number
+  ): Promise<number> {
+    const byKey = new Map<string, RateWindow[]>();
+
+    for (const reservation of reservations) {
+      const windows = byKey.get(reservation.key) ?? [];
+      windows.push(...reservation.windows);
+      byKey.set(reservation.key, windows);
     }
 
-    const wait = Math.max(
-      0,
-      ...windows.map((window) => waitFor(bucket, window, now))
-    );
+    let wait = 0;
+
+    for (const [key, windows] of byKey) {
+      const bucket = this.#bucket(key);
+      wait = Math.max(
+        wait,
+        bucket.pausedUntil - now,
+        ...windows.map((window) => waitFor(bucket, window, now))
+      );
+    }
 
     if (wait > 0) {
       return Promise.resolve(wait);
     }
 
-    const longest = Math.max(0, ...windows.map((window) => window.perMs));
-    bucket.times = bucket.times.slice(firstInside(bucket.times, now - longest));
-    bucket.times.push(now);
+    for (const [key, windows] of byKey) {
+      const bucket = this.#bucket(key);
+      const longest = Math.max(0, ...windows.map((window) => window.perMs));
+      bucket.times = bucket.times.slice(
+        firstInside(bucket.times, now - longest)
+      );
+      bucket.times.push(now);
+    }
 
     return Promise.resolve(0);
   }

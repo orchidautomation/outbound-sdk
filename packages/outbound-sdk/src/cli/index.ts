@@ -14,6 +14,7 @@ import type { Printed, RunFacts } from "./envelope.ts";
 import { printAnswer, printFailure, printLine } from "./output.ts";
 import { throttleMonitor } from "./progress.ts";
 import { namedTools, serve } from "./serve.ts";
+import { DEFAULT_TIME_BUDGET_MS } from "./tool-call.ts";
 import { runNpm, runSelf } from "./update.ts";
 
 export { defineConfig } from "./config.ts";
@@ -134,6 +135,7 @@ export const run = async (
 
     const outbound = createOutbound({
       adapter,
+      deadline: command === undefined ? undefined : DEFAULT_TIME_BUDGET_MS,
       fetch: io.fetch,
       hooks: monitor.hooks,
       plugins,

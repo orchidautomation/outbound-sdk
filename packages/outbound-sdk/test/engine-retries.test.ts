@@ -108,6 +108,76 @@ test("caps backoff at 60 seconds", async () => {
   );
 });
 
+test("refuses retry-after waits over 60 seconds without sleeping or pausing the lane", async () => {
+  const cases = [
+    {
+      name: "body retry_after",
+      response: json({ message: "Too many", retry_after: 86_400 }, 429),
+    },
+    {
+      name: "Retry-After header",
+      response: json({ message: "Too many" }, 429, { "Retry-After": "86400" }),
+    },
+  ];
+
+  for (const scenario of cases) {
+    const clock = createClock();
+    const retries: RetryEvent[] = [];
+    const controller = new AbortController();
+
+    const { http, outbound } = setup(sequence(scenario.response), {
+      hooks: {
+        onRetry: (event) => {
+          retries.push(event);
+          controller.abort();
+        },
+      },
+    });
+
+    const error = await failure(
+      clock.settle(outbound.campaigns.list({ signal: controller.signal }))
+    );
+
+    assert.equal(error.code, "RateLimited", scenario.name);
+    assert.equal(error.retryAfterMs, 86_400_000, scenario.name);
+    assert.match(error.message, /86400/u, scenario.name);
+    assert.deepEqual(retries, [], scenario.name);
+
+    // A follow-up call must reach the vendor immediately; the oversized wait
+    // was not written into the shared lane pause.
+    await failure(clock.settle(outbound.campaigns.list({ retries: 0 })));
+    assert.equal(http.requests.length, 2, scenario.name);
+    assert.equal(clock.elapsed(), 0, scenario.name);
+  }
+});
+
+test("retries a vendor wait at the 60-second ceiling or below", async () => {
+  const retries: RetryEvent[] = [];
+
+  const { clock, http, outbound } = setup(
+    sequence(
+      json({ message: "Too many" }, 429, { "Retry-After": "1" }),
+      json(page)
+    ),
+    {
+      hooks: {
+        onRetry: (event) => {
+          retries.push(event);
+        },
+      },
+    }
+  );
+
+  const result = await clock.settle(outbound.campaigns.list());
+  assert.equal(result.items.length, 1);
+  assert.equal(http.requests.length, 2);
+  assert.deepEqual(
+    retries.map((event) => event.delayMs),
+    [1000]
+  );
+  assert.equal(clock.elapsed(), 1000);
+});
+
 test("gives up after the retry budget and reports a retryable Provider error", async () => {
   const { clock, http, outbound } = setup(
     sequence(json({ message: "boom" }, 503))

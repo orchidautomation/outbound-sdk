@@ -113,15 +113,17 @@ export class Budget {
     const { store } = this.#options;
 
     if (lane !== DEFAULT_LANE) {
-      const laneWait = await store.reserve(
-        this.#storeKey(lane),
-        this.windows(lane),
+      return await store.reserveMany(
+        this.#options.key,
+        [
+          { key: this.#storeKey(lane), windows: this.windows(lane) },
+          {
+            key: this.#options.key,
+            windows: this.windows(DEFAULT_LANE),
+          },
+        ],
         now
       );
-
-      if (laneWait > 0) {
-        return laneWait;
-      }
     }
 
     return await store.reserve(

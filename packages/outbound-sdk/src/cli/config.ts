@@ -73,6 +73,8 @@ const isPluginList = (value: unknown): value is readonly OutboundPlugin[] =>
 const isStore = (value: unknown): value is RateLimitStore =>
   typeof value === "object" &&
   value !== null &&
+  "reserveMany" in value &&
+  typeof value.reserveMany === "function" &&
   "reserve" in value &&
   typeof value.reserve === "function" &&
   "pause" in value &&
@@ -120,7 +122,7 @@ const loadConfig = async (file: string): Promise<LoadedConfig> => {
   if (rateLimitStore !== undefined && !isStore(rateLimitStore)) {
     throw new OutboundError(
       "Invalid",
-      `The config file ${file} must export rateLimitStore as a rate limit store, such as redisRateLimitStore({ evaluate })`
+      `The config file ${file} must export rateLimitStore with atomic reserveMany, reserve, pause and usage methods, such as redisRateLimitStore({ evaluate })`
     );
   }
 

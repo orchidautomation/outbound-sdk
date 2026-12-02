@@ -57,7 +57,7 @@ Create every worker this way and they share the budget. Nothing else changes: th
 
 ## What it keeps in Redis
 
-One sorted set per credential and lane, holding one member per request in the longest window, and one key per paused lane. Both expire on their own. This sample prints the keys for an Instantly worker without a Redis:
+One sorted set per credential and lane, holding one member per request in the longest window, and one key per paused lane. Both expire on their own. The credential and all its lanes share a Redis Cluster hash tag so one script can reserve the default and lane budgets together. This sample prints the keys for an Instantly worker without a Redis:
 
 <include meta='title="redis-keys.ts"'>
   ../../_examples/shared-rate-budget/redis-keys.ts
@@ -69,9 +69,9 @@ One sorted set per credential and lane, holding one member per request in the lo
 
 - **The API key is not in the key name.** The credential is named by the provider and a hash of the key.
 - **Each lane has its own log**, such as Instantly's 20 per minute on `GET /emails`.
-- **The braces are a Redis Cluster hash tag**, so a credential's keys live on one node and the script may touch them together.
+- **The braces are a Redis Cluster hash tag**, so a credential's keys live on one node and a script may touch them together. On its first access to each lane, a store instance checks the old lane keys and copies any active request counts and pause into the shared slot; the old-tag keys in the output show this migration.
 
-Each reservation is one script call, so two processes can never both take the last slot.
+The atomic reservation itself is one script call, so two processes can never both take the last slot. The first access to a lane may make one or two extra calls for migration.
 
 ## When Redis is down
 
@@ -89,6 +89,6 @@ The store falls back to counting in the process and calls `onError`. Reads keep 
 
 - **Sharing covers the count and the pause after a 429.** The slowdown that follows a 429 (the rate halves, then climbs back) is kept per process.
 - **Request times come from each worker's clock.** Keep clocks in step with NTP. A worker whose clock is far ahead takes slots early.
-- **One Redis round trip per request.** For reads that take tens of milliseconds at the vendor this is small, but it is not free.
+- **One atomic reservation script per request.** For reads that take tens of milliseconds at the vendor this is small, but it is not free. The first use of a lane in each process may add one or two migration round trips.
 - **A budget spaces reservations, not arrivals.** Network jitter can bunch requests at the vendor. The default share of one half leaves room for that.
 - **Another store** (Cloudflare KV, a Durable Object, a database) works if you implement `reserve`, `pause` and `usage` and make `reserve` atomic. KV has no atomic check-and-set, so a Durable Object is the right fit on Cloudflare. None ships with the package.

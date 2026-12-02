@@ -25,10 +25,10 @@ Every HTTP call goes through `RequestEngine`.
 - **One budget per credential.** Budgets are keyed by provider and a hash of the key, and live in a process-wide registry, so ten instances on one workspace share one budget.
 - **Several windows at once.** A request must fit every window the adapter declares, plus its lane's windows when the endpoint has its own stricter cap.
 - **Share.** The SDK uses `share` (default 0.5) of the vendor's published limit, because the limit is shared with the customer's other tools.
-- **Adaptive.** After a 429 the lane pauses for `Retry-After` and the rate halves, then climbs back 5% per successful request. Rate-limit headers, when a vendor sends them, pause the credential until the reset.
+- **Adaptive.** After a 429 the lane pauses for a `Retry-After` of at most 60 seconds and the rate halves, then climbs back 5% per successful request. A longer vendor wait fails immediately. Rate-limit headers, when a vendor sends them, pause the credential until the reset.
 - **Retries are on by default** (4), because every call is a read. 408, 429, 5xx, network errors and per-attempt timeouts retry with exponential backoff and full jitter (1 s base, 60 s cap). 400, 401, 403, 404 and 422 never retry. A caller's abort stops at once.
 - **Budgets a caller sets:** `timeout` per attempt, `deadline` across retries and throttle waits, and `maxRequests` per call.
-- **Pluggable store.** `RateLimitStore` is in memory by default. `outbound-sdk/redis` shares one budget between processes; implement the same three methods for Cloudflare KV, a Durable Object or a database.
+- **Pluggable store.** `RateLimitStore` is in memory by default. `outbound-sdk/redis` shares one budget between processes; implement `reserve`, atomic all-or-none `reserveMany`, `pause` and `usage` for Cloudflare KV, a Durable Object or a database.
 
 ## Capabilities
 
