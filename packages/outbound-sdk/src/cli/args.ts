@@ -35,7 +35,7 @@ const helpText = (): string =>
     "",
     "Set up your coding agents with the skills and the MCP server:",
     "    npm i -g outbound-sdk && outbound install   # the CLI and the skills",
-    "    npx -y outbound-sdk install                 # or the skills alone",
+    "    npx -y outbound-sdk install                 # or the same, with no global CLI",
     "",
     "Usage: outbound <command> [options]",
     "",

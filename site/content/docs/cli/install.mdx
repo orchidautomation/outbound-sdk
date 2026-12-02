@@ -11,7 +11,7 @@ related:
 
 ```sh
 npm i -g outbound-sdk && outbound install   # the CLI and the skills
-npx -y outbound-sdk install                 # or the skills alone, with nothing installed globally
+npx -y outbound-sdk install                 # or the same setup, with nothing installed globally
 ```
 
 `outbound install` gives your coding agent the outbound-sdk skills and the [`outbound mcp`](/docs/cli/mcp) server, in one command and without cloning anything. It was added in 0.24.0. It looks for each agent's CLI on your `PATH` and sets up every agent it finds:
@@ -34,7 +34,7 @@ Only your agents' own local files: skill folders, and the MCP config through eac
 
 - **It says what it did.** One line per skill folder, the plugin and the server, each `done`, `current` (already right, nothing written), `kept` (left alone, and why) or, with `--dry-run`, `would`.
 - **Running it again changes nothing.** A second run finds everything current and writes nothing.
-- **A newer version updates in place.** After updating the package, run `install` again. A skill folder this command wrote has a small `.outbound-sdk-install.json` in it, so a later version replaces it. A folder of the same name that was changed by hand is left alone and reported; `--force` replaces it.
+- **A newer version updates in place.** After updating the package, run `install` again. A skill folder this command wrote has a small `.outbound-sdk-install.json` in it, so a later version replaces it. A folder of the same name that was changed by hand is left alone and reported; `--force` replaces it. An installed Claude Code plugin is reported as `current` and left at its version; update it in Claude Code, with `claude plugin marketplace update outbound-sdk` and then `claude plugin update outbound-sdk@outbound-sdk`.
 - **Someone else's entry stays.** An MCP server named `outbound` that runs something else is left alone, with the command that removes it. An `outbound-sdk` marketplace already added from another source, such as a local clone, is kept, and the plugin is installed from it.
 - **An earlier copy wins over the plugin.** If an earlier run copied the skills to `~/.claude/skills`, later runs keep that copy current instead of installing the plugin. To move to the plugin, delete those `outbound-sdk*` folders, run `claude mcp remove outbound -s user`, and run `install` again.
 

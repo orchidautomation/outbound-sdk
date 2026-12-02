@@ -8,7 +8,7 @@ To use it from a coding agent, run one line:
 
 ```sh
 npm i -g outbound-sdk && outbound install   # the CLI and the skills
-npx -y outbound-sdk install                 # or the skills alone, with nothing installed globally
+npx -y outbound-sdk install                 # or the same setup, with nothing installed globally
 ```
 
 Either one sets up Claude Code and Codex with the outbound-sdk skills and the `outbound mcp` server, prints the steps for any other agent, and writes only local agent config ([what it does](https://outbound-sdk.dev/docs/cli/install)). `install` is new in 0.24.0.
