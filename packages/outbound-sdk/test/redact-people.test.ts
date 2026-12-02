@@ -18,6 +18,13 @@ import { suite as instantly } from "./instantly/suite.ts";
 // A test key only, with no meaning outside this file.
 const KEY = "test-key-0123456789abcdef0123456789abcdef";
 
+// The fixtures' replies are from 2026-11-14 and hot_leads reads replies within
+// 14 days of now, so on the real clock they age out and a person goes
+// uncounted. Insights read Date.now, and Workers' node:test has no mock
+// timers, so it is moved to that day by hand. It keeps running, since a
+// frozen clock hung this run.
+const SHIFT = Date.parse("2026-11-14T12:00:00.000Z") - Date.now();
+
 interface Answer {
   readonly data: {
     readonly items?: readonly Readonly<Record<string, unknown>>[];
@@ -76,8 +83,11 @@ for (const [suite, expected, personal] of [
   // With a key, as a load meant to join is run, so the answers' notes match too.
   test(`${suite.provider}: redact gives the same people counts as no redact`, async (context) => {
     process.env.OUTBOUND_REDACT_KEY = KEY;
+    const realNow = Date.now;
+    Date.now = () => realNow() + SHIFT;
     context.after(() => {
       delete process.env.OUTBOUND_REDACT_KEY;
+      Date.now = realNow;
     });
 
     const runs = await Promise.all(
