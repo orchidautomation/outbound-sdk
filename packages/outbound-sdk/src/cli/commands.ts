@@ -9,13 +9,14 @@ import { OutboundError } from "../internal/errors.ts";
 import { toJson } from "../internal/json.ts";
 import type { Json } from "../internal/json.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
-import { providers } from "../providers/index.ts";
 import { resolveCampaign } from "../tools/by-name.ts";
 import {
   campaignOption,
   confirmScope,
   listOption,
+  nameMatches,
   searchCampaigns,
+  withMatches,
 } from "./by-name.ts";
 import { insightCaps, insightToolCaps } from "./config.ts";
 import { drawn, wantsCard } from "./drawn.ts";
@@ -119,43 +120,12 @@ const runInsight: Command = async (outbound, input) => {
 
 export interface CommandSpec {
   readonly help: string;
+  /** The most positional arguments this command takes: 0 for a listing, 1 for one that names something. */
+  readonly positionals: 0 | 1;
   /** The options this command takes, besides the ones every command takes. */
   readonly flags: readonly string[];
   readonly run: Command;
 }
-
-/** The options every command takes. */
-export const GLOBAL_FLAGS = [
-  "cache",
-  "compact",
-  "config",
-  "help",
-  "max-requests",
-  "no-redact",
-  "provider",
-  "raw",
-  "redact",
-];
-
-/** Refuses an option the command does not take, instead of ignoring it. */
-export const checkFlags = (
-  name: string,
-  flags: readonly string[],
-  given: readonly string[]
-): void => {
-  const stray = given.find(
-    (flag) => !GLOBAL_FLAGS.includes(flag) && !flags.includes(flag)
-  );
-
-  if (stray !== undefined) {
-    const hint = didYouMean(stray, [...flags, ...GLOBAL_FLAGS], "--");
-
-    throw new OutboundError(
-      "Invalid",
-      `--${stray} is not an option of ${name}${hint === "" ? "" : `.${hint}`}`
-    );
-  }
-};
 
 // `campaign <id>` reads one section per flag. Two or more print together,
 // keyed by section.
@@ -165,6 +135,7 @@ const COMMAND_TABLE = {
   blocklist: {
     flags: ["cursor", "jsonl", "limit"],
     help: "blocklist [--limit N] [--cursor C] [--jsonl]",
+    positionals: 0,
     run: (outbound, input) =>
       listing(
         outbound.blocklist.listAll(walkOptions(input)),
@@ -184,11 +155,16 @@ const COMMAND_TABLE = {
       "to",
     ],
     help: "campaign <id or name> [--stats] [--sequence] [--subsequences] [--settings] [--from DATE] [--to DATE] [--by day|total]",
+    positionals: 1,
     run: async (outbound, input) => {
+      const matches = nameMatches(input.note);
+
       const campaign = outbound.campaign(
         await resolveCampaign(
           outbound,
-          required(input, 0, "a campaign id or name")
+          required(input, 0, "a campaign id or name"),
+          undefined,
+          matches.onPartial
         )
       );
 
@@ -214,21 +190,23 @@ const COMMAND_TABLE = {
       );
 
       if (wanted.length === 0) {
-        return asJson(await campaign.get());
+        return withMatches(asJson(await campaign.get()), matches);
       }
 
       const answers = await Promise.all(
         wanted.map(async (section) => [section, await read[section]()] as const)
       );
 
-      return answers.length === 1
-        ? (answers[0]?.[1] ?? null)
-        : sections(answers);
+      return withMatches(
+        answers.length === 1 ? (answers[0]?.[1] ?? null) : sections(answers),
+        matches
+      );
     },
   },
   campaigns: {
     flags: ["cursor", "jsonl", "limit", "search", "status"],
     help: "campaigns [--status active|paused|draft|completed|archived] [--search TEXT] [--limit N] [--cursor C] [--jsonl]",
+    positionals: 0,
     run: (outbound, input) => {
       const search = text(input, "search");
 
@@ -269,6 +247,7 @@ const COMMAND_TABLE = {
   capabilities: {
     flags: [],
     help: "capabilities",
+    positionals: 0,
     run: (outbound) =>
       Promise.resolve({
         capabilities: { ...outbound.capabilities },
@@ -282,6 +261,7 @@ const COMMAND_TABLE = {
   health: {
     flags: [],
     help: "health <sender id>",
+    positionals: 1,
     run: async (outbound, input) =>
       asJson(await outbound.sender(required(input, 0, "a sender id")).health()),
   },
@@ -296,20 +276,28 @@ const COMMAND_TABLE = {
       "tag",
     ],
     help: "insight [name] [--input JSON] [--campaign-ids ID,ID] [--tag TAG] [--campaign-name NAME|GLOB|/REGEX/] [--card | --slack-text | --slack]  computed answers; no name lists them. The campaign flags read only the campaigns matching every one given. --card prints the answer as text, --slack-text as Slack mrkdwn to paste, --slack as a Slack message's JSON",
+    positionals: 1,
     run: runInsight,
   },
   leads: {
     flags: ["campaign", "cursor", "jsonl", "limit", "list", "since"],
     help: "leads [--campaign ID|NAME | --list ID|NAME] [--since DATE] [--limit N] [--cursor C] [--jsonl]  --since keeps the leads created since then (a lead updated later is not); with --since, --limit defaults to the whole window up to 2000",
+    positionals: 0,
     run: async (outbound, input) => {
       const since = instantFlag(input, "since");
 
       const windowed =
         since !== undefined && text(input, "limit") === undefined;
 
+      const matches = nameMatches(input.note);
+
       const scope = {
-        campaignId: await campaignOption(outbound, text(input, "campaign")),
-        listId: await listOption(outbound, text(input, "list")),
+        campaignId: await campaignOption(
+          outbound,
+          text(input, "campaign"),
+          matches
+        ),
+        listId: await listOption(outbound, text(input, "list"), matches),
       };
 
       const filtered = clientFiltered(
@@ -339,23 +327,26 @@ const COMMAND_TABLE = {
 
       await confirmScope(outbound, scope, answer.walked.records ?? 0);
 
-      return withNotes(answer, filtered);
+      return withNotes(answer, [...matches.notes, ...filtered]);
     },
   },
   lists: {
     flags: ["cursor", "jsonl", "limit"],
     help: "lists [--limit N] [--cursor C] [--jsonl]",
+    positionals: 0,
     run: (outbound, input) =>
       listing(outbound.lists.listAll(walkOptions(input)), input, "list"),
   },
   limits: {
     flags: [],
     help: "limits",
+    positionals: 0,
     run: async (outbound) => asJson(await outbound.limits()),
   },
   native: {
     flags: ["input"],
     help: "native [name] [--input JSON]   the vendor's own reads; no name lists them",
+    positionals: 1,
     run: (outbound, input) => {
       const [name] = input.positionals;
 
@@ -368,6 +359,7 @@ const COMMAND_TABLE = {
     flags: ["card", "limit", "slack", "slack-text"],
     help: "person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; a lead ref is taken as another command printed it",
     // The person_summary insight, with its input taken from the arguments.
+    positionals: 1,
     run: (outbound, input) =>
       runInsight(outbound, {
         ...input,
@@ -398,6 +390,7 @@ const COMMAND_TABLE = {
       "since",
     ],
     help: "replies [--campaign ID|NAME] [--category positive|negative|neutral|ooo|...] [--since DATE] [--limit N] [--cursor C] [--jsonl] [--bodies] [--by person] [--include-inbox]  one record per message; --by person gives one row per person. --since keeps the replies received since then; --limit defaults to 50, or with --since to the whole window up to 2000. --include-inbox adds conversations outside every campaign (HeyReach)",
+    positionals: 0,
     run: async (outbound, input) => {
       const by = choice(input, "by", REPLIES_BY);
       const since = instantFlag(input, "since");
@@ -413,8 +406,14 @@ const COMMAND_TABLE = {
         input
       );
 
+      const matches = nameMatches(input.note);
+
       const walk = outbound.replies.listAll({
-        campaignId: await campaignOption(outbound, text(input, "campaign")),
+        campaignId: await campaignOption(
+          outbound,
+          text(input, "campaign"),
+          matches
+        ),
         category: choice(input, "category", replyCategorySchema.options),
         include: input.flags.bodies === true ? ["body"] : undefined,
         includeInbox: input.flags["include-inbox"] === true || undefined,
@@ -428,19 +427,21 @@ const COMMAND_TABLE = {
 
       return withNotes(
         await listedReplies(walk, input, by === "person", windowed),
-        filtered
+        [...matches.notes, ...filtered]
       );
     },
   },
   senders: {
     flags: ["cursor", "jsonl", "limit"],
     help: "senders [--limit N] [--cursor C] [--jsonl]",
+    positionals: 0,
     run: (outbound, input) =>
       listing(outbound.senders.listAll(walkOptions(input)), input, "sender"),
   },
   stats: {
     flags: ["by", "from", "jsonl", "scope", "sender", "to"],
     help: "stats [--scope workspace|campaign|sender] [--sender ID] [--from DATE] [--to DATE] [--by day|total] [--jsonl]  --scope campaign gives a row per campaign and --scope sender a row per sender, every sender read in batches where the tool allows; --sender reads one sender",
+    positionals: 0,
     run: async (outbound, input) => {
       const sender = text(input, "sender");
       const scope = choice(input, "scope", STATS_SCOPES);
@@ -469,12 +470,14 @@ const COMMAND_TABLE = {
   tags: {
     flags: ["cursor", "jsonl", "limit"],
     help: "tags [--limit N] [--cursor C] [--jsonl]",
+    positionals: 0,
     run: (outbound, input) =>
       listing(outbound.tags.listAll(walkOptions(input)), input, "tag"),
   },
   thread: {
     flags: ["bodies", "jsonl"],
     help: "thread <id> [--bodies] [--jsonl]",
+    positionals: 1,
     run: async (outbound, input) => {
       const id = required(input, 0, "a thread id");
 
@@ -503,6 +506,7 @@ const COMMAND_TABLE = {
   tool: {
     flags: ["card", "input", "slack", "slack-text"],
     help: "tool <name> [--input JSON] [--card | --slack-text | --slack]  without --input, a tool that needs input fails with what it takes (exit 2)",
+    positionals: 1,
     run: async (outbound, input) => {
       const name = required(input, 0, "a tool name");
 
@@ -556,6 +560,7 @@ const COMMAND_TABLE = {
   tools: {
     flags: [],
     help: "tools",
+    positionals: 0,
     run: async (outbound, input) => {
       const { leftOut, surface } = await listedTools(outbound, input.flags);
 
@@ -565,32 +570,29 @@ const COMMAND_TABLE = {
   webhooks: {
     flags: ["campaign", "cursor", "jsonl", "limit"],
     help: "webhooks [--campaign ID|NAME] [--limit N] [--cursor C] [--jsonl]",
-    run: async (outbound, input) =>
-      listing(
-        outbound.webhooks.listAll({
-          campaignId: await campaignOption(outbound, text(input, "campaign")),
-          ...walkOptions(input),
-        }),
-        input,
-        "webhook"
-      ),
+    positionals: 0,
+    run: async (outbound, input) => {
+      const matches = nameMatches(input.note);
+
+      return withNotes(
+        await listing(
+          outbound.webhooks.listAll({
+            campaignId: await campaignOption(
+              outbound,
+              text(input, "campaign"),
+              matches
+            ),
+            ...walkOptions(input),
+          }),
+          input,
+          "webhook"
+        ),
+        matches.notes
+      );
+    },
   },
 } satisfies Record<string, CommandSpec>;
 
 export const COMMANDS = new Map<string, CommandSpec>(
   Object.entries(COMMAND_TABLE)
 );
-
-/** The provider catalog. Needs no adapter and no key. */
-export const listProviders = (): Json =>
-  providers.map((provider) => ({
-    channels: [...provider.channels],
-    envVars: provider.envVars.map((variable) => ({
-      name: variable.name,
-      required: variable.required,
-    })),
-    id: provider.id,
-    maturity: provider.maturity,
-    name: provider.name,
-    note: provider.note,
-  }));

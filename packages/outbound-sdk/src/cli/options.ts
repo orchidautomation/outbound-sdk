@@ -1,5 +1,5 @@
 // Every option the CLI parses. Which command takes which is checked against
-// each command's own list (see `checkFlags` in commands.ts).
+// each command's own list (see `checkFlags` in argument-checks.ts).
 
 export const OPTIONS = {
   bodies: { type: "boolean" },

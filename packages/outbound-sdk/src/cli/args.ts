@@ -4,7 +4,8 @@
 import { parseArgs } from "node:util";
 
 import { OutboundError } from "../internal/errors.ts";
-import { checkFlags, COMMANDS } from "./commands.ts";
+import { checkFlags, checkPositionals } from "./argument-checks.ts";
+import { COMMANDS } from "./commands.ts";
 import type { CommandSpec } from "./commands.ts";
 import { OPTIONS } from "./options.ts";
 import { didYouMean } from "./suggest.ts";
@@ -162,6 +163,10 @@ export const parse = (given: readonly string[]): Parsed => {
   }
 
   const { positionals, values } = parseStrict(argv);
+
+  if (named && values.help !== true) {
+    checkPositionals(name, command?.positionals ?? 0, positionals.slice(1));
+  }
 
   return {
     help: helpFor(name, values.help === true),

@@ -1,6 +1,6 @@
 $ outbound campaigns --limit 1
 Stopped at 1 campaign; more exist. Pass --limit to read more.
-To resume, pass --cursor eyJhIjoiY2FtcGFpZ25zLmxpc3QiLCJuIjoxLCJwIjoibWVtb3J5IiwidiI6MSwidyI6ImRlZmF1bHQifQ.
+To resume, pass --cursor eyJhIjoiY2FtcGFpZ25zLmxpc3QiLCJuIjoxLCJwIjoibWVtb3J5IiwicSI6IjNob3JoajVtMWEiLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9.
 {
   "data": {
     "items": [
@@ -24,12 +24,12 @@ To resume, pass --cursor eyJhIjoiY2FtcGFpZ25zLmxpc3QiLCJuIjoxLCJwIjoibWVtb3J5Iiw
     "complete": false,
     "notes": [
       "Stopped at 1 campaign; more exist. Pass --limit to read more.",
-      "To resume, pass --cursor eyJhIjoiY2FtcGFpZ25zLmxpc3QiLCJuIjoxLCJwIjoibWVtb3J5IiwidiI6MSwidyI6ImRlZmF1bHQifQ."
+      "To resume, pass --cursor eyJhIjoiY2FtcGFpZ25zLmxpc3QiLCJuIjoxLCJwIjoibWVtb3J5IiwicSI6IjNob3JoajVtMWEiLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9."
     ],
     "provider": "memory",
     "requests": 0,
     "throttledMs": 0,
-    "cursor": "eyJhIjoiY2FtcGFpZ25zLmxpc3QiLCJuIjoxLCJwIjoibWVtb3J5IiwidiI6MSwidyI6ImRlZmF1bHQifQ",
+    "cursor": "eyJhIjoiY2FtcGFpZ25zLmxpc3QiLCJuIjoxLCJwIjoibWVtb3J5IiwicSI6IjNob3JoajVtMWEiLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9",
     "repeats": 0
   },
   "ok": true

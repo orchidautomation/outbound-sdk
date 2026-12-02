@@ -74,6 +74,9 @@ const wordStarts = (name: string, wanted: string): boolean =>
   name.startsWith(wanted) ||
   name.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(wanted));
 
+/** Says a name matched only part of a record's name, with what it matched. */
+export type OnPartial = (line: string) => void;
+
 /**
  * What `value` names among `records`: the record whose id it is, by its ref;
  * else the record whose name it is, ignoring case and outer spaces; else the
@@ -86,7 +89,8 @@ const wordStarts = (name: string, wanted: string): boolean =>
 const pick = (
   records: readonly Named[],
   value: string,
-  what: string
+  what: string,
+  onPartial?: OnPartial
 ): string | undefined => {
   const wanted = value.trim().toLowerCase();
   const nameOf = (record: Named) => (record.name ?? "").trim().toLowerCase();
@@ -95,8 +99,11 @@ const pick = (
 
   const words = records.filter((record) => wordStarts(nameOf(record), wanted));
 
+  const whole = [byId, exact].find((found) => found.length > 0);
+
   const matches =
-    [byId, exact, words].find((found) => found.length > 0) ??
+    whole ??
+    (words.length > 0 ? words : undefined) ??
     records.filter((record) => nameOf(record).includes(wanted));
 
   if (matches.length > 1) {
@@ -106,7 +113,18 @@ const pick = (
     );
   }
 
-  return matches[0]?.ref;
+  const [match] = matches;
+
+  // Another record's numbers must not pass for the one asked about unsaid.
+  if (match !== undefined && whole === undefined) {
+    const how = words.length > 0 ? "a word of its name" : "part of its name";
+
+    onPartial?.(
+      `${what} "${value}" matched "${match.name ?? ""}" (${match.ref}) by ${how}; give the full name or the ref to name it exactly`
+    );
+  }
+
+  return match?.ref;
 };
 
 /** Reads a whole listing. An insight passes its own, which counts the requests. */
@@ -124,13 +142,14 @@ const resolve = async (
   outbound: OutboundApi,
   value: string,
   what: string,
-  records: () => Promise<Named[]>
+  records: () => Promise<Named[]>,
+  onPartial?: OnPartial
 ): Promise<string> => {
   if (isIdentifier(outbound, value)) {
     return value;
   }
 
-  const found = pick(await records(), value, what);
+  const found = pick(await records(), value, what, onPartial);
 
   if (found !== undefined) {
     return found;
@@ -150,18 +169,30 @@ const resolve = async (
 export const resolveCampaign = (
   outbound: OutboundApi,
   value: string,
-  read: ReadAll = toArray
+  read: ReadAll = toArray,
+  onPartial?: OnPartial
 ): Promise<string> =>
-  resolve(outbound, value, "campaign", () =>
-    read(outbound.campaigns.listAll())
+  resolve(
+    outbound,
+    value,
+    "campaign",
+    () => read(outbound.campaigns.listAll()),
+    onPartial
   );
 
 /** A lead list's ref or id as given, or the ref of the list it names. */
 export const resolveList = (
   outbound: OutboundApi,
-  value: string
+  value: string,
+  onPartial?: OnPartial
 ): Promise<string> =>
-  resolve(outbound, value, "list", () => toArray(outbound.lists.listAll()));
+  resolve(
+    outbound,
+    value,
+    "list",
+    () => toArray(outbound.lists.listAll()),
+    onPartial
+  );
 
 // The one field read from any tool's or insight's input.
 const withCampaignField = z.looseObject({ campaign: z.string() });
@@ -208,7 +239,8 @@ export const routedByCampaign = <Input>(
 export const withCampaign = async <Input>(
   outbound: OutboundApi,
   input: Input,
-  read: ReadAll = toArray
+  read: ReadAll = toArray,
+  onPartial?: OnPartial
 ): Promise<Input> => {
   const parsed = withCampaignField.safeParse(input);
 
@@ -217,7 +249,7 @@ export const withCampaign = async <Input>(
   }
 
   const given = parsed.data.campaign;
-  const campaign = await resolveCampaign(outbound, given, read);
+  const campaign = await resolveCampaign(outbound, given, read, onPartial);
 
   // SAFETY: only `campaign` changes, from one string to another.
   return campaign === given ? input : ({ ...parsed.data, campaign } as Input);

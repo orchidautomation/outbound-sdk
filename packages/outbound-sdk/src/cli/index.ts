@@ -7,12 +7,13 @@ import { createOutbound } from "../internal/outbound/create.ts";
 import type { OutboundOptions } from "../internal/outbound/outbound.ts";
 import { fromEnv } from "../loader/index.ts";
 import { parse } from "./args.ts";
-import { COMMANDS, listProviders } from "./commands.ts";
+import { COMMANDS } from "./commands.ts";
 import { insightToolCaps, setupFor } from "./config.ts";
 import { requestCounter, valueOf, Answer } from "./envelope.ts";
 import type { Printed, RunFacts } from "./envelope.ts";
 import { printAnswer, printFailure, printLine } from "./output.ts";
 import { throttleMonitor } from "./progress.ts";
+import { listProviders } from "./provider-list.ts";
 import { namedTools, serve } from "./serve.ts";
 import { runNpm, runSelf } from "./update.ts";
 
