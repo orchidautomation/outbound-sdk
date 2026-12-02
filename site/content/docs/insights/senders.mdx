@@ -188,7 +188,7 @@ It also takes the [campaign scope](/docs/insights#campaign-scope) every insight 
 - **Costs:** one request per page of leads read, up to `max_leads`.
 - **Per tool:** Instantly marks every lead bounced or not. Smartlead does too, but its status BLOCKED also covers block-listed leads that were never sent to, so its counts can be too high, and a note says so. EmailBison marks a lead bounced when its verification says so and says nothing about the rest, so its leads are `unknown`. HeyReach sends on LinkedIn, so none of its leads carries a bounce status.
 - **Notes it can add:** the leads left out as unknown, by tool; the Smartlead caveat; `max_leads` stopped the read (`meta.complete` is then `false`).
-- **Does not:** look up mail servers or security gateways. It groups by the exact domain of the address, so `mail.acme.com` and `acme.com` are two domains. It is not available while the [redact plugin](/docs/plugins/redact) masks email addresses, which hides the domain.
+- **Does not:** look up mail servers or security gateways (for that, opt in to [mail gateways](#mail-gateways-from-mx-records)). It groups by the exact domain of the address, so `mail.acme.com` and `acme.com` are two domains. It is not available while the [redact plugin](/docs/plugins/redact) masks email addresses, which hides the domain.
 
 The sample runs on one tool with leads at three domains and one LinkedIn lead.
 
@@ -202,6 +202,43 @@ The sample runs on one tool with leads at three domains and one LinkedIn lead.
 
 <include lang="text" meta='title="Output"'>
   ../../_examples/insights-senders/recipient-bounces.out.txt
+</include>
+
+## Mail gateways from MX records
+
+`mailGateways` labels the recipient domains of a `bouncesByRecipientDomain` answer by the mail gateway in front of them, and rolls bounces up per gateway.
+
+**It makes DNS requests, and it is off unless you enable it.** Nothing else in the SDK looks up DNS. It is not an insight, an agent tool or a CLI command, it runs only when your code calls `classify`, and it sends each recipient domain to whatever your `resolveMx` function asks. The SDK has no resolver built in, so it keeps running on Workers.
+
+| Option | Default | What it is |
+| --- | --- | --- |
+| `resolveMx` | required | `(domain) => Promise<MxRecord[]>`, each record an `exchange` host and a `priority`. Return `[]` only when DNS says the domain has no MX records, and throw when the lookup fails. |
+| `store` | memory | A [cache store](/docs/plugins/cache), to keep MX records between processes. |
+| `ttl` | 86400 | Seconds a domain's records are reused (24 hours). `0` turns reuse off. Failed lookups are never kept. |
+| `rules` | `MAIL_GATEWAY_RULES` | Each rule is a `gateway` name and the host `suffixes` that mean it. The first match wins. Pass `[...yours, ...MAIL_GATEWAY_RULES]` to add your own. |
+
+The built-in rules name Mimecast, Proofpoint, Microsoft 365, Google, Barracuda, Cisco IronPort, Trend Micro and Broadcom/Symantec from their MX host domains. Only the most preferred hosts (the lowest `priority`) are matched, so a backup host does not name the gateway. A custom or vanity MX host that forwards to a gateway reads as `other`.
+
+`classify(data)` returns:
+
+- `gateways`: one row per gateway, worst bounce rate first, each with `gateway`, `domains`, `leads`, `bounced`, `rate`, and `low` and `high`, the 95% Wilson interval. It covers every domain in the answer, `tooFew` included, so a row with few leads has a wide interval.
+- `domains`: each domain with its `gateway`, its raw `mxHosts` and its counts, so you can reclassify `other` by hand.
+- `notes`: how many lookups failed.
+
+Besides the rule names, `gateway` can be `other` (no rule matched), `no_mx` (DNS has no MX records, or a null MX that accepts no mail) or `unknown` (the lookup failed; the domain's `note` says why). A failed lookup is never `no_mx`. Leads the insight could not count are not here either, and if the insight's `meta.complete` is `false`, the rollup covers part of the leads too. A resolver that never answers holds up `classify`, so give yours a timeout.
+
+A resolver for Node, using `dns.promises.resolveMx`:
+
+<include meta='title="mx-resolver.ts"'>
+  ../../_examples/insights-senders/mx-resolver.ts
+</include>
+
+<include meta='title="mail-gateways.ts"'>
+  ../../_examples/insights-senders/mail-gateways.ts
+</include>
+
+<include lang="text" meta='title="Output"'>
+  ../../_examples/insights-senders/mail-gateways.out.txt
 </include>
 
 ## `warmupReadiness`
