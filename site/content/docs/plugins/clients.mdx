@@ -28,6 +28,7 @@ The totals are the seed's: 200 sent for Acme's one campaign over the two days, 4
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `rules` | `ClientRule[]` | `[]` | Checked in order. The first rule whose every condition holds assigns its `client`. With no rules, a record's client is its `workspaceId`. |
+| `timezones` | `Record<string, string \| number>` | `{}` | One timezone per client name in `rules`: an IANA name such as `America/New_York`, or a whole-minute offset from UTC such as `-300`. Unknown names, unsupported IANA names, and offsets outside -720 through +840 are refused with `Invalid` when `clients()` is created. |
 
 A `ClientRule` has a `client` and any of these conditions. All the conditions on a rule must hold.
 
@@ -48,6 +49,7 @@ A record's campaign is the campaign itself, the `campaignRef` a lead, message or
 | --- | --- |
 | Every record | `client: string`, added at run time. The record types do not declare it, so read it with an `in` check, as the sample does. |
 | `outbound.clients.of(recordOrRef, options?)` | The client of a record, or of a campaign ref, as a `Promise<string>`, by the rules records are tagged with: `unassigned` when none matches. See [below](#route-alerts-to-each-client). |
+| `outbound.clients.timezoneOf(client)` | The configured IANA name or UTC offset in minutes, or `undefined` when that client uses UTC. |
 | `outbound.clients.names()` | The clients named by rules, in rule order, without repeats. Empty when there are no rules. `unassigned` is not listed. |
 | `outbound.clients.stats(options?)` | By default, one row per client: `client`, `campaigns` and `counts`, sorted by client name. Takes `from` and `to` (`YYYY-MM-DD`) and the per-call options (`signal`, `timeout`, `retries`, `deadline`, `maxRequests`). |
 | `outbound.clients.read(options?)` | The same rows as `stats()` in `clients`, with `requests`: the vendor requests the read made, the campaign listing included. |
@@ -55,6 +57,12 @@ A record's campaign is the campaign itself, the `campaignRef` a lead, message or
 `clients.stats()` lists every campaign, reads each campaign's stats, a few campaigns at a time, and adds the rows up per client. It costs one stats request per campaign on top of the listing. `campaigns` is the number of stats rows added together. The exported constant `UNASSIGNED` is the string `"unassigned"`.
 
 On a combined instance, pass `{ partial: true }` to `clients.stats()` or `clients.read()` to keep the workspaces that answered. The returned object has `clients`, `failed` entries with each workspace and its error, and `meta.complete: false` when any workspace failed. Its `requests` counts every request it knows of; when a failed workspace did not report its own count, the total is a lower bound and a note in `meta.notes` says so. Without this option, one member's failure still fails the whole rollup; `clients.stats()` still returns its array on success.
+
+[Insights](/docs/insights#timezones) read these timezones too.
+
+When `from` is set and `to` is omitted, a client's configured timezone sets `to` to that client's local today. An explicit `to` is kept. With neither date bound, the adapter's existing default remains in effect; some vendors return lifetime totals for that call. A client without a timezone keeps the adapter's existing date behavior. `clients.read()` follows the same rules.
+
+The rollup returns totals, not one row per day, and keeps the dates and timezone on metric rows as the vendor reports them. For an explicit client-local range, use `timezoneOf(client)` to choose the local `YYYY-MM-DD` values, then pass both as `from` and `to` to `clients.stats()`; explicit bounds are forwarded unchanged. Insights scoped to a client take its timezone too; see [Insights](/docs/insights#timezones) for which re-bucket event times and which only note that vendor daily counts are not local days.
 
 ## Route alerts to each client
 
@@ -99,6 +107,7 @@ A rule on `campaignTag` or `campaignName` needs the campaign itself. When a reco
 
 | What happened | What you get | What to do |
 | --- | --- | --- |
+| A timezone is invalid or its key is not a client named by a rule | `clients()` throws `Invalid` before any read | Use a valid IANA name or a whole-minute UTC offset from -720 through +840, keyed by a name in `rules`. |
 | A record matches no rule | `client` is `unassigned` | Add a rule, or treat `unassigned` as a list to review. |
 | `of()` is given a string that is not a ref | `of()` rejects with `Invalid` | Pass `provider:workspaceId:id`, or the record. |
 | The campaign lookup for a tag or name rule fails | The read that triggered it fails with that error | Handle it as you would the read's own failure. |

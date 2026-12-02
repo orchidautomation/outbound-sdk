@@ -5,9 +5,31 @@
 import { z } from "zod";
 
 import type { CampaignStatus } from "../internal/entities.ts";
+import { localTimezone } from "../internal/local-day.ts";
 import { campaignStatusSchema } from "../internal/vocabulary.ts";
 
-/** `from` and `to`: an inclusive range of UTC days, where `null` is no bound. */
+const knownZone = (value: string): boolean => {
+  try {
+    localTimezone(value);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** `timezone`: the calendar an insight's days follow, over the client's own. */
+export const timezoneField = {
+  timezone: z
+    .union([
+      z.string().refine(knownZone, "Not an IANA timezone name"),
+      z.number().int().min(-720).max(840),
+    ])
+    .optional()
+    .describe("Timezone for days: IANA name or UTC offset minutes"),
+};
+
+/** `from` and `to`: an inclusive range of days, UTC unless a timezone applies, where `null` is no bound. */
 export const rangeFields = {
   from: z.iso
     .date()

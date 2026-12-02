@@ -274,12 +274,12 @@ How fast people reply, and on which days and hours.
 | `campaign` | `null` | a campaign ref | Look at one campaign. An unknown campaign is `NotFound`. `null` looks at every campaign. |
 | `since` | `null` | ISO 8601 date and time with offset | Only messages from this time on. `null` means 30 days before now. |
 | `max_messages` | 2,000 | 1 to 50,000 | The most messages to read, sent and received together. |
-| `timezone_offset_minutes` | 0 | -720 to 840, whole | Minutes to add to UTC for the weekday and hour tables, for example -300 for New York in winter. |
+| `timezone_offset_minutes` | `null` | -720 to 840, whole | Minutes to add to UTC for the weekday and hour tables, for example -300 for New York in winter. `null` follows the [timezone](/docs/insights#timezones), or 0 without one. |
 | `include_inbox` | `false` | boolean | Also time conversations that belong to no campaign, such as a LinkedIn account's own messages on HeyReach. |
 
 `data` (`ReplyTiming`):
 
-- `campaign`, `since`, `timezoneOffsetMinutes`: what was used.
+- `campaign`, `since`, `timezoneOffsetMinutes`: what was used. When a timezone applied, `timezone` names it, and `timezoneOffsetMinutes` is `null` for a named zone.
 - `timeToReply`: `sample` (replies paired with the message they answer), `medianHours`, `p75Hours`, `p90Hours`, and the share `within1Hour`, `within24Hours` and `within72Hours`.
 - `replies`: when replies arrive, as `byWeekday` (Monday first), `byHour` (0 to 23), `topWeekday` and `topHour`.
 - `sendsThatDrewReplies`: the same tables for the sends that drew a reply.

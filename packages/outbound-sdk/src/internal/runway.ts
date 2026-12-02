@@ -9,6 +9,7 @@
 // through the sequence needs no new contact.
 
 import type { Lead, LeadStatus } from "./entities.ts";
+import type { LocalTimezone } from "./local-day.ts";
 
 const DAY_MS = 86_400_000;
 const PLACES = 10_000;
@@ -24,11 +25,23 @@ export interface PaceWindow {
   readonly to: string;
 }
 
-/** The `days` complete UTC days that end yesterday; today is not over. */
-export const paceWindow = (now: number, days: number): PaceWindow => ({
-  from: dayOf(now - days * DAY_MS),
-  to: dayOf(now - DAY_MS),
-});
+/**
+ * The `days` complete days that end yesterday, in `zone` or UTC; today is not
+ * over.
+ */
+export const paceWindow = (
+  now: number,
+  days: number,
+  zone: LocalTimezone | null = null
+): PaceWindow => {
+  const today =
+    zone === null ? now : Date.parse(`${zone.dayAt(now)}T00:00:00.000Z`);
+
+  return {
+    from: dayOf(today - days * DAY_MS),
+    to: dayOf(today - DAY_MS),
+  };
+};
 
 /**
  * New leads started per day: the known daily `contacted` counts added up and

@@ -7,13 +7,14 @@ import type { Campaign, MetricRow } from "../../internal/entities.ts";
 import { rangeOf } from "../copy/shared.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
-import { rangeFields, statusesInput } from "../fields.ts";
+import { rangeFields, statusesInput, timezoneField } from "../fields.ts";
 import { measure } from "../ops/shared.ts";
 import type { Measured } from "../ops/shared.ts";
 import { percent, rate, total } from "../stats.ts";
 import { readCampaigns, readCampaignSenders } from "./read.ts";
 
 const input = z.object({
+  ...timezoneField,
   ...rangeFields,
   include_senders: z
     .boolean()
@@ -273,6 +274,7 @@ export const bounceWatch = defineInsight({
     const { max_bounce_rate: threshold, min_sent: minSent } = options;
 
     const range: Range = rangeOf(options.from, options.to);
+    await context.vendorDays(options);
 
     const campaigns = await readCampaigns(
       context,

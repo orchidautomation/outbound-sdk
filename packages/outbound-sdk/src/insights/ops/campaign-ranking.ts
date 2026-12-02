@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
-import { rangeFields } from "../fields.ts";
+import { rangeFields, timezoneField } from "../fields.ts";
 import { median, round } from "../stats.ts";
 import { isRanged, noteSentBasis, rangeBasisAcross } from "./reply-basis.ts";
 import {
@@ -38,6 +38,7 @@ const metricSchema = z.enum([
 export type RankingMetric = z.infer<typeof metricSchema>;
 
 const input = z.object({
+  ...timezoneField,
   ...rangeFields,
   ...listFields("one stats request"),
   metric: metricSchema
@@ -198,6 +199,8 @@ export const campaignRanking = defineInsight({
   partialOnCap: true,
   next: "Use campaign_diagnosis on the campaign ranked last to see why it is behind.",
   run: async (context, options) => {
+    await context.vendorDays(options);
+
     const { entries, read, skipped } = await readCampaignTotals(
       context,
       options

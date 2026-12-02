@@ -8,7 +8,7 @@ import { plural } from "../../internal/numbers.ts";
 import { noun } from "../../internal/plural.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
-import { rangeFields } from "../fields.ts";
+import { rangeFields, timezoneField } from "../fields.ts";
 import { refOf } from "../ref.ts";
 import { overOneHundred, compareRates, percent } from "../stats.ts";
 import { stepAt } from "../step.ts";
@@ -27,6 +27,7 @@ const METRICS = ["replied", "positive", "opened", "clicked"] as const;
 type Metric = (typeof METRICS)[number];
 
 const input = z.object({
+  ...timezoneField,
   alpha: z
     .number()
     .gt(0)
@@ -399,6 +400,8 @@ export const variantTest = defineInsight({
   needs: ["stats.byStep"],
   next: "Use step_funnel to see how much of the campaign's replies the tested step brings, or copy_audit to check the losing variant's copy.",
   run: async (context, { alpha, campaign, from, metric, min_sent, to }) => {
+    await context.vendorDays({ from, to });
+
     const rows = context.rows(
       await context.outbound
         .campaign(campaign)

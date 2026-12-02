@@ -132,6 +132,13 @@ export interface OutboundOptions<
 
 let warnedMaxRequests = false;
 
+// Plugins can use the same injectable clock as the request engine without
+// adding a clock method to the public Outbound API.
+const engines = new WeakMap<OutboundApi, RequestEngine>();
+
+export const outboundNow = (outbound: OutboundApi): number =>
+  engines.get(outbound)?.now() ?? Date.now();
+
 /** `maxRequestsPerCall`, or the deprecated `maxRequests` with a warning, once per process. */
 const perCallCap = (options: OutboundOptions): number | undefined => {
   if (options.maxRequests === undefined) {
@@ -246,6 +253,7 @@ export class Outbound<
       run,
       variant: variantOf(all),
     };
+    engines.set(this, engine);
     this.campaigns = makeCollection(
       this.#core,
       campaignList(this.#core),

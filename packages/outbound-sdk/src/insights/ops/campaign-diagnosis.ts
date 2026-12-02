@@ -15,7 +15,7 @@ import { SCREENED_AT_MOST } from "../../internal/sender-screen.ts";
 import { readCapped } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
-import { rangeFields } from "../fields.ts";
+import { rangeFields, timezoneField } from "../fields.ts";
 import { total } from "../stats.ts";
 import {
   diagnose,
@@ -48,6 +48,7 @@ const share = (fallback: number, text: string) =>
   z.number().min(0).max(1).default(fallback).describe(text);
 
 const input = z.object({
+  ...timezoneField,
   ...rangeFields,
   campaign: z.string().min(3).describe("The campaign's ref or name"),
   days: z
@@ -132,8 +133,10 @@ const readRecent = async (
   campaign: string,
   days: number
 ): Promise<RecentSends> => {
-  const recent = lastDays(context.now, days);
-  const before = lastDays(context.now, days, 1);
+  const zone = await context.zone();
+  const recent = lastDays(context.now, days, 0, zone);
+  const before = lastDays(context.now, days, 1, zone);
+  await context.vendorDays(recent);
 
   const series = await readDaily(context, campaign, {
     from: before.from,
@@ -361,6 +364,8 @@ export const campaignDiagnosis = defineInsight({
     const campaign = context.one(
       await context.outbound.campaigns.get(options.campaign)
     );
+
+    await context.vendorDays(options);
 
     const counts = await readTotals(context, campaign.ref, options);
 

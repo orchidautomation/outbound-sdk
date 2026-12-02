@@ -31,6 +31,12 @@ export type { InsightToolsOptions } from "./tools.ts";
 export { defineInsight, runInsight } from "./define.ts";
 
 export type {
+  LocalDayBounds,
+  LocalTimezone,
+  TimezoneValue,
+} from "../internal/local-day.ts";
+
+export type {
   Cap,
   InsightContext,
   InsightDefinition,
@@ -59,6 +65,8 @@ export type {
 export type { MailGatewayRule } from "./gateways/rules.ts";
 
 export type { CacheEntry, CacheStore } from "../internal/cache-store.ts";
+
+export type { VendorRange } from "./zone.ts";
 
 export {
   compareRates,

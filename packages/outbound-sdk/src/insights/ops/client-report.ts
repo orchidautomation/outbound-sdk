@@ -9,6 +9,7 @@ import { either, readCampaignsIn } from "../capped.ts";
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
+import { timezoneField } from "../fields.ts";
 import { percent } from "../stats.ts";
 import { findAnomalies } from "./anomalies.ts";
 import type { Anomaly } from "./anomalies.ts";
@@ -45,6 +46,7 @@ import {
 import type { SkippedLeads } from "./skipped-leads.ts";
 
 const input = z.object({
+  ...timezoneField,
   ...listFields(
     "two stats requests, and three more plus its leads when active"
   ),
@@ -462,7 +464,7 @@ export const clientReport = defineInsight({
       ? null
       : await readAnomalies(
           context,
-          lastDays(context.now, options.days),
+          lastDays(context.now, options.days, 0, await context.zone()),
           options
         );
 

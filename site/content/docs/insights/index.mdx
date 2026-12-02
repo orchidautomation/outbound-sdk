@@ -50,6 +50,27 @@ Every insight returns the same three parts: its tool name in `insight`, the answ
 
 Pass `meta.notes` on with the numbers. An answer cut short by a cap looks like a whole answer unless you say so.
 
+## Timezones
+
+Days are UTC days unless a timezone applies. A timezone is an IANA name, such as `America/New_York`, or whole minutes from UTC, such as `-300`.
+
+- The `timezone` input wins. The insights in the table below take it, on their methods, `runInsightByName` and `outbound insight`. Agent and MCP tool schemas leave it out, to keep the tool list small.
+- Otherwise the [clients](/docs/plugins/clients) plugin's `timezones` apply, to the client of the `campaign` input or of the campaigns a `campaign_ids`, `campaign_name` or `tag` scope covers.
+- A run with neither a campaign nor a scope names no client, so it stays on UTC. `settingsAudit` is the exception: it takes each campaign's own client.
+- Campaigns whose clients have different timezones, or some with none, stay on UTC, and a note says so.
+
+Only event times can be moved to another calendar. A vendor's daily and date-range counts are already cut at the vendor's midnight. For those, the timezone decides which dates are asked for, and the answer says they are not local-day numbers: a note in `meta.notes` and `meta.evidence: "derived"`. `meta.complete` is `false` when the last date has ended on the local calendar and not yet in UTC.
+
+| Insight | What a timezone does |
+| --- | --- |
+| `replyTiming` | Re-buckets message times into local weekdays and hours. `timezone_offset_minutes` also works, but not together with `timezone`. |
+| `bouncesByRecipientDomain` | `from` and `to` become local days over the leads' times. |
+| `settingsAudit` | "Today", for an end date that has passed, is the local day. |
+| `periodComparison`, `clientReport`, `anomalies`, `campaignDiagnosis`, `pipelineForecast`, `senderCapacity` | Picks the last N days on the local calendar. Counts are vendor days, with the note. |
+| `campaignRanking`, `channelMix`, `tagRollup`, `variantTest`, `bounceWatch`, `stepFunnel` | With `from`, `to` or `by_day`, counts are vendor days, with the note. |
+
+The other insights have no calendar days. Windows counted back from the current moment, such as `recency_days` in `hotLeads` and the default `since` of `droppedReplies` and `replyTiming`, are the same in every timezone.
+
 ## Caps
 
 Every read an insight makes has a cap you can set. The defaults keep one call to tens of requests on a real vendor. When a cap stops a read, `meta.complete` is `false` and a note names the input to raise, for example "Stopped at 25 campaigns (max_campaigns); more exist." The answer is never padded or guessed.
@@ -392,7 +413,7 @@ The arithmetic is exported from `outbound-sdk/insights` as plain functions:
 
 ## Things to know
 
-- **"The last N days" means N complete UTC days ending yesterday**, so a half-finished today cannot read as a drop.
+- **"The last N days" means N complete days ending yesterday**, UTC unless a [timezone](#timezones) applies, so a half-finished today cannot read as a drop.
 - **Records are linked by exact identifier, never by name.** An email address finds a LinkedIn record only when a tool holds both for that person.
 - **Finding a person costs a different number of requests on each vendor:** 1 on Instantly, 2 by profile or about 4 by email on HeyReach, and 1 to 2 on Smartlead.
 - **A vendor's thread can be shorter than its sequence.** Instantly's email list does not hold every email a campaign sent, so `personSummary` counts messages sent from the lead's last step when the thread is shorter, and says so in a note.
