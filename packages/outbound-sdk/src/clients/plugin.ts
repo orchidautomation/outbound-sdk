@@ -204,7 +204,7 @@ class Assigner {
     for (const item of await load(ref)) {
       // A read through every plugin has been remembered on its way past this
       // one, before an outer layer such as `redact` could change it.
-      if (!this.#campaigns.has(item.ref)) {
+      if (isCampaign(item) && !this.#campaigns.has(item.ref)) {
         this.remember(item);
       }
     }
