@@ -1,0 +1,62 @@
+---
+title: outbound install
+description: One command sets up outbound-sdk in every coding agent on the machine. Claude Code gets the plugin, Codex the skill folders and the MCP server, and any other agent the steps to add them by hand.
+sidebar:
+  label: install
+related:
+  - /docs/cli/mcp
+  - /docs/cli/commands
+  - /docs/installation
+---
+
+```sh
+npx -y outbound-sdk install
+```
+
+`outbound install` gives your coding agent the outbound-sdk skills and the [`outbound mcp`](/docs/cli/mcp) server, in one command and without cloning anything. It was added in 0.24.0. It looks for each agent's CLI on your `PATH` and sets up every agent it finds:
+
+| Agent | What it does |
+| --- | --- |
+| **Claude Code** (`claude`) | Adds the marketplace `orchidautomation/outbound-sdk` and installs the plugin `outbound-sdk@outbound-sdk`, which brings the skills (listed as `outbound-sdk:<skill>`) and the server. If the plugin cannot be installed, it copies the skill folders to `~/.claude/skills` and runs `claude mcp add --scope user outbound -- npx -y outbound-sdk@<version> mcp` instead. Never both: the plugin and copied folders would list every skill twice. |
+| **Codex** (`codex`) | Copies the skill folders to `~/.agents/skills` and runs `codex mcp add outbound -- npx -y outbound-sdk@<version> mcp`. |
+| **Any other agent** | Prints the skills folder inside the package and the server entry, to add by hand. |
+
+The skills come from the package itself, so they always match the version you ran, and the server entry runs that same version.
+
+On 2026-12-02, on Linux with Claude Code 2.1.334 and Codex 0.172.0, the built command was run with `--dry-run`, then for real, then again. Claude Code got the plugin with its 13 skills and the `outbound` server, installed from a local copy of the plugin's marketplace because the plugin was not on the repository's main branch yet. Codex got the 13 skill folders and the server, with `env_vars`. The third run found everything current and wrote nothing. Against the GitHub marketplace, which did not yet hold the plugin, the run fell back to copying the skills to `~/.claude/skills` and `claude mcp add`, as above.
+
+## What it writes
+
+Only your agents' own local files: skill folders, and the MCP config through each agent's CLI. It never writes anything at a vendor, takes no key, and needs none. Everything else outbound-sdk does is read-only; this command writes, but only to your machine.
+
+- **It says what it did.** One line per skill folder, the plugin and the server, each `done`, `current` (already right, nothing written), `kept` (left alone, and why) or, with `--dry-run`, `would`.
+- **Running it again changes nothing.** A second run finds everything current and writes nothing.
+- **A newer version updates in place.** A skill folder this command wrote has a small `.outbound-sdk-install.json` in it, so a later version replaces it. A folder of the same name that was changed by hand is left alone and reported; `--force` replaces it.
+- **Someone else's entry stays.** An MCP server named `outbound` that runs something else is left alone, with the command that removes it. An `outbound-sdk` marketplace already added from another source, such as a local clone, is kept, and the plugin is installed from it.
+- **An earlier copy wins over the plugin.** If an earlier run copied the skills to `~/.claude/skills`, later runs keep that copy current instead of installing the plugin. To move to the plugin, delete those `outbound-sdk*` folders, run `claude mcp remove outbound -s user`, and run `install` again.
+
+## Keys
+
+The command never takes a key and never prints one. It names the key variables that are set in the environment you run it from, such as `INSTANTLY_API_KEY`. The server reads its key from the environment your agent starts in:
+
+- **Claude Code** starts a server with its own environment, so a key exported where you start `claude` reaches it.
+- **Codex** passes a server only a few variables of its own unless told otherwise. `install` adds `env_vars` to the server's entry in `~/.codex/config.toml`: the names of the variables to forward (each provider's key and workspace variables, `OUTBOUND_SDK_PROVIDER`, `OUTBOUND_LEAD_FIELDS` and `OUTBOUND_REDACT_KEY`), never a value. `codex mcp add` has no option for that field, so `install` writes it into the entry `codex mcp add` made and reads it back with `codex mcp get`.
+
+With no key set, it says how to try the demo data: set `OUTBOUND_SDK_PROVIDER=memory` where your agent starts.
+
+## Flags
+
+| Flag | Meaning |
+| --- | --- |
+| `--agent claude` or `--agent codex` | Set up only this agent. Exits 1 if it is not on the `PATH`. |
+| `--project` | Install into the current project instead of for your user: the plugin at project scope, or `.claude/skills` and a `.mcp.json` entry, for Claude Code; `.agents/skills` and `.codex/config.toml` for Codex. Codex reads a project's `.codex/config.toml` only once you trust the project. |
+| `--dry-run` | Print every change it would make, and make none. It still asks the agents what they have, so the plan is accurate. |
+| `--force` | Replace skill folders that were changed by hand. |
+| `--json` | Print the report as JSON: each agent's steps, the agents not found, and the key variables that are set. |
+
+## Exit codes
+
+- **0** when every agent found is set up, or already was. A folder left alone because it was changed by hand still exits 0.
+- **1** when no agent was found (it prints the manual steps), when `--agent` names one that is not on the `PATH`, or when a step failed.
+
+After a run that changed something, start a new session of the agent so it loads the skills and the server.

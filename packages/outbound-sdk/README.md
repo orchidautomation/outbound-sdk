@@ -11,6 +11,14 @@ One small, typed, read-only TypeScript API over outbound sending tools: Instantl
 
 ## Install
 
+In a coding agent, one command gives Claude Code, Codex and any other agent on the machine the outbound-sdk skills and the `outbound mcp` server. It writes only their local config ([what it does](https://outbound-sdk.dev/docs/cli/install)):
+
+```sh
+npx -y outbound-sdk install
+```
+
+In your own code:
+
 ```sh
 npm install outbound-sdk
 ```

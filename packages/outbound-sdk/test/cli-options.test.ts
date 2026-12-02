@@ -2,10 +2,14 @@
 // command takes: one it does not take is refused, never ignored.
 
 import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 
 import { run } from "../src/cli/index.ts";
 import { demoData, memory } from "../src/memory/index.ts";
+
+const NOWHERE = path.join(tmpdir(), "outbound-cli-options-nowhere");
 
 const cli = async (...argv: string[]) => {
   const out: string[] = [];
@@ -16,6 +20,9 @@ const cli = async (...argv: string[]) => {
       data: demoData({ now: "2026-10-08T12:00:00.000Z" }),
       workspaceId: "acme",
     }),
+    // `install` sets up the agents on the PATH. An empty PATH finds none, so
+    // running it here, as the --help test does for every flag, writes nothing.
+    install: { cwd: NOWHERE, env: { PATH: "" }, home: NOWHERE },
     stderr: (text) => {
       err.push(text);
     },
