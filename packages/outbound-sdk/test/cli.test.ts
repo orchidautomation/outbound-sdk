@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { createMcpServer, PROTOCOL_VERSIONS, run } from "../src/cli/index.ts";
 import { createOutbound } from "../src/index.ts";
 import { demoData, memory } from "../src/memory/index.ts";
+import { createClock } from "./helpers/clock.ts";
+import { createFetch, json, testAdapter } from "./helpers/http.ts";
 
 const adapter = () =>
   memory({
@@ -118,6 +120,33 @@ test("lists and reads through the SDK and prints JSON", async () => {
     ((await cli("limits")).items() as { provider: string }[])[0]?.provider,
     "memory"
   );
+});
+
+test("a non-MCP CLI operation does not sleep for a Retry-After above the cap", async () => {
+  const clock = createClock();
+
+  const http = createFetch(() =>
+    json({ message: "Too many", retry_after: 61 }, 429)
+  );
+
+  const errors: string[] = [];
+
+  const code = await clock.settle(
+    run(["campaigns", "--compact"], {
+      adapter: testAdapter(),
+      fetch: http.fetch,
+      runtime: clock.runtime,
+      stderr: (text) => {
+        errors.push(text);
+      },
+      stdout: () => {},
+    })
+  );
+
+  assert.equal(code, 1);
+  assert.equal(http.requests.length, 1);
+  assert.equal(clock.elapsed(), 0, "the CLI did not sleep for 61 seconds");
+  assert.match(errors.join("\n"), /RateLimited/u);
 });
 
 test("reports capabilities and caveats, and runs a tool", async () => {

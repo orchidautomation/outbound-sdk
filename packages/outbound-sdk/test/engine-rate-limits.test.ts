@@ -64,6 +64,30 @@ const failure = async (promise: Promise<unknown>): Promise<OutboundError> => {
   throw new Error("expected the call to fail");
 };
 
+test("reserveMany leaves every other bucket untouched when one key is full", async () => {
+  const store = new MemoryRateLimitStore();
+  const windows = [{ perMs: 1000, requests: 1 }];
+
+  assert.equal(await store.reserve("budget#emails", windows, 0), 0);
+  assert.equal(
+    await store.reserveMany(
+      "budget",
+      [
+        { key: "budget#emails", windows },
+        { key: "budget", windows },
+      ],
+      0
+    ),
+    1000
+  );
+  assert.deepEqual(await store.usage("budget#emails", windows, 0), [1]);
+  assert.deepEqual(
+    await store.usage("budget", windows, 0),
+    [0],
+    "the default bucket was not reserved when the lane was full"
+  );
+});
+
 test("keeps requests inside the declared window", async () => {
   const { clock, http, outbound, throttles } = setup(sequence(json(page)), {
     adapter: { limits: perSecond(4) },

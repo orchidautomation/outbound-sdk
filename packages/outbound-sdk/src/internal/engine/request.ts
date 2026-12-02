@@ -12,7 +12,11 @@ import { plural } from "../plural.ts";
 import { redactUrl } from "../redact.ts";
 import { DEFAULT_LANE } from "./budget.ts";
 import type { Budget } from "./budget.ts";
-import { isRetryableStatus, parseRetryAfter } from "./retry.ts";
+import {
+  isRetryableStatus,
+  MAX_RETRY_AFTER_MS,
+  parseRetryAfter,
+} from "./retry.ts";
 import type { RetryPolicy } from "./retry.ts";
 import { abortedError, sleep } from "./runtime.ts";
 import type { Runtime } from "./runtime.ts";
@@ -156,6 +160,31 @@ const noteHeaders = async (
   }
 };
 
+// Errors of calls that stopped retrying because the next try would pass the deadline.
+const PASSED_DEADLINE = new WeakSet<OutboundError>();
+
+/**
+ * `true` for an error of a call its deadline stopped: a wait for the rate
+ * budget, or a retry, that would have passed it.
+ */
+export const stoppedByDeadline = (error: unknown): error is OutboundError =>
+  OutboundError.is(error) &&
+  (PASSED_DEADLINE.has(error) ||
+    (error.code === "RateLimited" && error.limit === "deadline"));
+
+const exhausted = (error: OutboundError, timedOut: boolean): OutboundError =>
+  timedOut
+    ? new OutboundError(error.code, error.message, {
+        cause: error.cause,
+        limit: error.limit,
+        permanent: error.permanent,
+        provider: error.provider,
+        retryAfterMs: error.retryAfterMs,
+        status: error.status,
+        timedOut: true,
+      })
+    : error;
+
 const failureFor = async (
   response: Response,
   body: Json,
@@ -167,6 +196,36 @@ const failureFor = async (
   const retryAfterMs = parseRetryAfter(response.headers, body, now);
   const failure: HttpFailure = { body, retryAfterMs, status: response.status };
   const error = adapter.mapError(failure);
+
+  if (
+    isRetryableStatus(response.status) &&
+    retryAfterMs !== undefined &&
+    retryAfterMs > MAX_RETRY_AFTER_MS
+  ) {
+    const { deadlineAt } = environment.state;
+
+    const waitPassesDeadline =
+      deadlineAt !== undefined && now + retryAfterMs > deadlineAt;
+
+    if (waitPassesDeadline) {
+      const stopped = exhausted(error, true);
+      PASSED_DEADLINE.add(stopped);
+
+      throw stopped;
+    }
+
+    throw new OutboundError(
+      "RateLimited",
+      `${adapter.name} asked to wait ${Math.ceil(retryAfterMs / 1000)}s before retrying, exceeding the ${MAX_RETRY_AFTER_MS / 1000}s maximum retry-after wait`,
+      {
+        cause: error,
+        limit: "vendor",
+        provider: adapter.name,
+        retryAfterMs,
+        status: response.status,
+      }
+    );
+  }
 
   if (response.status === 429) {
     const lane = spec.lane ?? DEFAULT_LANE;
@@ -281,31 +340,6 @@ const assertRequestBudget = (environment: RequestEnvironment): void => {
     );
   }
 };
-
-// Errors of calls that stopped retrying because the next try would pass the deadline.
-const PASSED_DEADLINE = new WeakSet<OutboundError>();
-
-/**
- * `true` for an error of a call its deadline stopped: a wait for the rate
- * budget, or a retry, that would have passed it.
- */
-export const stoppedByDeadline = (error: unknown): error is OutboundError =>
-  OutboundError.is(error) &&
-  (PASSED_DEADLINE.has(error) ||
-    (error.code === "RateLimited" && error.limit === "deadline"));
-
-const exhausted = (error: OutboundError, timedOut: boolean): OutboundError =>
-  timedOut
-    ? new OutboundError(error.code, error.message, {
-        cause: error.cause,
-        limit: error.limit,
-        permanent: error.permanent,
-        provider: error.provider,
-        retryAfterMs: error.retryAfterMs,
-        status: error.status,
-        timedOut: true,
-      })
-    : error;
 
 /** Sends one request, retrying what is safe to retry. */
 export const execute = async (

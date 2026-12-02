@@ -125,6 +125,8 @@ export { MemoryRateLimitStore } from "./internal/engine/rate-store.ts";
 
 export type { RateLimitStore } from "./internal/engine/rate-store.ts";
 
+export type { RateLimitReservation } from "./internal/engine/rate-store.ts";
+
 export type {
   LimitsSnapshot,
   OperationOptions,

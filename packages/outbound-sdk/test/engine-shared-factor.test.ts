@@ -24,6 +24,8 @@ const fakeStore = (
   const base: RateLimitStore = {
     pause: (key, until) => memory.pause(key, until),
     reserve: (key, windows, now) => memory.reserve(key, windows, now),
+    reserveMany: (groupKey, reservations, now) =>
+      memory.reserveMany(groupKey, reservations, now),
     usage: (key, windows, now) => memory.usage(key, windows, now),
   };
 

@@ -120,7 +120,7 @@ const loadConfig = async (file: string): Promise<LoadedConfig> => {
   if (rateLimitStore !== undefined && !isStore(rateLimitStore)) {
     throw new OutboundError(
       "Invalid",
-      `The config file ${file} must export rateLimitStore as a rate limit store, such as redisRateLimitStore({ evaluate })`
+      `The config file ${file} must export rateLimitStore with reserve, pause and usage methods, such as redisRateLimitStore({ evaluate })`
     );
   }
 

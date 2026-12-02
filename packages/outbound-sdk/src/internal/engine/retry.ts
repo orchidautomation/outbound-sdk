@@ -10,6 +10,7 @@ export interface RetryPolicy {
 
 const BASE_MS = 1000;
 const CAP_MS = 60_000;
+export const MAX_RETRY_AFTER_MS = 60_000;
 
 /** Exponential backoff with full jitter: 1 s base, 60 s cap. */
 export const fullJitterBackoff = (attempt: number, random: number): number =>

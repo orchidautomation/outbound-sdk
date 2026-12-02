@@ -59,6 +59,81 @@ test("reserve sends the time, a unique member and each window, and returns the w
   assert.match(first?.script ?? "", /ZADD/u);
 });
 
+test("reserveMany checks all keys in one Redis Cluster slot and returns a wait", async () => {
+  const redis = recording([[[], 0], 250]);
+  const store = redisRateLimitStore({ evaluate: redis.evaluate });
+  const { reserveMany } = store;
+  assert.ok(reserveMany);
+
+  assert.equal(
+    await reserveMany(
+      "instantly:abc",
+      [
+        { key: "instantly:abc#emails", windows: WINDOWS },
+        { key: "instantly:abc", windows: WINDOWS },
+      ],
+      5000
+    ),
+    250
+  );
+
+  const [legacy, reservation] = redis.calls;
+  assert.deepEqual(legacy?.keys, [
+    "outbound-sdk:rate:{instantly:abc#emails}:log",
+    "outbound-sdk:rate:{instantly:abc#emails}:pause",
+  ]);
+  assert.deepEqual(reservation?.keys, [
+    "outbound-sdk:rate:{instantly:abc}:lane:emails:log",
+    "outbound-sdk:rate:{instantly:abc}:lane:emails:pause",
+    "outbound-sdk:rate:{instantly:abc}:log",
+    "outbound-sdk:rate:{instantly:abc}:pause",
+  ]);
+  assert.equal(reservation?.args[1], "2");
+  assert.match(reservation?.script ?? "", /if wait > 0 then return wait end/u);
+});
+
+test("reserveMany migrates active legacy lane entries and pauses before reserving", async () => {
+  const redis = recording([[["old-member", "4500"], "7000"], 0, 0]);
+  const store = redisRateLimitStore({ evaluate: redis.evaluate });
+
+  const { reserveMany } = store;
+  assert.ok(reserveMany);
+  assert.equal(
+    await reserveMany(
+      "instantly:abc",
+      [
+        {
+          key: "instantly:abc#emails",
+          windows: [{ perMs: 60_000, requests: 20 }],
+        },
+        {
+          key: "instantly:abc",
+          windows: [{ perMs: 1000, requests: 100 }],
+        },
+      ],
+      5000
+    ),
+    0
+  );
+
+  const [, copy] = redis.calls;
+  assert.deepEqual(copy?.keys, [
+    "outbound-sdk:rate:{instantly:abc}:lane:emails:log",
+    "outbound-sdk:rate:{instantly:abc}:lane:emails:pause",
+  ]);
+  assert.deepEqual(copy?.args, [
+    "5000",
+    "60000",
+    "7000",
+    "1",
+    "old-member",
+    "4500",
+  ]);
+  assert.match(copy?.script ?? "", /ZADD/u);
+  assert.match(copy?.script ?? "", /wantedPause/u);
+  assert.match(redis.calls[2]?.script ?? "", /return 0/u);
+});
+
 test("the key prefix can be changed, and both keys share a hash tag for Redis Cluster", async () => {
   const redis = recording([0]);
 

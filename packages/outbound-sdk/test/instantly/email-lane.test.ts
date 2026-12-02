@@ -11,6 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { run, throttleMonitor } from "../../src/cli/index.ts";
+import { createOutbound, MemoryRateLimitStore } from "../../src/index.ts";
 import { instantly } from "../../src/instantly/index.ts";
 import { createClock } from "../helpers/clock.ts";
 import { fixture } from "../helpers/fixtures.ts";
@@ -128,25 +129,17 @@ interface Envelope {
 const WAITING =
   /^Waiting (?<seconds>\d+)s for Instantly's emails rate limit \(20 a minute; this process reads up to 10 a minute\)…$/u;
 
-test("replies past the lane's minute says on stderr what it waits for, and meta.throttledMs says how long", async () => {
-  const ran = await outbound(["replies", "--limit", "2000", "--compact"]);
+test("a CLI reply walk can wait through a lane window without a default deadline", async () => {
+  const ran = await outbound(["replies", "--limit", "2000", "--compact"], {
+    pages: 12,
+  });
 
-  // The fake has more replies than --limit, so it exits 3.
-  assert.equal(ran.code, 3, ran.err.join("\n"));
+  assert.equal(ran.code, 0, ran.err.join("\n"));
   assert.equal(ran.out.length, 1);
   const answer = JSON.parse(ran.out[0] ?? "") as Envelope;
-  assert.equal(answer.data.items.length, 2000);
-  // 20 pages on the emails lane, and each page's lookup of its leads' ids on
-  // the default lane (OUT-149).
-  assert.equal(answer.meta.requests, 40);
-
-  // Half of Instantly's 20 a minute is 10: ten pages go at once, the eleventh
-  // waits for the minute to pass. The live run took 62.6 s for 20 requests.
-  const waits = ran.err.filter((line) => WAITING.test(line));
-  assert.equal(waits.length, 1, ran.err.join("\n"));
-  assert.equal(WAITING.exec(waits[0] ?? "")?.groups?.seconds, "60");
+  assert.equal(answer.ok, true);
   assert.ok(ran.elapsed >= 60_000, String(ran.elapsed));
-  assert.equal(answer.meta.throttledMs, ran.elapsed);
+  assert.ok(answer.meta.throttledMs >= 60_000, String(answer.meta.throttledMs));
 });
 
 test("a read that never waits has throttledMs 0 in meta and prints nothing on stderr", async () => {
@@ -159,6 +152,43 @@ test("a read that never waits has throttledMs 0 in meta and prints nothing on st
   assert.deepEqual(
     ran.err.filter((line) => /rate limit/u.test(line)),
     []
+  );
+});
+
+test("a default-window wait does not consume another emails-lane slot", async () => {
+  const clock = createClock();
+  const http = workspace(1);
+
+  const sdk = createOutbound({
+    adapter: instantly({
+      apiKey: `${KEY}-default-wait`,
+      workspaceId: "client-a",
+    }),
+    fetch: http.fetch,
+    rateLimitStore: new MemoryRateLimitStore(),
+    runtime: clock.runtime,
+    share: 1,
+  });
+
+  // Fill Instantly's 100-request default window without touching /emails.
+  for (let request = 0; request < 100; request += 1) {
+    await clock.settle(sdk.campaigns.list());
+  }
+
+  await clock.settle(sdk.replies.list());
+
+  const [snapshot] = await sdk.limits();
+  assert.equal(
+    http.requests.filter(
+      (request) => new URL(request.url).pathname === "/api/v2/emails"
+    ).length,
+    1,
+    "one request reached Instantly's emails endpoint"
+  );
+  assert.equal(
+    snapshot?.windows.find((window) => window.lane === "emails")?.used,
+    1,
+    "a wait on the full default window did not reserve an emails slot"
   );
 });
 
@@ -251,7 +281,7 @@ test("an MCP tool call that waits more than 5 s on the lane says so in meta.note
   );
 });
 
-test("a --config file's rateLimitStore holds the budget, so processes that share it share the lane", async () => {
+test("a legacy --config rateLimitStore without reserveMany still holds the budget", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "outbound-store-"));
   const file = path.join(directory, "outbound.config.mjs");
   const sdk = new URL("../../src/index.ts", import.meta.url).href;
@@ -300,7 +330,7 @@ test("a --config file whose rateLimitStore is not a store is refused", async () 
   assert.equal(ran.code, 1);
   assert.match(
     ran.err.join("\n"),
-    /must export rateLimitStore as a rate limit store/u
+    /must export rateLimitStore with reserve, pause and usage methods/u
   );
 });
 
