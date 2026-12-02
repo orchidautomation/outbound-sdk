@@ -1,0 +1,37 @@
+.changeset/key-stores-by-credential.md
+  s_68ee8b607be256::t_a48da2086e867b 5
+packages/outbound-sdk/src/internal/adapter.ts
+  s_68ee8b607be256::t_267b4e4e7c767c 274-279
+packages/outbound-sdk/test/store-credentials.test.ts
+  s_68ee8b607be256::t_5904e6f1d47f0e 325-327,330,332,378
+  s_68ee8b607be256::t_41fe17ee4b18ba 12,18,324,328,333-340,342-377,379-395
+  s_68ee8b607be256::t_56e50fae78a913 329,331,341
+packages/outbound-sdk/src/combine/adapter.ts
+  s_68ee8b607be256::t_d2acc479c96ada 429-434
+  s_68ee8b607be256::t_267b4e4e7c767c 488
+packages/outbound-sdk/src/instantly/index.ts
+  s_68ee8b607be256::t_267b4e4e7c767c 92
+packages/outbound-sdk/src/internal/outbound/outbound.ts
+  s_68ee8b607be256::t_267b4e4e7c767c 240
+site/content/docs/plugins/cache.mdx
+  s_68ee8b607be256::t_a48da2086e867b 43
+packages/outbound-sdk/src/internal/credential.ts
+  s_68ee8b607be256::t_5904e6f1d47f0e 26-29
+  s_68ee8b607be256::t_267b4e4e7c767c 17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "484d88c73795aa698e18d62bde9f3591c35885f0",
+  "prompts": {},
+  "sessions": {
+    "s_68ee8b607be256": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a3ab48ad-333e-4c6d-81eb-bc944272cff2",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
