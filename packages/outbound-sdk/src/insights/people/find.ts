@@ -5,7 +5,7 @@ import { mapConcurrent } from "../../internal/concurrency.ts";
 import type { Lead } from "../../internal/entities.ts";
 import { OutboundError } from "../../internal/errors.ts";
 import { assertRefReadable, parsePerson } from "../../internal/person.ts";
-import { profileSlug } from "../../internal/url.ts";
+import { profileSlug, linkedinProfileUrl } from "../../internal/url.ts";
 import { maskingOf } from "../define.ts";
 import type { InsightContext } from "../define.ts";
 
@@ -23,7 +23,7 @@ const filterFor = (key: string): { email: string } | { linkedinUrl: string } =>
   key.startsWith("email:")
     ? { email: key.slice("email:".length) }
     : {
-        linkedinUrl: `https://www.linkedin.com/in/${key.slice("linkedin:".length)}`,
+        linkedinUrl: linkedinProfileUrl(key.slice("linkedin:".length)),
       };
 
 export interface FoundPerson {
@@ -100,8 +100,6 @@ export const refNeedsRead = (identifier: string): boolean => {
   }
 };
 
-const PROFILE = "https://www.linkedin.com/in/";
-
 /**
  * The forms a record's field may hold an identifier in, to hash: the address,
  * or a profile as given and in its usual URL forms. The first is the one shown.
@@ -112,9 +110,9 @@ const formsOf = (key: string, given: string): string[] => {
   return kindOf(key) === "email"
     ? [value]
     : [
-        `${PROFILE}${value}`,
-        `${PROFILE}${value}/`,
-        `https://linkedin.com/in/${value}`,
+        linkedinProfileUrl(value),
+        `${linkedinProfileUrl(value)}/`,
+        linkedinProfileUrl(value).replace("://www.", "://"),
         given.trim(),
       ];
 };

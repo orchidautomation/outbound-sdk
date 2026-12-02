@@ -30,28 +30,67 @@ export const buildUrl = (
   return url.toString();
 };
 
-const LINKEDIN_PROFILE = /linkedin\.com\/(?:in|pub)\/(?<slug>[^/?#\s]+)/iu;
+const decode = (segment: string): string => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    // A stray `%` is not an escape; the segment is kept as it was written.
+    return segment;
+  }
+};
+
+/** The URL as a browser would read it: a missing scheme is taken as https. */
+const parseUrl = (text: string): URL | null => {
+  const value = text.trim();
+
+  const full = /^[a-z][a-z\d+.-]*:\/\//iu.test(value)
+    ? value
+    : `https://${value}`;
+
+  return URL.canParse(full) ? new URL(full) : null;
+};
 
 /**
  * The part of a LinkedIn profile URL that names the person, lowercased, or
- * `null` when the text is not a profile URL. Two URLs for the same person can
- * differ in scheme, host prefix, trailing slash and query; the slug does not.
- * A slug that is not valid percent-encoding is kept undecoded.
+ * `null` when the text is not a profile URL on a linkedin.com host. Two URLs
+ * for the same person can differ in scheme, host prefix, trailing slash and
+ * query; the slug does not. An `/in/` profile is named by its one segment. An
+ * old `/pub/<name>/<a>/<b>/<c>` profile is named by all of its segments, since
+ * the name alone is shared by many people. A segment that is not valid
+ * percent-encoding is kept undecoded.
  */
 export const profileSlug = (url: string | null | undefined): string | null => {
-  const slug =
-    url === null || url === undefined
-      ? undefined
-      : LINKEDIN_PROFILE.exec(url)?.groups?.slug;
+  const parsed = url === null || url === undefined ? null : parseUrl(url);
 
-  if (slug === undefined) {
+  if (
+    parsed === null ||
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:")
+  ) {
     return null;
   }
 
-  try {
-    return decodeURIComponent(slug).toLowerCase();
-  } catch {
-    // A stray `%` is not an escape; the slug is kept as it was written.
-    return slug.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
+
+  if (host !== "linkedin.com" && !host.endsWith(".linkedin.com")) {
+    return null;
   }
+
+  const [kind, ...rest] = parsed.pathname.split("/").filter(Boolean);
+  const segments = kind?.toLowerCase() === "pub" ? rest : rest.slice(0, 1);
+
+  if (
+    (kind?.toLowerCase() !== "in" && kind?.toLowerCase() !== "pub") ||
+    segments.length === 0
+  ) {
+    return null;
+  }
+
+  return segments.map((segment) => decode(segment).toLowerCase()).join("/");
+};
+
+/** A profile URL for a slug from `profileSlug`: `/pub/` when it has several segments. */
+export const linkedinProfileUrl = (slug: string): string => {
+  const path = slug.split("/").map(encodeURIComponent).join("/");
+
+  return `https://www.linkedin.com/${slug.includes("/") ? "pub" : "in"}/${path}`;
 };

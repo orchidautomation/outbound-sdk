@@ -23,6 +23,6 @@ export const shownKey = (key: string): string => {
   }
 
   return key.startsWith("linkedin:")
-    ? `linkedin.com/in/${key.slice("linkedin:".length)}`
+    ? `linkedin.com/${key.includes("/") ? "pub" : "in"}/${key.slice("linkedin:".length)}`
     : key;
 };

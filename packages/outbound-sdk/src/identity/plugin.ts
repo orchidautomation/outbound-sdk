@@ -21,6 +21,7 @@ import {
   PERSON_FORMS,
   personKey,
 } from "../internal/person.ts";
+import { linkedinProfileUrl } from "../internal/url.ts";
 import { keysOf, toKey } from "./keys.ts";
 
 export interface PersonLead extends Lead {
@@ -156,7 +157,7 @@ const filterFor = (key: string): { email: string } | { linkedinUrl: string } =>
   key.startsWith("email:")
     ? { email: key.slice("email:".length) }
     : {
-        linkedinUrl: `https://www.linkedin.com/in/${key.slice("linkedin:".length)}`,
+        linkedinUrl: linkedinProfileUrl(key.slice("linkedin:".length)),
       };
 
 /**
