@@ -12,12 +12,15 @@ import { mapConcurrent } from "../internal/concurrency.ts";
 import type { OperationOptions } from "../internal/engine/engine.ts";
 import type { Campaign } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
+import type { LocalTimezone, TimezoneValue } from "../internal/local-day.ts";
 import { emptyCounts, sumMeasured } from "../internal/metrics.ts";
 import type { MetricCounts } from "../internal/metrics.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
 import type { OutboundRecord } from "../internal/outbound/operations.ts";
+import { outboundNow } from "../internal/outbound/outbound.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
 import { parseRef } from "../internal/ref.ts";
+import { resolveClientTimezones } from "./timezones.ts";
 
 export const UNASSIGNED = "unassigned";
 
@@ -36,6 +39,8 @@ export interface ClientRule {
 
 export interface ClientsOptions {
   readonly rules?: readonly ClientRule[] | undefined;
+  /** One IANA timezone or whole-minute UTC offset for each client named by a rule. */
+  readonly timezones?: Readonly<Record<string, TimezoneValue>> | undefined;
 }
 
 export interface ClientStats {
@@ -62,6 +67,8 @@ export interface ClientsExtension {
       recordOrRef: OutboundRecord | string,
       options?: OperationOptions
     ) => Promise<string>;
+    /** The configured IANA timezone or UTC offset in minutes for a client, or undefined for UTC. */
+    readonly timezoneOf: (client: string) => TimezoneValue | undefined;
     /** Every client named by a rule, in rule order. */
     readonly names: () => string[];
     /**
@@ -261,10 +268,16 @@ const clientFor = async (
 
 const clientStats = async (
   outbound: OutboundApi,
-  options: ClientStatsOptions
+  options: ClientStatsOptions,
+  timezones: ReadonlyMap<string, LocalTimezone>
 ): Promise<ClientStatsRead> => {
   // `from` and `to` are for the stats reads, not the campaign listing.
   const { deadline, maxRequests, retries, signal, timeout } = options;
+
+  const localTodayAt =
+    options.from !== undefined && options.to === undefined && timezones.size > 0
+      ? outboundNow(outbound)
+      : undefined;
 
   const walk = outbound.campaigns.listAll({
     deadline,
@@ -278,10 +291,26 @@ const clientStats = async (
   const byClient = new Map<string, MetricCounts[]>();
   let requests = walk.meta?.requests ?? 0;
 
-  const read = await mapConcurrent(campaigns, async (campaign) => ({
-    campaign,
-    stats: await outbound.campaign(campaign.ref).stats(options),
-  }));
+  const read = await mapConcurrent(campaigns, async (campaign) => {
+    // SAFETY: `client` is added to every listed campaign by this plugin.
+    const { client } = campaign as Campaign & { readonly client: string };
+    const timezone = timezones.get(client);
+
+    const to =
+      options.from !== undefined &&
+      options.to === undefined &&
+      timezone !== undefined &&
+      localTodayAt !== undefined
+        ? timezone.dayAt(localTodayAt)
+        : options.to;
+
+    return {
+      campaign,
+      stats: await outbound
+        .campaign(campaign.ref)
+        .stats(to === options.to ? options : { ...options, to }),
+    };
+  });
 
   for (const { campaign, stats } of read) {
     // SAFETY: this plugin's wrap adds `client` to every record, campaigns included.
@@ -308,7 +337,14 @@ const clientStats = async (
 export const clients = (
   options: ClientsOptions = {}
 ): OutboundPlugin<ClientsExtension> => {
-  const assigner = new Assigner(options.rules ?? []);
+  const rules = options.rules ?? [];
+
+  const timezones = resolveClientTimezones(
+    rules.map((rule) => rule.client),
+    options.timezones ?? {}
+  );
+
+  const assigner = new Assigner(rules);
 
   return {
     extend: (outbound) => ({
@@ -316,12 +352,14 @@ export const clients = (
         names: () => assigner.names(),
         of: (recordOrRef, ofOptions = {}) =>
           clientFor(assigner, outbound, recordOrRef, ofOptions),
-        read: (statsOptions = {}) => clientStats(outbound, statsOptions),
+        read: (statsOptions = {}) =>
+          clientStats(outbound, statsOptions, timezones),
         stats: async (statsOptions = {}) => {
-          const read = await clientStats(outbound, statsOptions);
+          const read = await clientStats(outbound, statsOptions, timezones);
 
           return read.clients;
         },
+        timezoneOf: (client) => timezones.get(client)?.value,
       },
     }),
     name: "clients",
