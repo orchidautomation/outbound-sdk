@@ -1,0 +1,86 @@
+.changeset/wacky-adults-count.md
+  s_104fcf0bf86297::t_a7497093065bc9 1-5
+site/content/docs/plugins/budget.mdx
+  s_104fcf0bf86297::t_e0bb8575a1cc7d 12,40
+packages/outbound-sdk/src/internal/outbound/plugins.ts
+  s_104fcf0bf86297::t_bcd2f7958e2858 53-54
+packages/outbound-sdk/test/outbound-account-plugins.test.ts
+  s_104fcf0bf86297::t_c4c48d18b16eb3 153,158
+  s_104fcf0bf86297::t_3b7c0278fab2d7 159,161-163
+  s_104fcf0bf86297::t_29f93b1882e6d1 154-157,160
+  s_104fcf0bf86297::t_131bfb108d9824 167
+site/content/docs/plugins/fixtures.mdx
+  s_104fcf0bf86297::t_e0bb8575a1cc7d 3,12,24,42,48,51-54,56,58
+  s_104fcf0bf86297::t_5beec4662910cc 60
+packages/outbound-sdk/test/plugins-data.test.ts
+  s_104fcf0bf86297::t_f69d644158a803 383-385,404-409
+  s_104fcf0bf86297::t_6d61bb57d91aeb 40,42-60,343
+  s_104fcf0bf86297::t_4781150e514e50 41
+  s_104fcf0bf86297::t_d1b3059a4fcd0d 21
+site/content/_examples/plugins-fixtures/run.out.txt
+  s_104fcf0bf86297::t_219720d3600636 5-12
+packages/outbound-sdk/src/internal/outbound/outbound.ts
+  s_104fcf0bf86297::t_12426e2ef90903 217-218,220-227,229-230
+  s_104fcf0bf86297::t_6629d106d64f49 213,241-245,247
+packages/outbound-sdk/test/plugins-fixtures.test.ts
+  s_104fcf0bf86297::t_ff597d55d5f8bd 1-133
+packages/outbound-sdk/test/plugins-budget.test.ts
+  s_104fcf0bf86297::t_c4e0c81a38f3c1 1-77
+site/content/docs/plugins/redact.mdx
+  s_104fcf0bf86297::t_e0bb8575a1cc7d 112
+packages/outbound-sdk/src/fixtures/scrub.ts
+  s_104fcf0bf86297::t_28e58441d12692 274
+  s_104fcf0bf86297::t_12426e2ef90903 38,49
+  s_104fcf0bf86297::t_db8dec51112f4e 52,105,108
+  s_104fcf0bf86297::t_6940df65d2d883 238-244,247-255,257-259,262-263,265-268,275-277,279-288,290-297,299,302,304-307,309-311
+  s_104fcf0bf86297::t_ca3e158f89df8d 53-62
+  s_104fcf0bf86297::t_8296927fae4d74 112-118
+  s_104fcf0bf86297::t_a65e99e4097f73 1-3,18,34-37,39-48,50-51
+  s_104fcf0bf86297::t_f39536a25aa62e 308
+  s_104fcf0bf86297::t_15f1af01184f02 101-104,106-107,109-110
+  s_104fcf0bf86297::t_af11fea3e16354 111,119-125,269-273,301
+packages/outbound-sdk/src/reconcile/plugin.ts
+  s_104fcf0bf86297::t_14d47a81c9f6d5 8,70-89,115-124,154-158,198-200,218
+  s_104fcf0bf86297::t_ebc1def0fabb4d 11-12,90-114
+packages/outbound-sdk/src/fixtures/index.ts
+  s_104fcf0bf86297::t_12426e2ef90903 89,93,95-97
+  s_104fcf0bf86297::t_08a60a6cbeaed6 101,107-108
+  s_104fcf0bf86297::t_2c912e7fe94791 14-21,88,90-92,94,98-100
+packages/outbound-sdk/test/plugins-reconcile-redact.test.ts
+  s_104fcf0bf86297::t_ff2e6347f85de5 1-10,12-40,42-78,80-86,88-90,92-103,105-116,118-125
+  s_104fcf0bf86297::t_81456897a5fba7 11,41,79,87,91,104,117
+packages/outbound-sdk/src/redact/plugin.ts
+  s_104fcf0bf86297::t_14d47a81c9f6d5 107-108,422
+packages/outbound-sdk/test/plugins-stored.test.ts
+  s_104fcf0bf86297::t_f69d644158a803 320-325,330-333
+  s_104fcf0bf86297::t_12426e2ef90903 326-329
+  s_104fcf0bf86297::t_5beec4662910cc 336-338
+packages/outbound-sdk/src/budget/index.ts
+  s_104fcf0bf86297::t_0abd179eb522ef 12-15,72-103,116
+packages/outbound-sdk/src/internal/outbound/core.ts
+  s_104fcf0bf86297::t_a7ed847b07919e 30-31,81
+site/content/docs/plugins/reconcile.mdx
+  s_104fcf0bf86297::t_e0bb8575a1cc7d 92,107
+packages/outbound-sdk/test/redact-identifiers.test.ts
+  s_104fcf0bf86297::t_2a00bdb00c1aef 127-131
+site/content/_examples/test-without-a-key/record-replay.ts
+  s_104fcf0bf86297::t_98d3b8f45d7847 29-32,34
+site/content/docs/plugins/writing-a-plugin.mdx
+  s_104fcf0bf86297::t_e0bb8575a1cc7d 3,13,20,35-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "039330ead32441651e080b9995842d3cd66c85ea",
+  "prompts": {},
+  "sessions": {
+    "s_104fcf0bf86297": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23529-433d-7af0-8044-7cf89518712b",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
