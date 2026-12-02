@@ -1,5 +1,5 @@
 // The pages a person meets first, and the CLI help, start with the one-line
-// setup: the CLI and the skills together, or the skills alone through npx.
+// setup: through a global install, which gives the CLI too, or through npx.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
