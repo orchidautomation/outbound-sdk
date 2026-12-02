@@ -137,8 +137,9 @@ test("tag_rollup keeps leads contacted as the basis when every campaign with rep
       row("a", "2026-11-03", { contacted: 200, replied: 10, sent: 300 }),
       row("b", "2026-11-04", { contacted: 0, replied: 0, sent: 800 }),
     ],
-  }).insights.tagRollup({ from: "2026-11-01", to: "2026-11-30" }, { now: NOW });
+  }).insights.tagRollup({}, { now: NOW });
 
+  // Without a date range; over a range every campaign is divided by sends (OUT-238).
   assert.equal(result.data.replyRateBasis, "contacted");
   assert.deepEqual(
     [result.data.tags[0]?.replyRate.count, result.data.tags[0]?.replyRate.of],

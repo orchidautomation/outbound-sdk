@@ -539,6 +539,7 @@ const ranking = (names: string[], thin: number): CampaignRanking => ({
   metric: "reply_rate" as never,
   moreCampaignsExist: false,
   period: { from: null, to: null },
+  replyRateBasis: "sent",
   ranked: names.map((name, index) => ({
     ...label(name),
     ...rate(30 - index * 10, 500),

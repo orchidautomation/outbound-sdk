@@ -301,8 +301,9 @@ test("campaign_ranking ranks campaigns of two tools together", async () => {
 });
 
 test("campaign_ranking names what each rate divides by, and its card shows that count", async () => {
-  // Follow-ups sent 300 messages to 5 new leads: the reply rate is per lead
-  // contacted, so the row names `contacted` and the card shows 5, not 300.
+  // Over a date range replies also answer leads contacted before it, so every
+  // campaign is divided by messages sent, the same basis for all, and the
+  // row and the card name it.
   const outbound = single({
     campaigns: [
       { id: "w", name: "Follow-ups" },
@@ -329,14 +330,16 @@ test("campaign_ranking names what each rate divides by, and its card shows that 
       each.sent,
     ]),
     [
-      ["Follow-ups", "contacted", 60, 300],
       ["Seats", "sent", 80, 80],
+      ["Follow-ups", "sent", 300, 300],
     ]
   );
 
+  assert.equal(result.data.replyRateBasis, "sent");
+
   const text = read(cardFor("campaign_ranking", result));
 
-  assert.match(text, /Divided by/u);
-  assert.match(text, /60 contacted/u);
-  assert.match(text, /80 sent/u);
+  assert.match(text, /messages sent, not leads contacted/u);
+  assert.match(text, /\| 300 /u);
+  assert.match(text, /\| 80 /u);
 });

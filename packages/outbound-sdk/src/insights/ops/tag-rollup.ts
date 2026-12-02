@@ -6,6 +6,7 @@ import { sumMeasured } from "../../internal/metrics.ts";
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import { rangeFields } from "../fields.ts";
+import { isRanged, noteSentBasis, rangeBasisAcross } from "./reply-basis.ts";
 import {
   campaignTotalsCost,
   descending,
@@ -13,8 +14,6 @@ import {
   partialNote,
   ratesAcross,
   readCampaignTotals,
-  noteSentBasis,
-  replyBasisAcross,
   totalsOf,
   volumeOf,
 } from "./shared.ts";
@@ -119,8 +118,12 @@ export const tagRollup = defineInsight({
       }
     }
 
-    const basis = replyBasisAcross(entries.map((entry) => entry.counts));
-    noteSentBasis(context, basis);
+    const basis = rangeBasisAcross(
+      entries.map((entry) => entry.counts),
+      options
+    );
+
+    noteSentBasis(context, basis, isRanged(options));
 
     const grouped = [...members].map(([tag, group]) =>
       groupOf(tag, group, basis)

@@ -81,6 +81,25 @@ export const zScore = (
 
 const Z_95 = 1.96;
 
+/** Whether a count out of a total can be a share: finite, at least 0, at most the total, and a total above 0. */
+const possible = (
+  sample: Sample
+): sample is { readonly successes: number; readonly trials: number } =>
+  sample.successes !== null &&
+  sample.trials !== null &&
+  Number.isFinite(sample.successes) &&
+  Number.isFinite(sample.trials) &&
+  sample.trials > 0 &&
+  sample.successes >= 0 &&
+  sample.successes <= sample.trials;
+
+/** Whether a rate is over 100%: more replies than what they are divided by. */
+export const overOneHundred = (sample: Sample): boolean =>
+  sample.successes !== null &&
+  sample.trials !== null &&
+  sample.trials > 0 &&
+  sample.successes > sample.trials;
+
 export interface Interval {
   readonly low: number;
   readonly high: number;
@@ -95,18 +114,22 @@ export const wilson = (
   successes: number | null,
   trials: number | null
 ): Interval | null => {
-  if (successes === null || trials === null || trials <= 0) {
+  const sample = { successes, trials };
+
+  if (!possible(sample)) {
     return null;
   }
 
-  const share = Math.min(successes / trials, 1);
+  const share = sample.successes / sample.trials;
   const square = Z_95 ** 2;
-  const denominator = 1 + square / trials;
-  const center = share + square / (2 * trials);
+  const denominator = 1 + square / sample.trials;
+  const center = share + square / (2 * sample.trials);
 
   const margin =
     Z_95 *
-    Math.sqrt((share * (1 - share)) / trials + square / (4 * trials ** 2));
+    Math.sqrt(
+      (share * (1 - share)) / sample.trials + square / (4 * sample.trials ** 2)
+    );
 
   return {
     high: round(Math.min(1, (center + margin) / denominator)) ?? 1,
@@ -144,22 +167,16 @@ export interface Sample {
 
 /**
  * The two-proportion z-test: is the difference between two rates more than
- * chance would give? `null` when either side has no trials or both rates are
- * 0 or 1.
+ * chance would give? `null` when either side has no trials, a side has more
+ * successes than trials (a rate over 100%, which has no p-value), or both
+ * rates are 0 or 1.
  */
 export const compareRates = (
   first: Sample,
   second: Sample,
   alpha = 0.05
 ): ProportionTest | null => {
-  if (
-    first.successes === null ||
-    first.trials === null ||
-    second.successes === null ||
-    second.trials === null ||
-    first.trials <= 0 ||
-    second.trials <= 0
-  ) {
+  if (!possible(first) || !possible(second)) {
     return null;
   }
 
@@ -170,20 +187,22 @@ export const compareRates = (
     pooled * (1 - pooled) * (1 / first.trials + 1 / second.trials)
   );
 
-  if (error === 0) {
+  if (!Number.isFinite(error) || error === 0) {
     return null;
   }
 
   const z =
     (first.successes / first.trials - second.successes / second.trials) / error;
 
-  const pValue = 1 - erf(Math.abs(z) / Math.SQRT2);
+  const pValue = Math.min(1, Math.max(0, 1 - erf(Math.abs(z) / Math.SQRT2)));
+  const roundedZ = round(z);
+  const roundedP = round(pValue);
 
-  return {
-    pValue: round(pValue) ?? 0,
-    significant: pValue < alpha,
-    z: round(z) ?? 0,
-  };
+  if (roundedZ === null || roundedP === null) {
+    return null;
+  }
+
+  return { pValue: roundedP, significant: pValue < alpha, z: roundedZ };
 };
 
 /** A rate for a sentence: `0.0525` as `5.3%`. `unknown` for `null`. */

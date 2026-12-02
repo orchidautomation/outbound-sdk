@@ -9,8 +9,15 @@ import { campaignsReadOf, either, readCampaignsIn } from "../capped.ts";
 import type { CampaignsRead, Capped } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
-import { compareRates, percent, pText, round } from "../stats.ts";
+import {
+  compareRates,
+  overOneHundred,
+  percent,
+  pText,
+  round,
+} from "../stats.ts";
 import type { ProportionTest } from "../stats.ts";
+import { OVER_ONE_HUNDRED, periodBasis, RATE_WORDS } from "./reply-basis.ts";
 import {
   campaignsBasis,
   descending,
@@ -19,8 +26,6 @@ import {
   listFields,
   baseIn,
   partialNote,
-  periodBasis,
-  RATE_WORDS,
   ratesAcross,
   ratesOf,
   readTotals,
@@ -207,6 +212,15 @@ const verdictOf = (test: ProportionTest | null): Comparison["verdict"] => {
   return test.z > 0 ? "up" : "down";
 };
 
+const findingOf = (
+  test: ProportionTest | null,
+  moved: string,
+  untested: string
+): string =>
+  test === null
+    ? untested
+    : `${moved}; ${test.significant ? "more than chance" : "within what chance would give"} (${pText(test.pValue)}).`;
+
 const compare = (
   current: { readonly counts: PeriodCounts; readonly rates: Rates },
   previous: { readonly counts: PeriodCounts; readonly rates: Rates },
@@ -223,6 +237,15 @@ const compare = (
   );
 
   const rateName = RATE_WORDS[basis];
+
+  const over =
+    overOneHundred({ successes: now.count, trials: now.of }) ||
+    overOneHundred({ successes: before.count, trials: before.of });
+
+  const untested = over
+    ? `${rateName} went from ${percent(before.rate)} to ${percent(now.rate)}, but ${OVER_ONE_HUNDRED}.`
+    : `${rateName} cannot be compared: a period has no reply count or nothing to divide it by, or neither has a reply.`;
+
   const moved = `${rateName} went from ${percent(before.rate)} to ${percent(now.rate)}`;
   const numbers = numbersOf(current.counts, current.rates);
   const earlier = numbersOf(previous.counts, previous.rates);
@@ -230,14 +253,7 @@ const compare = (
   return {
     change: changeOf(numbers, earlier),
     current: numbers,
-    finding:
-      test === null
-        ? `${rateName} cannot be compared: a period has no reply count or nothing to divide it by, or neither has a reply.`
-        : `${moved}; ${
-            test.significant
-              ? "more than chance"
-              : "within what chance would give"
-          } (${pText(test.pValue)}).`,
+    finding: findingOf(test, moved, untested),
     previous: earlier,
     rates: { current: current.rates, previous: previous.rates },
     replyRateBasis: basis,

@@ -8,8 +8,20 @@ import { either } from "../capped.ts";
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import { rangeFields } from "../fields.ts";
-import { compareRates, percent, pText, round } from "../stats.ts";
+import {
+  compareRates,
+  overOneHundred,
+  percent,
+  pText,
+  round,
+} from "../stats.ts";
 import type { ProportionTest } from "../stats.ts";
+import {
+  isRanged,
+  noteSentBasis,
+  OVER_ONE_HUNDRED,
+  rangeBasisAcross,
+} from "./reply-basis.ts";
 import {
   baseIn,
   campaignTotalsCost,
@@ -18,8 +30,6 @@ import {
   partialNote,
   partialRate,
   readCampaignTotals,
-  noteSentBasis,
-  replyBasisAcross,
   totalsOf,
 } from "./shared.ts";
 import type {
@@ -195,10 +205,18 @@ const compare = (
   );
 
   if (test === null) {
+    const over = [first, second].some((channel) =>
+      overOneHundred({
+        successes: channel.replyRate.count,
+        trials: channel.replyRate.of,
+      })
+    );
+
     return {
       comparison: null,
-      finding:
-        "Reply rates cannot be compared: a channel has no reply or volume counts, or neither has a reply.",
+      finding: over
+        ? `Reply rates cannot be compared: ${OVER_ONE_HUNDRED}.`
+        : "Reply rates cannot be compared: a channel has no reply or volume counts, or neither has a reply.",
     };
   }
 
@@ -231,8 +249,13 @@ export const channelMix = defineInsight({
   next: "Use campaign_ranking to see which campaigns carry the better channel.",
   run: async (context, options) => {
     const { entries, read } = await readCampaignTotals(context, options);
-    const basis = replyBasisAcross(entries.map((entry) => entry.counts));
-    noteSentBasis(context, basis);
+
+    const basis = rangeBasisAcross(
+      entries.map((entry) => entry.counts),
+      options
+    );
+
+    noteSentBasis(context, basis, isRanged(options));
     const channels = byChannel(entries, basis);
     const providers = byProvider(entries, basis);
 
