@@ -1,0 +1,27 @@
+packages/outbound-sdk/src/insights/gateways/classify.ts
+  s_4f2c007b7826d3::t_34544814e7068c 12,68-72,218-230,255-256,295
+site/content/docs/insights/senders.mdx
+  s_4f2c007b7826d3::t_34544814e7068c 224
+packages/outbound-sdk/src/insights/senders/bounces-by-recipient-domain.ts
+  s_4f2c007b7826d3::t_34544814e7068c 18-20,36
+packages/outbound-sdk/test/insights/mail-gateways.test.ts
+  s_4f2c007b7826d3::t_34544814e7068c 17,274-321
+site/content/_examples/insights-senders/mail-gateways.out.txt
+  s_4f2c007b7826d3::t_34544814e7068c 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "74841c612a58ee730bab890d049d9d94866ee261",
+  "prompts": {},
+  "sessions": {
+    "s_4f2c007b7826d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bcec3f85-67c3-4484-86af-684224f98f13",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
