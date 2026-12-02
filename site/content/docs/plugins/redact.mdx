@@ -121,7 +121,7 @@ The plugin also has an `event` hook, which runs when you pass the instance's plu
 
 ## With other plugins
 
-List `redact` first. It masks what the layers inside it return, so `cache`, `failover` and `fixtures` inside it see, and store, unmasked records. To keep masked data in a store, list that plugin before `redact`.
+List `redact` first. It masks what the layers inside it return, so `cache`, `failover` and `fixtures` inside it see, and store, unmasked records. To keep masked data in a store, list that plugin before `redact`. A store keyed by `cache` or `failover` includes what `redact` masks, so an instance that masks never reads an entry an unmasked instance stored, and one with another key or other `fields` does not share entries either.
 
 `redact` masks the fields it knows and passes every other field through:
 

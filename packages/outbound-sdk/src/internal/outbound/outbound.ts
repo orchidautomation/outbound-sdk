@@ -4,6 +4,7 @@
 import type { Adapter } from "../adapter.ts";
 import { resolveCapabilities } from "../capabilities.ts";
 import type { Capabilities } from "../capabilities.ts";
+import { credentialFingerprint } from "../credential.ts";
 import { RequestEngine } from "../engine/engine.ts";
 import type { LimitsSnapshot, OperationOptions } from "../engine/engine.ts";
 import type { RateLimitStore } from "../engine/rate-store.ts";
@@ -71,6 +72,7 @@ import {
   composeOperations,
   installExtensions,
   narrowCapabilities,
+  variantOf,
 } from "./plugins.ts";
 import type { OutboundPlugin } from "./plugins.ts";
 import { makeRawClient } from "./raw.ts";
@@ -235,9 +237,11 @@ export class Outbound<
     this.#core = {
       adapter,
       allowWrites: options.allowWrites ?? false,
+      credential: credentialFingerprint(adapter.secrets),
       engine,
       gate: { ...narrowed, provider: adapter.name },
       run,
+      variant: variantOf([...plugins, ...layers]),
     };
     this.campaigns = makeCollection(
       this.#core,
@@ -291,6 +295,10 @@ export class Outbound<
 
   get workspaceId(): string {
     return this.#core.adapter.workspaceId;
+  }
+
+  get credential(): string | undefined {
+    return this.#core.credential;
   }
 
   get capabilities(): Capabilities {

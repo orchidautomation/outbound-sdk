@@ -104,8 +104,14 @@ export const keyFor = (
   outbound: OutboundApi,
   collection: SyncCollection,
   campaignId?: string
-): string =>
-  `outbound-sync:${stableId(outbound.provider, outbound.workspaceId, collection, campaignId)}`;
+): string => {
+  const key = `outbound-sync:${stableId(outbound.provider, outbound.workspaceId, collection, campaignId)}`;
+
+  // Two accounts can share a workspace label, so the credential is part of the key.
+  return outbound.credential === undefined
+    ? key
+    : `${key}:${outbound.credential}`;
+};
 
 /** Where a run starts: its cursor, the lower bound it asks for, and whether it goes on from the last walk's end. */
 export interface Start {

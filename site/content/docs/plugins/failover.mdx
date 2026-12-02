@@ -55,7 +55,9 @@ So does a `RateLimited` the SDK raised itself, which carries no `status` and a `
 
 ## What is stored
 
-One entry per operation, like [`cache`](/docs/plugins/cache#what-is-cached): one page of a listing, one lookup, one stats read. The key is `failover:` followed by the cache plugin's key, a hash of the adapter's provider, its workspace label and the operation with all its arguments. So:
+One entry per operation, like [`cache`](/docs/plugins/cache#what-is-cached): one page of a listing, one lookup, one stats read. The key is `failover:` followed by the cache plugin's key, a hash of the adapter's provider, its workspace label, a one-way fingerprint of its credential, what the other plugins change in an answer, and the operation with all its arguments. So:
+
+- Two accounts that share a store and both use the default workspace label never see each other's answers. An answer an earlier version stored sits under a key without the credential and is not served, so after an upgrade the stale fallback for a read starts with its first good read.
 
 - Only the exact read that succeeded before can be served. Another filter, another date range or another page is another entry.
 - A walk over several pages during an outage is served page by page, as long as every page was stored. Each stored page carries the continuation to the next.

@@ -399,6 +399,12 @@ export interface Estimate {
 export interface OutboundApi {
   readonly provider: string;
   readonly workspaceId: string;
+  /**
+   * A non-secret, one-way fingerprint of the credential behind this
+   * instance, or `undefined` when the adapter holds none. Stores key on it
+   * so two accounts that share a workspace label keep separate entries.
+   */
+  readonly credential: string | undefined;
   /** What this instance can do, after plugins narrowed it. */
   readonly capabilities: Capabilities;
   /** The plugins on this instance, outermost first. */

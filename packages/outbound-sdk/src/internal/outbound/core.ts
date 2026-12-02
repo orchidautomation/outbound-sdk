@@ -23,6 +23,10 @@ export interface Core {
   readonly engine: RequestEngine;
   readonly gate: CapabilityGate;
   readonly allowWrites: boolean;
+  /** See `OperationInfo.credential`. */
+  readonly credential: string | undefined;
+  /** See `OperationInfo.variant`. */
+  readonly variant: string | undefined;
   /** One operation through every plugin and then the adapter. */
   readonly run: (
     operation: Operation,
@@ -32,8 +36,10 @@ export interface Core {
 
 export const infoFor = (core: Core, state: CallState): OperationInfo => ({
   adapter: core.adapter,
+  credential: core.credential,
   provider: core.adapter.name,
   state,
+  variant: core.variant,
   workspaceId: core.adapter.workspaceId,
 });
 

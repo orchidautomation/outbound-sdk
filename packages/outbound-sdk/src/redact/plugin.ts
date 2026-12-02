@@ -48,6 +48,7 @@ import {
   checkedKey,
   KEYLESS_NOTES,
   refuseUnknownTokens,
+  scopeOf,
   TOKEN,
   warnUnkeyedHash,
 } from "./tokens.ts";
@@ -381,6 +382,8 @@ export const redact = (
     warnUnkeyedHash();
   }
 
+  const scope = scopeOf(fields, strategy, key);
+
   return {
     // Asking for bodies while they are being removed is a contradiction, so
     // the capability is turned off and the request is refused up front.
@@ -389,6 +392,9 @@ export const redact = (
       fields.has("body")
         ? { ...capabilities, "messages.body": false, native: false }
         : { ...capabilities, native: false },
+    // What this redact masks and under which key, so a store never hands
+    // an entry masked one way to an instance that masks another.
+    keyScope: scope,
     event: (event): OutboundEvent =>
       maskIdentifiers(masks, {
         ...event,
