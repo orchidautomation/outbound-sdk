@@ -97,11 +97,11 @@ A `CheckResult` is:
 | Field | Meaning |
 | --- | --- |
 | `check` | The check's `name`, or its metric. |
-| `status` | `fail` when at least one subject broke the check. `pass` when none did. `not_checked` when the read is not what the metric reads, or is another client's. |
+| `status` | `fail` when at least one subject broke the check. `pass` when none did. `not_checked` when the read is not what the metric reads, is another client's, or was partial or stale and showed no breach. |
 | `breaches` | Every subject that broke it. |
 | `checked` | Subjects measured and compared. `pass` with `checked: 0` means nothing was there to measure. |
 | `skipped` | Subjects seen but not measured: too few sends, a missing count, an unknown status, a day before the window. |
-| `reason` | Why it was `not_checked`, naming what to pass instead. Otherwise `null`. |
+| `reason` | Why it was `not_checked`, naming what to pass instead, or the `meta.notes` of a partial read. Otherwise `null`. |
 
 A breach is an [`Alert`](/docs/plugins/alerts#alerts-and-your-own-rules) with three more fields: `metric`, `op`, and `numbers`, the counts behind the value, such as `{ "bounced": 9, "sent": 100 }`. `value` is what was measured and `threshold` is the check's `value`. A stats row's breach has `subjectName: null`; the `alerts` plugin fills it in with the campaign's name once it has read that campaign.
 
@@ -122,5 +122,7 @@ Every problem is reported at once, each at its path, with the fix.
 | The check is malformed | `validateCheck` lists the issues; `parseCheck`, `evaluateCheck` and `checkRule` throw `Invalid` with them | Apply each message's fix. |
 | The read is not what the metric reads | `status: "not_checked"` and a `reason` naming the read to pass | Pass the read in `CHECK_METRICS[metric].reads`. |
 | The check is scoped to a client and the read is not that client's | `status: "not_checked"` | Pass `{ client }` with that client's read. |
+| The read's `meta` says `complete: false` or `stale: true`, and nothing broke the check | `status: "not_checked"` and a `reason` with the read's `meta.notes`. A pass on a partial read is not a pass. | Read again, or finish the read, then check. A breach found on a partial read is still `fail`. |
+| `checkRule` on records from a partial read | The rule sees one record at a time, with no `meta`, so it cannot tell | Check a partial read with `evaluateCheck`, passing the whole result. |
 | A row is too small for a rate, or a count is missing | The subject is counted in `skipped`, never as a breach | Lower `min_sent` if small rows matter to you. A missing count never fails a check. |
 | `checkRule` is given an insight's metric | Throws `Invalid` | Run `evaluateCheck` on that insight's answer instead. |

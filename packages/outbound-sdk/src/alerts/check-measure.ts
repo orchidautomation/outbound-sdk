@@ -289,9 +289,58 @@ export type CheckRead =
   | CheckAnswer
   | OutboundRecord
   | readonly OutboundRecord[]
-  | { readonly data: CheckAnswer; readonly insight: string }
-  | { readonly items: readonly OutboundRecord[] }
-  | { readonly rows: readonly MetricRow[] };
+  | {
+      readonly data: CheckAnswer;
+      readonly insight: string;
+      readonly meta?: ReadMeta | undefined;
+    }
+  | { readonly items: readonly OutboundRecord[]; readonly meta?: ReadMeta }
+  | { readonly rows: readonly MetricRow[]; readonly meta?: ReadMeta };
+
+/** The part of a read's `meta` that says how far to trust it. */
+export interface ReadMeta {
+  /** `false` when more pages existed or a cap stopped the read. */
+  readonly complete: boolean;
+  /** `true` when an older answer was served because the vendor was down. */
+  readonly stale?: boolean | undefined;
+  /** What the read left out, and why. */
+  readonly notes?: readonly string[] | undefined;
+}
+
+const readMeta = z.object({
+  meta: z.object({
+    complete: z.boolean(),
+    notes: z.array(z.string()).optional(),
+    stale: z.boolean().optional(),
+  }),
+});
+
+/**
+ * Why a read cannot support a pass: it was partial or stale. `null` when the
+ * input carries no `meta` (a bare record or array) or its `meta` is sound.
+ */
+export const untrustedRead = (input: CheckRead): string | null => {
+  const parsed = readMeta.safeParse(input);
+
+  if (!parsed.success) {
+    return null;
+  }
+
+  const { complete, notes = [], stale = false } = parsed.data.meta;
+
+  if (complete && !stale) {
+    return null;
+  }
+
+  const what = [
+    ...(complete ? [] : ["partial"]),
+    ...(stale ? ["stale"] : []),
+  ].join(" and ");
+
+  const why = notes.length > 0 ? ` (${notes.join("; ")})` : "";
+
+  return `The read was ${what}${why}, so nothing it showed can be called a pass. Read the rest or read again, then check.`;
+};
 
 /** An insight's `{ insight, data, meta }` result, to read its `data`. */
 const insightResult = z.object({ data: z.unknown(), insight: z.string() });

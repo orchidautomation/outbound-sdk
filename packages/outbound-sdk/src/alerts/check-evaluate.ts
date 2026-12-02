@@ -4,7 +4,7 @@
 
 import { OutboundError } from "../internal/errors.ts";
 import { percentOf } from "../internal/numbers.ts";
-import { measure } from "./check-measure.ts";
+import { measure, untrustedRead } from "./check-measure.ts";
 import type { CheckNumbers, CheckRead, Measurement } from "./check-measure.ts";
 import { CHECK_METRICS } from "./check-schema.ts";
 import type {
@@ -35,7 +35,9 @@ export interface CheckResult {
   /**
    * `fail` when at least one subject broke the check. `pass` when none did,
    * including when nothing could be measured (see `checked`). `not_checked`
-   * when the input is not what the metric reads, or is another client's.
+   * when the input is not what the metric reads, is another client's, or is
+   * a read whose `meta` says it was partial (`complete: false`) or stale and
+   * showed no breach: what was not read may have broken the check.
    */
   readonly status: "fail" | "not_checked" | "pass";
   /** Every subject that broke it. Empty unless `status` is `fail`. */
@@ -44,7 +46,7 @@ export interface CheckResult {
   readonly checked: number;
   /** Subjects seen but not measured: too few sends, a missing count, an unknown status, a day before the window. */
   readonly skipped: number;
-  /** Why the check did not run, for `not_checked`. Otherwise `null`. */
+  /** Why the check did not run, for `not_checked`, naming a partial or stale read when that is why. Otherwise `null`. */
   readonly reason: string | null;
 }
 
@@ -235,13 +237,18 @@ export const evaluateCheck = (
       value: reading.value,
     }));
 
+  // A breach on a partial read is real. A pass on one is not: what was not
+  // read may have broken the check.
+  const untrusted = breaches.length === 0 ? untrustedRead(read) : null;
+  const clean = untrusted === null ? "pass" : "not_checked";
+
   return {
     breaches,
     check: name,
     checked: measured.length,
-    reason: null,
+    reason: untrusted,
     skipped: readings.readings.skipped,
-    status: breaches.length > 0 ? "fail" : "pass",
+    status: breaches.length > 0 ? "fail" : clean,
   };
 };
 

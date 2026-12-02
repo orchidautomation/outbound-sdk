@@ -29,8 +29,8 @@ The bounce and reply alerts appear three times: once for the two-day total, and 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `rules` | `AlertRule[]` | required | Checked against every record, in order. |
-| `notify` | `(alerts: Alert[]) => void \| Promise<void>` | required | Called once per operation that fired at least one alert, with all of that operation's alerts. Not awaited. |
-| `dedupe` | `AlertDedupe` | none | A store of the alerts already notified: `has(key)` and `add(key)`, sync or async. With it, an alert is notified once, however many reads show it, and `notify` gets only the alerts not seen before. The key is in [what counts as a repeat](#what-counts-as-a-repeat). `memoryAlertDedupe()` keeps the keys in this process's memory, for one run. Supply your own to remember across runs: the SDK stores nothing itself. A store that fails is ignored and cannot fail the read; nothing is notified for that read. |
+| `notify` | `(alerts: Alert[]) => void \| Promise<void>` | required | Called once per operation that fired at least one alert, with all of that operation's alerts. The read does not wait for it; call [`flush()`](#what-it-adds) to wait. |
+| `dedupe` | `AlertDedupe` | none | A store of the alerts already notified: `has(key)` and `add(key)`, sync or async. With it, an alert is notified once, however many reads show it, and `notify` gets only the alerts not seen before. The key is in [what counts as a repeat](#what-counts-as-a-repeat). `memoryAlertDedupe()` keeps the keys in this process's memory, for one run. Supply your own to remember across runs: the SDK stores nothing itself. A key is stored only after `notify` resolves, so delivery is at least once (see [what counts as a repeat](#what-counts-as-a-repeat)). A store that fails is ignored and cannot fail the read; if its `has` fails, nothing is notified for that read. |
 
 ## Built-in rules
 
@@ -73,15 +73,18 @@ With `dedupe`, an alert is a repeat of one already notified when it has the same
 | From a state rule (`state: true`, as `senderNotActive()` is) | `rule\|subject\|value`, for example `sender-not-active\|instantly:ws:s1\|paused` | A sender paused, then in error, is two alerts. One that stays paused is one, and so is one that goes back to a status already notified. |
 | Anything else: a row that totals a range, or your own rule without `day` or `state` | `rule\|subject` | Notified once for that subject, whatever its value. |
 
-Each key is stored in your `dedupe` store as it is notified. A rate that changes on a day already notified is not a new alert.
+A key is stored in your `dedupe` store after `notify` resolves for it. If `notify` throws or rejects, the key is not stored and the next read that shows the alert, in this run or a later one, notifies again. That is at-least-once delivery: an outage cannot lose an alert, and a crash between a successful `notify` and the store write, or a store write that fails, sends it a second time. Make your notifier safe to repeat. A rate that changes on a day already notified is not a new alert.
 
 ## What it adds
 
 | Member | Returns |
 | --- | --- |
 | `outbound.alerts.evaluate(records)` | The alerts those records fire. It does not call `notify`. |
+| `outbound.alerts.flush()` | A promise that resolves when every `notify` started so far has settled, with its `dedupe` check and the storing of its keys. It never rejects. |
 
 Use `evaluate` to check records you already hold, or to test a rule.
+
+A read returns before `notify` has run. In a cron route or a Worker, `await outbound.alerts.flush()` before the handler returns, or pass it to `waitUntil(outbound.alerts.flush())`, or the runtime can stop the process with an alert still unsent.
 
 ## What it changes
 
@@ -105,8 +108,9 @@ It changes no capability, no record and nothing in `meta`. Records pass through 
 
 | What happened | What you get | What to do |
 | --- | --- | --- |
-| `notify` throws or rejects | Nothing. The read succeeds and the alerts are lost. | Make the notifier retry or queue on its own. |
-| `notify` is slow | Nothing. The read does not wait for it. | An alert can arrive after the read returns. |
+| `notify` throws or rejects | Nothing. The read succeeds. With `dedupe`, the alerts are not marked as notified and are sent again on the next read. Without `dedupe`, they are lost. | Pass `dedupe` and a persistent store so a failed alert is retried. |
+| `notify` is slow | Nothing. The read does not wait for it. | An alert can arrive after the read returns. `await outbound.alerts.flush()` before a scheduled run exits. |
+| The `dedupe` store's `add` fails after a good `notify` | Nothing. The read succeeds. | The alert is sent again next time. Make the notifier safe to repeat. |
 | A rule's `check` throws | The read fails with that error | Guard a rule you write against records it does not expect. |
 | The read fails | No rules run | Nothing. A failed read is not an alert. Watch for errors with [hooks](/docs/api/hooks). |
 | A row is too small for a rate | No alert | Lower `minSent` if small rows matter to you. |

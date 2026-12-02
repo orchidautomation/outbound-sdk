@@ -1,7 +1,7 @@
 // outbound-sdk/alerts: fixed rules, checked after reads. A rule is plain
 // arithmetic on what was just read; no model is involved. When a rule fires,
 // your `notify` function is called. It is fire-and-forget: a notifier that
-// fails cannot fail the read.
+// fails cannot fail the read. `flush()` waits for what is still being sent.
 
 import type { Campaign, MetricRow, Sender } from "../internal/entities.ts";
 import { computeRates } from "../internal/metrics.ts";
@@ -45,7 +45,9 @@ export interface AlertRule {
 
 /**
  * Remembers which alerts were already notified, by a key per alert. Supply
- * your own to remember across runs; the SDK stores nothing itself.
+ * your own to remember across runs; the SDK stores nothing itself. A key is
+ * added only after `notify` resolves (at least once), so an alert whose
+ * notifier failed is sent again.
  */
 export interface AlertDedupe {
   readonly has: (key: string) => boolean | Promise<boolean>;
@@ -80,6 +82,13 @@ export interface AlertsExtension {
   readonly alerts: {
     /** Checks records against the rules without notifying. */
     readonly evaluate: (records: readonly OutboundRecord[]) => Alert[];
+    /**
+     * Resolves when every `notify` started so far has settled, including its
+     * dedupe check and the storing of its keys. Never rejects. Await it at the
+     * end of a scheduled run, or pass it to `waitUntil`, so the process is
+     * not stopped with an alert still being sent.
+     */
+    readonly flush: () => Promise<void>;
   };
 }
 
@@ -202,23 +211,45 @@ const keyOf = (alert: Alert, rule: AlertRule): string =>
     ...(rule.state === true ? [String(alert.value)] : []),
   ].join("|");
 
-/** The alerts not notified before, each marked as notified. */
+/**
+ * The alerts not notified before. Nothing is marked as notified here: that
+ * waits until `notify` has succeeded, so a failed notify is retried.
+ */
 const fresh = async (
   fired: readonly Fired[],
   seen: AlertDedupe
-): Promise<Alert[]> => {
-  const unseen: Alert[] = [];
+): Promise<Fired[]> => {
+  const unseen: Fired[] = [];
+  // The same alert twice in one read is notified once.
+  const inThisRead = new Set<string>();
 
-  for (const { alert, key } of fired) {
-    // oxlint-disable-next-line no-await-in-loop -- one key at a time, so the same alert twice in one read is caught.
-    if (!(await seen.has(key))) {
-      // oxlint-disable-next-line no-await-in-loop -- marked before the next key is checked.
-      await seen.add(key);
-      unseen.push(alert);
+  for (const each of fired) {
+    if (!inThisRead.has(each.key)) {
+      inThisRead.add(each.key);
+
+      // oxlint-disable-next-line no-await-in-loop -- one key at a time.
+      if (!(await seen.has(each.key))) {
+        unseen.push(each);
+      }
     }
   }
 
   return unseen;
+};
+
+/** Marks alerts as notified. A store that fails cannot fail the read; the alert is sent again next time. */
+const remember = async (
+  due: readonly Fired[],
+  seen: AlertDedupe
+): Promise<void> => {
+  for (const { key } of due) {
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- one key at a time.
+      await seen.add(key);
+    } catch {
+      ignore();
+    }
+  }
 };
 
 /** Runs fixed rules after reads and calls `notify` with what fired. */
@@ -265,32 +296,60 @@ export const alerts = (
   // same alert unseen.
   let last: Promise<void> = Promise.resolve();
 
+  // Every delivery still running, so `flush` can wait for them.
+  const pending = new Set<Promise<void>>();
+
+  const track = (delivery: Promise<void>): void => {
+    pending.add(delivery);
+    // oxlint-disable-next-line promise/prefer-await-to-then -- forgets the delivery when it settles.
+    void delivery.then(() => pending.delete(delivery));
+  };
+
+  // At least once: the keys are stored only after `notify` resolves. If it
+  // throws, they stay unseen and the next read or run notifies again.
   const notifyFresh = (fired: readonly Fired[], seen: AlertDedupe): void => {
-    last = (async () => {
+    const before = last;
+
+    const delivery = (async () => {
+      await before;
+
       try {
-        await last;
         const due = await fresh(fired, seen);
 
         if (due.length > 0) {
-          await options.notify(due);
+          await options.notify(due.map((each) => each.alert));
+          await remember(due, seen);
         }
       } catch {
         ignore();
       }
     })();
+
+    last = delivery;
+    track(delivery);
   };
 
   const notifyAll = (fired: readonly Alert[]): void => {
-    try {
-      // oxlint-disable-next-line promise/prefer-await-to-then -- fire-and-forget by design.
-      Promise.resolve(options.notify(fired)).catch(ignore);
-    } catch {
-      ignore();
+    track(
+      (async () => {
+        try {
+          await options.notify(fired);
+        } catch {
+          ignore();
+        }
+      })()
+    );
+  };
+
+  const flush = async (): Promise<void> => {
+    while (pending.size > 0) {
+      // oxlint-disable-next-line no-await-in-loop -- a delivery can start another before this one settles.
+      await Promise.all(pending);
     }
   };
 
   return {
-    extend: () => ({ alerts: { evaluate } }),
+    extend: () => ({ alerts: { evaluate, flush } }),
     name: "alerts",
     wrap: async (operation, next) => {
       const output = await next(operation);
