@@ -6,7 +6,7 @@
 import { z } from "zod";
 
 import { metricRowSchema, senderSchema } from "../internal/entities.ts";
-import type { MetricRow, Sender } from "../internal/entities.ts";
+import type { MetricRow } from "../internal/entities.ts";
 import { computeRates } from "../internal/metrics.ts";
 import type { OutboundRecord } from "../internal/outbound/operations.ts";
 import type { CheckMetricName, CheckSource } from "./check-schema.ts";
@@ -24,6 +24,8 @@ export interface Measurement {
   readonly campaign: string | null;
   readonly sender: string | null;
   readonly person: string | null;
+  /** The client `clients()` tagged the record with, when it did. */
+  readonly client?: string | undefined;
 }
 
 export interface Readings {
@@ -56,6 +58,14 @@ interface RowReading {
   readonly numbers: CheckNumbers;
 }
 
+// The record schemas drop fields they do not name, so the client `clients()`
+// added is named here to be kept.
+const label = { client: z.string().optional().catch(undefined) };
+
+const taggedRow = metricRowSchema.extend(label);
+
+const taggedSender = senderSchema.extend(label);
+
 const rowReading = (metric: CheckMetricName, row: MetricRow): RowReading => {
   if (metric === "bounce_rate") {
     return {
@@ -80,7 +90,7 @@ const rowReading = (metric: CheckMetricName, row: MetricRow): RowReading => {
 
 const fromRows = (
   metric: CheckMetricName,
-  rows: readonly MetricRow[],
+  rows: readonly z.infer<typeof taggedRow>[],
   options: MeasureOptions
 ): Readings => {
   const inWindow = rows.filter(
@@ -103,6 +113,7 @@ const fromRows = (
       {
         ...blank,
         campaign: row.scope === "campaign" ? row.scopeRef : null,
+        client: row.client,
         day: row.date,
         numbers,
         sender: row.scope === "sender" ? row.scopeRef : null,
@@ -115,12 +126,15 @@ const fromRows = (
   return { measured, skipped: rows.length - measured.length };
 };
 
-const fromSenders = (senders: readonly Sender[]): Readings => {
+const fromSenders = (
+  senders: readonly z.infer<typeof taggedSender>[]
+): Readings => {
   const known = senders.filter((sender) => sender.status !== "unknown");
 
   return {
     measured: known.map((sender) => ({
       ...blank,
+      client: sender.client,
       numbers: { status: sender.status },
       sender: sender.ref,
       subject: sender.ref,
@@ -391,8 +405,8 @@ const fromRecords = (
 ): Measured => {
   const list = listed.safeParse(input);
   const records = list.success ? list.data : [input];
-  const rows = source === "stats" ? parsedAll(metricRowSchema, records) : [];
-  const senders = source === "senders" ? parsedAll(senderSchema, records) : [];
+  const rows = source === "stats" ? parsedAll(taggedRow, records) : [];
+  const senders = source === "senders" ? parsedAll(taggedSender, records) : [];
 
   // Other records beside the right ones are fine: a rule sees every record.
   // Only nothing of the right kind, out of something, is a wrong input.

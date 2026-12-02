@@ -6,17 +6,17 @@
 // matches decides; anything matching no rule is `unassigned`, never placed
 // in a client by guesswork.
 
+import { z } from "zod";
+
 import { mapConcurrent } from "../internal/concurrency.ts";
 import type { OperationOptions } from "../internal/engine/engine.ts";
 import type { Campaign } from "../internal/entities.ts";
+import { OutboundError } from "../internal/errors.ts";
 import { emptyCounts, sumMeasured } from "../internal/metrics.ts";
 import type { MetricCounts } from "../internal/metrics.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
 import type { OutboundRecord } from "../internal/outbound/operations.ts";
-import type {
-  NextOperation,
-  OutboundPlugin,
-} from "../internal/outbound/plugins.ts";
+import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
 import { parseRef } from "../internal/ref.ts";
 
 export const UNASSIGNED = "unassigned";
@@ -52,6 +52,16 @@ export interface ClientStatsOptions extends OperationOptions {
 
 export interface ClientsExtension {
   readonly clients: {
+    /**
+     * The client a record belongs to, by the rules records are tagged with. A
+     * string is a campaign's ref; for anything else, pass the record. A tag or
+     * name rule reads the campaign with `campaigns.get` once if it has not
+     * been seen. Throws `Invalid` for a string that is not a ref.
+     */
+    readonly of: (
+      recordOrRef: OutboundRecord | string,
+      options?: OperationOptions
+    ) => Promise<string>;
     /** Every client named by a rule, in rule order. */
     readonly names: () => string[];
     /**
@@ -76,10 +86,23 @@ interface CampaignFacts {
   readonly tags: readonly string[];
 }
 
-const isCampaign = (record: OutboundRecord): record is Campaign =>
+/** Reads one campaign, for a rule that needs its tags or name. */
+type LoadCampaign = (ref: string) => Promise<readonly OutboundRecord[]>;
+
+const isCampaign = (record: Assignable): record is Campaign =>
   "tags" in record && "channel" in record;
 
-const campaignRefOf = (record: OutboundRecord): string | null => {
+/** A campaign known only by its ref, as `clients.of` is given it. */
+interface CampaignPointer {
+  readonly provider: string;
+  readonly workspaceId: string;
+  readonly campaignRef: string;
+}
+
+/** What a client can be assigned to. */
+type Assignable = CampaignPointer | OutboundRecord;
+
+const campaignRefOf = (record: Assignable): string | null => {
   if (isCampaign(record)) {
     return record.ref;
   }
@@ -120,7 +143,7 @@ const withoutState = (rule: ClientRule): ClientRule =>
 
 const matches = (
   rule: ClientRule,
-  record: OutboundRecord,
+  record: Assignable,
   campaign: CampaignFacts | null
 ): boolean =>
   (rule.provider === undefined || rule.provider === record.provider) &&
@@ -156,9 +179,15 @@ class Assigner {
   }
 
   async #campaignFor(
-    record: OutboundRecord,
-    next: NextOperation
+    record: Assignable,
+    load: LoadCampaign
   ): Promise<CampaignFacts | null> {
+    // A campaign says what it is itself. Looking it up would read it again,
+    // and an inner layer asking about that read would never finish.
+    if (isCampaign(record)) {
+      return record;
+    }
+
     const ref = campaignRefOf(record);
 
     if (ref === null) {
@@ -172,22 +201,24 @@ class Assigner {
     }
 
     // A tag or name rule needs the campaign itself. It is fetched once.
-    const output = await next({ id: ref, kind: "campaigns.get" });
-
-    for (const item of output.items) {
-      this.remember(item);
+    for (const item of await load(ref)) {
+      // A read through every plugin has been remembered on its way past this
+      // one, before an outer layer such as `redact` could change it.
+      if (!this.#campaigns.has(item.ref)) {
+        this.remember(item);
+      }
     }
 
     return this.#campaigns.get(ref) ?? { name: "", ref, tags: [] };
   }
 
-  async assign(record: OutboundRecord, next: NextOperation): Promise<string> {
+  async assign(record: Assignable, load: LoadCampaign): Promise<string> {
     if (this.#rules.length === 0) {
       // One workspace is one client.
       return record.workspaceId;
     }
 
-    const campaign = await this.#campaignFor(record, next);
+    const campaign = await this.#campaignFor(record, load);
 
     return (
       this.#rules.find((rule) => matches(rule, record, campaign))?.client ??
@@ -195,6 +226,38 @@ class Assigner {
     );
   }
 }
+
+const campaignAt = (ref: string): CampaignPointer => {
+  const parts = parseRef(ref);
+
+  if (parts === null) {
+    throw new OutboundError(
+      "Invalid",
+      `${ref} is not a ref. Pass a campaign's provider:workspaceId:id ref, or a record`
+    );
+  }
+
+  return {
+    campaignRef: ref,
+    provider: parts.provider,
+    workspaceId: parts.workspaceId,
+  };
+};
+
+const isRef = (recordOrRef: OutboundRecord | string): recordOrRef is string =>
+  z.string().safeParse(recordOrRef).success;
+
+const clientFor = async (
+  assigner: Assigner,
+  outbound: OutboundApi,
+  recordOrRef: OutboundRecord | string,
+  options: OperationOptions
+): Promise<string> =>
+  await assigner.assign(
+    isRef(recordOrRef) ? campaignAt(recordOrRef) : recordOrRef,
+    // Through every plugin, as any read of the caller's would go.
+    async (ref) => [await outbound.campaigns.get(ref, options)]
+  );
 
 const clientStats = async (
   outbound: OutboundApi,
@@ -251,6 +314,8 @@ export const clients = (
     extend: (outbound) => ({
       clients: {
         names: () => assigner.names(),
+        of: (recordOrRef, ofOptions = {}) =>
+          clientFor(assigner, outbound, recordOrRef, ofOptions),
         read: (statsOptions = {}) => clientStats(outbound, statsOptions),
         stats: async (statsOptions = {}) => {
           const read = await clientStats(outbound, statsOptions);
@@ -260,7 +325,15 @@ export const clients = (
       },
     }),
     name: "clients",
-    wrap: async (operation, next) => {
+    wrap: async (operation, next, info) => {
+      const load: LoadCampaign = async (ref) => {
+        const found = await next({ id: ref, kind: "campaigns.get" });
+
+        return found.items;
+      };
+
+      info.clientOf = (record) => assigner.assign(record, load);
+
       const output = await next(operation);
 
       for (const item of output.items) {
@@ -271,7 +344,7 @@ export const clients = (
 
       for (const item of output.items) {
         // oxlint-disable-next-line no-await-in-loop -- a campaign lookup is memoised, so later records reuse it.
-        const client = await assigner.assign(item, next);
+        const client = await assigner.assign(item, load);
 
         const tagged: OutboundRecord & { readonly client: string } = {
           ...item,
