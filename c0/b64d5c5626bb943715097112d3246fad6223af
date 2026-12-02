@@ -1,0 +1,73 @@
+packages/outbound-sdk/test/insights/campaign-ranking.test.ts
+  s_feb86563dfae8d::t_33d47b29a93cb9 304-306,334,338-339
+  s_feb86563dfae8d::t_50e459302ddad0 342-344
+.changeset/bound-rates-and-p-values.md
+  s_feb86563dfae8d::t_c64c1dd19179f1 1-5
+packages/outbound-sdk/src/insights/copy/variant-test.ts
+  s_feb86563dfae8d::t_81a46846737ddd 13,166,168-171,209-214
+packages/outbound-sdk/src/insights/ops/tag-rollup.ts
+  s_feb86563dfae8d::t_8d5e410ab528e4 126
+  s_feb86563dfae8d::t_28a908be62ab28 121-125
+  s_feb86563dfae8d::t_8ebfd2fba661db 9
+packages/outbound-sdk/src/insights/ops/period-comparison.ts
+  s_feb86563dfae8d::t_81a46846737ddd 12-18
+  s_feb86563dfae8d::t_14e5aaac610b24 218,221,245-248,256
+  s_feb86563dfae8d::t_8ebfd2fba661db 20
+  s_feb86563dfae8d::t_d925b412018a56 219-220,222
+  s_feb86563dfae8d::t_5333a7f7005fee 215-217,223,240-244
+packages/outbound-sdk/src/insights/ops/channel-mix.ts
+  s_feb86563dfae8d::t_bc837c198fe46e 252
+  s_feb86563dfae8d::t_8ebfd2fba661db 20-24
+  s_feb86563dfae8d::t_81a46846737ddd 11-17,208-214,217-219
+  s_feb86563dfae8d::t_8d5e410ab528e4 258
+  s_feb86563dfae8d::t_28a908be62ab28 253-257
+packages/outbound-sdk/test/insights/rate-bounds.test.ts
+  s_feb86563dfae8d::t_314f77ed7c15f9 1-113,115-117,120-135,137-139,141-152,154-160,162-204,206-207,214,216-224,226-227
+  s_feb86563dfae8d::t_bc837c198fe46e 118-119,140,153,161,205,208-213,215,225
+site/content/_examples/insights-operations/campaign-ranking-response.out.txt
+  s_feb86563dfae8d::t_6c8f850df77169 70
+site/content/docs/insights/operations.mdx
+  s_feb86563dfae8d::t_61b75f12e4b1a8 18,286-287,295,334,373
+packages/outbound-sdk/src/insights/ops/reply-basis.ts
+  s_feb86563dfae8d::t_8ebfd2fba661db 1-5,16-22,24-47,49-64,69-94
+  s_feb86563dfae8d::t_dfff21d78a1765 6-15,23,48,65-68
+packages/outbound-sdk/src/insights/ops/client-report.ts
+  s_feb86563dfae8d::t_8ebfd2fba661db 21
+packages/outbound-sdk/test/insights/channel-mix.test.ts
+  s_feb86563dfae8d::t_bc837c198fe46e 103-109
+  s_feb86563dfae8d::t_ed74acab7f07eb 70-73,76-78,97-100,113-114,116,118,122,133-134,140-141,177
+  s_feb86563dfae8d::t_50e459302ddad0 155,252,255,313
+packages/outbound-sdk/src/insights/ops/shared.ts
+  s_feb86563dfae8d::t_8ebfd2fba661db 20
+  s_feb86563dfae8d::t_dfff21d78a1765 21,157
+packages/outbound-sdk/test/insights/data-quality.test.ts
+  s_feb86563dfae8d::t_0168067a58a042 140,142
+site/content/_examples/agent-tools/calls.out.txt
+  s_feb86563dfae8d::t_6c8f850df77169 109
+packages/outbound-sdk/src/insights/stats.ts
+  s_feb86563dfae8d::t_1f15e5fab139dd 117-119,123,125-126,130-132
+  s_feb86563dfae8d::t_69803713322b2d 84-85,95-102,170-172,190,197-199,201-205
+  s_feb86563dfae8d::t_48a89c3f5eb1e1 86-94,179
+packages/outbound-sdk/src/insights/ops/campaign-ranking.ts
+  s_feb86563dfae8d::t_b467f2d7918a7a 10,125-126,132
+  s_feb86563dfae8d::t_28a908be62ab28 84-85,142,183,208-213,215-216,218
+  s_feb86563dfae8d::t_8d5e410ab528e4 214
+packages/outbound-sdk/test/cards/sender-ops-cards.test.ts
+  s_feb86563dfae8d::t_1f15e5fab139dd 542
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c0b64d5c5626bb943715097112d3246fad6223af",
+  "prompts": {},
+  "sessions": {
+    "s_feb86563dfae8d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1abf55d-b036-4eeb-b7a0-bdbca73a8131",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
