@@ -12,6 +12,7 @@ import { makeRef, parseRef } from "../internal/ref.ts";
 import { findScope } from "../internal/scope/resolve.ts";
 import type { ResolvedScope } from "../internal/scope/resolve.ts";
 import { parseScope } from "../internal/scope/rule.ts";
+import { migrating } from "./credential-keys.ts";
 import { inboxLeftOut } from "./inbox.ts";
 import { runOnceIfCheaper } from "./once.ts";
 import { runScoped } from "./scoped.ts";
@@ -292,16 +293,14 @@ export const sync = (
       now: options.now ?? (() => Date.now()),
       outbound,
       overlapMs: (options.overlapMinutes ?? 5) * 60_000,
-      store: options.checkpoints,
+      store: migrating(options.checkpoints),
     };
 
     return {
       sync: {
         reset: async (collection, campaignId) => {
           assertCollection(outbound, collection);
-          await options.checkpoints.delete(
-            keyFor(outbound, collection, campaignId)
-          );
+          await runner.store.delete(keyFor(outbound, collection, campaignId));
         },
         run: async (collection, runOptions) => {
           assertCollection(outbound, collection);

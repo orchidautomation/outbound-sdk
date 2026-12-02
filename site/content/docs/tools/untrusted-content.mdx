@@ -76,6 +76,7 @@ The sample below answers the one request it makes with a lead label built from I
 ## What is not wrapped
 
 - **Names, subjects and other short fields.** A campaign name, a list name or a tag is returned as a plain string. A prospect does not usually write these, but anyone who can edit your vendor account can.
+- **A lead's `title` and `location`.** On LinkedIn the title is the headline the prospect writes and the location is a profile field, so both are prospect-written text. `hot_leads` and `account_summary` return the title as a plain string, and the `redact` plugin leaves both as they are unless `fields` names `"title"` and `"location"`. With `redact` on and bodies refused, they are the free text a prospect controls that still reaches the model.
 - **Insight tools.** The [insights](/docs/insights) offered through `extra` return their own result shapes and do not use this wrapper. None of them reads message bodies, but `dropped_replies` returns each reply's subject line as a plain string, and a prospect can write a subject line.
 - **The MCP server's instructions** repeat the rule once for the whole server. See [`outbound mcp`](/docs/cli/mcp).
 

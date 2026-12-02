@@ -124,7 +124,11 @@ test("person() refuses under a redact that masks identifiers, and works when it 
   assert.equal(person.records.length, 2, "the profile linked a second record");
   const { hash, leadsByToken, resolves, ...redacted } = names.redacted;
 
-  assert.deepEqual(redacted, { fields: ["name"], strategy: "mask" });
+  assert.deepEqual(redacted, {
+    fields: ["name"],
+    stableAcrossRuns: false,
+    strategy: "mask",
+  });
   assert.equal(typeof leadsByToken, "function");
   assert.equal(typeof resolves, "function");
   assert.equal(hash("Alex"), "[redacted]");

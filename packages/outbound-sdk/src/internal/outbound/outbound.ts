@@ -4,6 +4,7 @@
 import type { Adapter } from "../adapter.ts";
 import { resolveCapabilities } from "../capabilities.ts";
 import type { Capabilities } from "../capabilities.ts";
+import { credentialFingerprint } from "../credential.ts";
 import { RequestEngine } from "../engine/engine.ts";
 import type { LimitsSnapshot, OperationOptions } from "../engine/engine.ts";
 import type { RateLimitStore } from "../engine/rate-store.ts";
@@ -71,6 +72,7 @@ import {
   composeOperations,
   installExtensions,
   narrowCapabilities,
+  variantOf,
 } from "./plugins.ts";
 import type { OutboundPlugin } from "./plugins.ts";
 import { makeRawClient } from "./raw.ts";
@@ -208,26 +210,24 @@ export class Outbound<
     assertUniquePluginNames(plugins);
     const declared = resolveCapabilities(adapter.capabilities);
     const narrowed = narrowCapabilities(declared, plugins);
+    const all = [...plugins, ...layers];
 
     // The notes travel on the output, so a plugin that stores the output,
     // such as cache or failover, replays them with it.
-    const run = composeOperations(
-      [...plugins, ...layers],
-      async (operation, info) => {
-        const notes: string[] = [];
+    const run = composeOperations(all, async (operation, info) => {
+      const notes: string[] = [];
 
-        const output = await dispatch(
-          {
-            adapter,
-            capabilities: declared,
-            ctx: engine.contextFor(adapter, info.state, notes),
-          },
-          operation
-        );
+      const output = await dispatch(
+        {
+          adapter,
+          capabilities: declared,
+          ctx: engine.contextFor(adapter, info.state, notes),
+        },
+        operation
+      );
 
-        return notes.length === 0 ? output : { ...output, notes };
-      }
-    );
+      return notes.length === 0 ? output : { ...output, notes };
+    });
 
     this.#options = options;
     this.#plugins = plugins;
@@ -235,9 +235,16 @@ export class Outbound<
     this.#core = {
       adapter,
       allowWrites: options.allowWrites ?? false,
+      credential: credentialFingerprint(adapter.secrets),
       engine,
       gate: { ...narrowed, provider: adapter.name },
+      onCall: (info) => {
+        for (const plugin of all) {
+          plugin.onCall?.(info);
+        }
+      },
       run,
+      variant: variantOf(all),
     };
     this.campaigns = makeCollection(
       this.#core,
@@ -291,6 +298,10 @@ export class Outbound<
 
   get workspaceId(): string {
     return this.#core.adapter.workspaceId;
+  }
+
+  get credential(): string | undefined {
+    return this.#core.credential;
   }
 
   get capabilities(): Capabilities {

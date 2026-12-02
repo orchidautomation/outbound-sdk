@@ -3,6 +3,23 @@
 
 const EMAIL = /[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+/gu;
 
+// A URL writes `@` as `%40`, or `%2540` once it was encoded twice. The local
+// part stops at what a URL uses to separate (`/ ? = &`), so what surrounds
+// the address is kept.
+const ENCODED_EMAIL =
+  /(?:[\w.!#$'*+^`{|}~-]|%[0-9a-f]{2})+(?:%40|%2540)[\w-]+(?:\.[\w-]+)+/giu;
+
+// The forms a secret takes in a URL: as written, percent-encoded, encoded as
+// a whole URL, and as a form (URLSearchParams) writes it.
+const secretForms = (secret: string): readonly string[] => [
+  ...new Set([
+    secret,
+    encodeURIComponent(secret),
+    encodeURI(secret),
+    new URLSearchParams({ k: secret }).toString().slice(2),
+  ]),
+];
+
 export const REDACTED_KEY = "[redacted-key]";
 export const REDACTED_EMAIL = "[redacted-email]";
 
@@ -15,12 +32,15 @@ export const redactText = (
 
   for (const secret of secrets) {
     if (secret.length >= 4) {
-      result = result.replaceAll(secret, REDACTED_KEY);
-      result = result.replaceAll(encodeURIComponent(secret), REDACTED_KEY);
+      for (const form of secretForms(secret)) {
+        result = result.replaceAll(form, REDACTED_KEY);
+      }
     }
   }
 
-  return result.replaceAll(EMAIL, REDACTED_EMAIL);
+  return result
+    .replaceAll(ENCODED_EMAIL, REDACTED_EMAIL)
+    .replaceAll(EMAIL, REDACTED_EMAIL);
 };
 
 /** A URL safe to log: secrets and emails removed, including from the query. */

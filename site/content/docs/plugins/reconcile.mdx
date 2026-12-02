@@ -89,7 +89,7 @@ Both checks read through the instance's public API, so every layer applies. Two 
 - `cache` can serve an old listing, and then a recent message reads as an unmatched event, or a deleted record as still present. Reconcile on an instance without a cache on list operations.
 - `failover` can serve a stale listing when the vendor is down, with the same effect. The report does not carry `meta`, so it cannot tell you.
 
-Events passed in are compared by `messageRef` only. Events that went through `redact` still carry their refs and compare the same.
+Events passed in are compared by `messageRef` only. Redacted refs compare across runs when `redact` uses a fixed key. Keyless `mask` makes identifier tokens that change between instances, so the report cannot safely compare those refs.
 
 ## When it cannot answer
 
@@ -104,6 +104,7 @@ Events passed in are compared by `messageRef` only. Events that went through `re
 | What happened | What you get | What to do |
 | --- | --- | --- |
 | The adapter cannot list messages | `events()` throws `Unsupported`, before any request | Use `deletions()` only, or an adapter that declares `messages.list`. |
+| Keyless `redact` masks email or LinkedIn identifiers and a check includes a `redacted:` ref | `events()` or `deletions()` throws `Unsupported`, before any listing | Set the same `key` or `OUTBOUND_REDACT_KEY` for both runs, or compare identifier refs on an instance without `redact`. |
 | Events were stored without `receivedAt` | They are compared, and `late` is empty | Store the receive time with each event. |
 | The window does not cover the events | Every event is unmatched | Pass the window the events were collected in. Nothing checks that they belong to it. |
 | An event repeats | It is counted each time in `checked` and `matched` | Drop repeats when you store events. `parse()` takes a `dedupe` store for that. |

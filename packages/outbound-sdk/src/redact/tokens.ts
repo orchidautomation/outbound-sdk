@@ -2,6 +2,7 @@
 // with, from the caller or OUTBOUND_REDACT_KEY, and the values behind them,
 // held in memory only.
 
+import { credentialFingerprint } from "../internal/credential.ts";
 import { readEnv } from "../internal/env.ts";
 import { OutboundError } from "../internal/errors.ts";
 import type { Operation } from "../internal/outbound/operations.ts";
@@ -25,6 +26,28 @@ export const keyedToken = (
       : new TextEncoder().encode(secret);
 
   return (value) => `redacted:${hmacSha256Hex(key, value).slice(0, 16)}`;
+};
+
+/**
+ * What this redact does to an answer, as a non-secret string for store keys:
+ * the strategy, the fields and a one-way fingerprint of the key. A redact with
+ * no key under `mask` makes a random key of its own, so it names itself: its
+ * tokens match no other instance's.
+ */
+export const scopeOf = (
+  fields: ReadonlySet<string>,
+  strategy: "hash" | "mask",
+  key: string | undefined
+): string => {
+  let keyed = "unkeyed";
+
+  if (key !== undefined) {
+    keyed = credentialFingerprint([key]) ?? keyed;
+  } else if (strategy === "mask") {
+    keyed = `own-${hmacSha256Hex(crypto.getRandomValues(new Uint8Array(16)), "").slice(0, 16)}`;
+  }
+
+  return `${strategy}:${[...fields].toSorted().join(",")}:${keyed}`;
 };
 
 // The key is never put in a message: only its length is checked, and the

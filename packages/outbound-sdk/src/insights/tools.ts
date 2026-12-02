@@ -250,19 +250,24 @@ const toTool = (
           : { capSetting, maxRequests: set }
       );
 
+      const reported = {
+        complete: result.meta.complete && note === null,
+        computedAt: result.meta.computedAt,
+        evidence: result.meta.evidence,
+        notes:
+          note === null ? [...result.meta.notes] : [note, ...result.meta.notes],
+        provider: result.meta.provider,
+        requests: result.meta.requests,
+      };
+
+      const { oldestFetchedAt } = result.meta;
+
       return {
         data: withOfferedNext(result.data, offered),
-        meta: {
-          complete: result.meta.complete && note === null,
-          computedAt: result.meta.computedAt,
-          evidence: result.meta.evidence,
-          notes:
-            note === null
-              ? [...result.meta.notes]
-              : [note, ...result.meta.notes],
-          provider: result.meta.provider,
-          requests: result.meta.requests,
-        },
+        meta:
+          oldestFetchedAt === undefined
+            ? reported
+            : { ...reported, oldestFetchedAt },
         next: hintFor(definition.next, offered),
         ok: true,
       };

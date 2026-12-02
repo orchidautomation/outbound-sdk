@@ -16,6 +16,18 @@ import type { Operation, OperationOutput } from "./operations.ts";
 export interface OperationInfo {
   readonly provider: string;
   readonly workspaceId: string;
+  /**
+   * A non-secret fingerprint of the credential behind the adapter, `undefined`
+   * when it holds none. Stores key on it so two accounts that share a
+   * workspace label never share an entry.
+   */
+  readonly credential: string | undefined;
+  /**
+   * What the plugins on this instance change in an answer, from their
+   * `keyScope`. Stores key on it so an entry masked one way is never served
+   * to an instance that masks another. `undefined` when no plugin declares one.
+   */
+  readonly variant: string | undefined;
   readonly adapter: Adapter;
   /** What the call has used so far. Plugins may read it and may add to it. */
   readonly state: CallState;
@@ -26,12 +38,20 @@ export type NextOperation = (operation: Operation) => Promise<OperationOutput>;
 export interface OutboundPlugin<Extension = unknown> {
   /** Names the plugin in errors and diagnostics. */
   readonly name: string;
+  /**
+   * A non-secret string that says what this plugin changes in an answer, for
+   * example what it masks. A store plugin mixes every plugin's scope into its
+   * keys, so instances that change answers differently keep separate entries.
+   */
+  readonly keyScope?: string | undefined;
   /** Intercepts an operation. Call `next` to continue inward. */
   readonly wrap?: (
     operation: Operation,
     next: NextOperation,
     info: OperationInfo
   ) => Promise<OperationOutput>;
+  /** Configures each new call state before any operation or raw/native request runs. */
+  readonly onCall?: ((info: OperationInfo) => void) | undefined;
   /** Returns the capabilities to advertise. Anything it widens is ignored. */
   readonly capabilities?: (capabilities: Capabilities) => Capabilities;
   /** Adds methods to the instance. A name that already exists is an error. */
@@ -105,6 +125,17 @@ export const composeOperations = (
 
     return run(0, operation);
   };
+};
+
+/** What the plugins change in an answer, in order, or `undefined` when none says. */
+export const variantOf = (
+  plugins: readonly OutboundPlugin[]
+): string | undefined => {
+  const scopes = plugins.flatMap((plugin) =>
+    plugin.keyScope === undefined ? [] : [`${plugin.name}=${plugin.keyScope}`]
+  );
+
+  return scopes.length === 0 ? undefined : scopes.join(";");
 };
 
 export const assertUniquePluginNames = (

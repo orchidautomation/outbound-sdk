@@ -124,7 +124,11 @@ test("cache uses the store it is given, keyed per credential and operation", asy
   await clock.settle(outbound.campaigns.list());
 
   const key = cacheKey(
-    { provider: "testvendor", workspaceId: "default" },
+    {
+      credential: outbound.credential,
+      provider: "testvendor",
+      workspaceId: "default",
+    },
     {
       kind: "campaigns.list",
       query: { limit: undefined, next: undefined, status: undefined },
@@ -137,6 +141,20 @@ test("cache uses the store it is given, keyed per credential and operation", asy
     cacheKey(
       { provider: "testvendor", workspaceId: "other" },
       { kind: "campaigns.list", query: {} }
+    )
+  );
+  assert.notEqual(
+    key,
+    cacheKey(
+      {
+        credential: "0123456789abcdef",
+        provider: "testvendor",
+        workspaceId: "default",
+      },
+      {
+        kind: "campaigns.list",
+        query: { limit: undefined, next: undefined, status: undefined },
+      }
     )
   );
   await store.delete(key);
