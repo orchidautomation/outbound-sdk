@@ -167,7 +167,13 @@ const footer = (meta: CardMeta, notes: readonly string[]): CardNode => {
   const lines = [
     ...(meta.complete
       ? []
-      : ["Incomplete: a cap stopped a read early, so totals are a floor."]),
+      : [
+          meta.notes.some((note) =>
+            note.includes("was left out of the client rollup")
+          )
+            ? "Incomplete: failed workspaces were left out of the rollup."
+            : "Incomplete: a cap stopped a read early, so totals are a floor.",
+        ]),
     ...notes,
     ...meta.notes,
   ].map((note) => `Note: ${clip(note, MAX_BULLET)}`);

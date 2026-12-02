@@ -4,8 +4,7 @@ import type { Lead, Message } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { undeterminedNote } from "../internal/identifiers.ts";
 import type { PersonLink } from "../internal/identifiers.ts";
-import type { Json } from "../internal/json.ts";
-import type { MetricCounts } from "../internal/metrics.ts";
+import type { Json, JsonObject } from "../internal/json.ts";
 import { plural } from "../internal/numbers.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
 import {
@@ -119,29 +118,59 @@ interface WithClients {
   readonly clients: {
     readonly read: (range: {
       from?: string | undefined;
+      partial?: boolean | undefined;
       to?: string | undefined;
-    }) => Promise<{
-      readonly clients: readonly {
-        readonly client: string;
-        readonly campaigns: number;
-        readonly counts: MetricCounts;
-      }[];
-      readonly requests: number;
-    }>;
+    }) => Promise<ClientStatsToolRead>;
   };
 }
+
+interface ClientStatsToolEntry {
+  readonly client: string;
+  readonly campaigns: number;
+  readonly counts: {
+    readonly contacted: number | null;
+    readonly positive: number | null;
+    readonly replied: number | null;
+    readonly sent: number | null;
+  };
+}
+
+type ClientStatsToolRead =
+  | {
+      readonly clients: readonly ClientStatsToolEntry[];
+      readonly requests: number;
+    }
+  | {
+      readonly clients: readonly ClientStatsToolEntry[];
+      readonly failed: readonly {
+        readonly code: string;
+        readonly message: string;
+        readonly workspace: string;
+      }[];
+      readonly meta: {
+        readonly complete: boolean;
+        readonly notes: readonly string[];
+      };
+      readonly requests: number;
+    };
 
 const hasClients = (
   outbound: OutboundApi
 ): outbound is OutboundApi & WithClients => "clients" in outbound;
 
 const compareInput = z.object({
+  partial: z
+    .boolean()
+    .optional()
+    .describe(
+      "Keep successful workspaces and report failures with incomplete coverage"
+    ),
   ...optionalRange,
 });
 
 export const compareClients: ToolDefinition<z.infer<typeof compareInput>> = {
   description:
-    "The same counts for every client, side by side. Each client's numbers are its campaigns added together, so unique counts can count one person twice. Costs one vendor request per campaign. Needs the clients plugin.",
+    "The same counts for every client, side by side. Each client's numbers are its campaigns added together, so unique counts can count one person twice. Costs one vendor request per campaign. With partial: true, successful workspaces are kept and failures are reported with incomplete coverage. Needs the clients plugin.",
   inputSchema: compareInput,
   name: "compare_clients",
   needs: ["clients", "stats.campaign"],
@@ -153,37 +182,52 @@ export const compareClients: ToolDefinition<z.infer<typeof compareInput>> = {
       );
     }
 
-    const { clients: entries, requests } = await outbound.clients.read({
+    const read = await outbound.clients.read({
       from: input.from,
+      partial: input.partial,
       to: input.to,
     });
 
+    const entries = read.clients;
+    const failed = "failed" in read ? read.failed : undefined;
+    const coverage = "meta" in read ? read.meta : undefined;
+
+    const data: JsonObject = {
+      clients: entries.map((entry) => ({
+        campaigns: entry.campaigns,
+        client: entry.client,
+        contacted: entry.counts.contacted,
+        positive: entry.counts.positive,
+        replied: entry.counts.replied,
+        replyRate:
+          entry.counts.replied === null || !entry.counts.sent
+            ? null
+            : Math.round(
+                (entry.counts.replied /
+                  (entry.counts.contacted ?? entry.counts.sent)) *
+                  10_000
+              ) / 10_000,
+        sent: entry.counts.sent,
+      })),
+    };
+
+    if (failed !== undefined) {
+      data["failed"] = failed.map(({ code, message, workspace }) => ({
+        code,
+        message,
+        workspace,
+      }));
+    }
+
     return {
-      data: {
-        clients: entries.map((entry) => ({
-          campaigns: entry.campaigns,
-          client: entry.client,
-          contacted: entry.counts.contacted,
-          positive: entry.counts.positive,
-          replied: entry.counts.replied,
-          replyRate:
-            entry.counts.replied === null || !entry.counts.sent
-              ? null
-              : Math.round(
-                  (entry.counts.replied /
-                    (entry.counts.contacted ?? entry.counts.sent)) *
-                    10_000
-                ) / 10_000,
-          sent: entry.counts.sent,
-        })),
-      },
+      data,
       // Every campaign is read, with no cap.
       meta: {
-        complete: true,
+        complete: coverage?.complete ?? true,
         evidence: "derived",
-        notes: [],
+        notes: [...(coverage?.notes ?? [])],
         provider: outbound.provider,
-        requests,
+        requests: read.requests,
       },
       next: "A client named unassigned holds campaigns that matched no client rule.",
       ok: true,

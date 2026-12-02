@@ -18,6 +18,10 @@ import type { OutboundApi } from "../internal/outbound/api.ts";
 import type { OutboundRecord } from "../internal/outbound/operations.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
 import { parseRef } from "../internal/ref.ts";
+import { partialClientStats } from "./partial.ts";
+import type { PartialClientStatsRead } from "./partial.ts";
+
+export type { ClientStatsFailure } from "./partial.ts";
 
 export const UNASSIGNED = "unassigned";
 
@@ -47,7 +51,34 @@ export interface ClientStats {
 
 export interface ClientStatsOptions extends OperationOptions {
   readonly from?: string | undefined;
+  readonly partial?: boolean | undefined;
   readonly to?: string | undefined;
+}
+
+export type ClientStatsPartialRead = PartialClientStatsRead<ClientStats>;
+
+type CompleteClientStatsOptions = ClientStatsOptions & {
+  readonly partial?: false | undefined;
+};
+
+type PartialClientStatsOptions = ClientStatsOptions & {
+  readonly partial: true;
+};
+
+interface StatsMethod {
+  (options: PartialClientStatsOptions): Promise<ClientStatsPartialRead>;
+  (options?: CompleteClientStatsOptions): Promise<ClientStats[]>;
+  (
+    options: ClientStatsOptions
+  ): Promise<ClientStats[] | ClientStatsPartialRead>;
+}
+
+interface ReadMethod {
+  (options: PartialClientStatsOptions): Promise<ClientStatsPartialRead>;
+  (options?: CompleteClientStatsOptions): Promise<ClientStatsRead>;
+  (
+    options: ClientStatsOptions
+  ): Promise<ClientStatsRead | ClientStatsPartialRead>;
 }
 
 export interface ClientsExtension {
@@ -68,9 +99,9 @@ export interface ClientsExtension {
      * The same counts for every client, built by adding up each client's
      * campaigns. It costs one stats request per campaign.
      */
-    readonly stats: (options?: ClientStatsOptions) => Promise<ClientStats[]>;
+    readonly stats: StatsMethod;
     /** `stats()` with the vendor requests it made, listing included. */
-    readonly read: (options?: ClientStatsOptions) => Promise<ClientStatsRead>;
+    readonly read: ReadMethod;
   };
 }
 
@@ -261,10 +292,21 @@ const clientFor = async (
 
 const clientStats = async (
   outbound: OutboundApi,
-  options: ClientStatsOptions
+  options: ClientStatsOptions,
+  reportRequests?: (requests: number) => void
 ): Promise<ClientStatsRead> => {
   // `from` and `to` are for the stats reads, not the campaign listing.
-  const { deadline, maxRequests, retries, signal, timeout } = options;
+  const { deadline, from, maxRequests, retries, signal, timeout, to } = options;
+
+  const statsOptions = {
+    deadline,
+    from,
+    maxRequests,
+    retries,
+    signal,
+    timeout,
+    to,
+  };
 
   const walk = outbound.campaigns.listAll({
     deadline,
@@ -277,11 +319,15 @@ const clientStats = async (
   const campaigns = await walk.toArray();
   const byClient = new Map<string, MetricCounts[]>();
   let requests = walk.meta?.requests ?? 0;
+  reportRequests?.(requests);
 
-  const read = await mapConcurrent(campaigns, async (campaign) => ({
-    campaign,
-    stats: await outbound.campaign(campaign.ref).stats(options),
-  }));
+  const read = await mapConcurrent(campaigns, async (campaign) => {
+    const stats = await outbound.campaign(campaign.ref).stats(statsOptions);
+    requests += stats.meta.requests;
+    reportRequests?.(requests);
+
+    return { campaign, stats };
+  });
 
   for (const { campaign, stats } of read) {
     // SAFETY: this plugin's wrap adds `client` to every record, campaigns included.
@@ -289,7 +335,6 @@ const clientStats = async (
       readonly client: string;
     };
 
-    requests += stats.meta.requests;
     byClient.set(client, [...(byClient.get(client) ?? []), ...stats.rows]);
   }
 
@@ -311,19 +356,55 @@ export const clients = (
   const assigner = new Assigner(options.rules ?? []);
 
   return {
-    extend: (outbound) => ({
-      clients: {
-        names: () => assigner.names(),
-        of: (recordOrRef, ofOptions = {}) =>
-          clientFor(assigner, outbound, recordOrRef, ofOptions),
-        read: (statsOptions = {}) => clientStats(outbound, statsOptions),
-        stats: async (statsOptions = {}) => {
-          const read = await clientStats(outbound, statsOptions);
+    extend: (outbound) => {
+      function read(
+        statsOptions: PartialClientStatsOptions
+      ): Promise<ClientStatsPartialRead>;
+      function read(
+        statsOptions?: CompleteClientStatsOptions
+      ): Promise<ClientStatsRead>;
+      function read(
+        statsOptions: ClientStatsOptions
+      ): Promise<ClientStatsRead | ClientStatsPartialRead>;
+      async function read(
+        statsOptions: ClientStatsOptions = {}
+      ): Promise<ClientStatsRead | ClientStatsPartialRead> {
+        return statsOptions.partial === true
+          ? await partialClientStats(outbound, statsOptions, clientStats)
+          : await clientStats(outbound, statsOptions);
+      }
 
-          return read.clients;
+      function stats(
+        statsOptions: PartialClientStatsOptions
+      ): Promise<ClientStatsPartialRead>;
+      function stats(
+        statsOptions?: CompleteClientStatsOptions
+      ): Promise<ClientStats[]>;
+      function stats(
+        statsOptions: ClientStatsOptions
+      ): Promise<ClientStats[] | ClientStatsPartialRead>;
+      async function stats(
+        statsOptions: ClientStatsOptions = {}
+      ): Promise<ClientStats[] | ClientStatsPartialRead> {
+        if (statsOptions.partial === true) {
+          return await partialClientStats(outbound, statsOptions, clientStats);
+        }
+
+        const result = await clientStats(outbound, statsOptions);
+
+        return result.clients;
+      }
+
+      return {
+        clients: {
+          names: () => assigner.names(),
+          of: (recordOrRef, ofOptions = {}) =>
+            clientFor(assigner, outbound, recordOrRef, ofOptions),
+          read,
+          stats,
         },
-      },
-    }),
+      };
+    },
     name: "clients",
     wrap: async (operation, next, info) => {
       const load: LoadCampaign = async (ref) => {

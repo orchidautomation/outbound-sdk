@@ -15,7 +15,7 @@ related:
 Every tool:
 
 - **Takes one JSON object** and describes it as JSON Schema, so any model API can call it.
-- **Returns compact JSON** with `data`, `meta` and `next`. `meta.evidence` says how far to trust the numbers (`exact`, `sampled` or `derived`), `meta.requests` how many vendor requests the call made, `meta.today` is today's date in UTC (a model does not know it, and otherwise guesses the date range it asks for), `meta.computedAt` is the time the numbers are as of, `meta.complete` is `false` when the answer covers part of what was asked, with `meta.notes` saying why, and `next` suggests what to ask after this. Every tool, built-in or insight, reports coverage in `meta.complete` and `meta.notes` and nowhere else. `outbound tool` prints the result in [the CLI's envelope](/docs/cli#the-envelope).
+- **Returns compact JSON** with `data`, `meta` and `next`. `meta.evidence` says how far to trust the numbers (`exact`, `sampled` or `derived`), `meta.requests` is how many vendor requests the call made, or `null` when that total is unknown, `meta.today` is today's date in UTC (a model does not know it, and otherwise guesses the date range it asks for), `meta.computedAt` is the time the numbers are as of, `meta.complete` is `false` when the answer covers part of what was asked, with `meta.notes` saying why, and `next` suggests what to ask after this. Every tool, built-in or insight, reports coverage in `meta.complete` and `meta.notes` and nowhere else. `outbound tool` prints the result in [the CLI's envelope](/docs/cli#the-envelope).
 - **Never throws.** Bad input, a missing record and a read the adapter cannot serve all come back as `{ ok: false, error, next }`, which a model can read and recover from.
 - **Only reads.** No tool sends, pauses or edits anything.
 
@@ -53,7 +53,7 @@ Rates are computed from the counts beside them. A count the vendor does not repo
 | `sender_health` | Status, daily limit and warmup per sender, unhealthy first | `senders.list` |
 | `reply_samples` | Recent replies, optionally by category | `replies.list` |
 | `lead_runway` | Days until a campaign has no new leads left to start, at the pace of new leads started. An estimate. | `leads.byCampaign`, `stats.campaign`, `stats.byDay` |
-| `compare_clients` | The same counts for every client, side by side | the [`clients` plugin](/docs/plugins/clients), `stats.campaign` |
+| `compare_clients` | The same counts for every client, side by side; `partial: true` keeps successful workspaces in an incomplete rollup | the [`clients` plugin](/docs/plugins/clients), `stats.campaign` |
 | `cross_channel_lead` | Every record and message for one person | the [`identity` plugin](/docs/plugins/identity) |
 | `campaign_setup` | How one campaign is set up to send: windows, caps, tracking, stop rules | `campaigns.settings` |
 | `deliverability_check` | Each sender's DNS records, sign-in state and warmup spam rate, problems first | `senders.health` |

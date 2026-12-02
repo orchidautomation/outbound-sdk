@@ -123,6 +123,39 @@ test("a tool with no card of its own shows its plain values and list sizes", () 
   );
 });
 
+test("cards and digests show numeric request counts for partial rollups", () => {
+  const partial = tool(
+    { clients: [], failed: [{ workspace: "instantly:globex" }] },
+    {
+      complete: false,
+      notes: [
+        "instantly:globex was left out of the client rollup (Unauthorized).",
+        "The vendor request count is a lower bound because failed workspaces may have made additional requests.",
+      ],
+      requests: 1,
+    }
+  );
+
+  includes(read(cardFor("compare_clients", partial)), "1 request");
+  assert.match(
+    JSON.stringify(cardFor("compare_clients", partial)),
+    /Incomplete: failed workspaces were left out of the rollup/u
+  );
+  assert.match(
+    JSON.stringify(cardFor("compare_clients", partial)),
+    /request count is a lower bound/u
+  );
+  includes(
+    read(
+      digest({
+        sections: [{ name: "compare_clients", result: partial }],
+        title: "Partial client rollup",
+      })
+    ),
+    "1 request"
+  );
+});
+
 const hot = (leads: number) => ({
   leads: Array.from({ length: leads }, (_, index) => ({
     company: "Example Co",
