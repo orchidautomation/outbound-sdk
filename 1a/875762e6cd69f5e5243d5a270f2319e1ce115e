@@ -1,0 +1,36 @@
+site/content/docs/cli/index.mdx
+  s_eb15bd79e833e1::t_96b9a4de036f98 75
+packages/outbound-sdk/src/cli/index.ts
+  s_eb15bd79e833e1::t_3611d9d35c87b6 3-4,6,11
+  s_eb15bd79e833e1::t_d105e8b10c6b2a 48-49,54-75,141
+  s_eb15bd79e833e1::t_d31146aa5f4825 50-53
+packages/outbound-sdk/test/cli-config-adapters.test.ts
+  s_eb15bd79e833e1::t_b5aadcdb263824 150,208-211,213-224,226,228-230,232-239,241-242,249-252,305
+  s_eb15bd79e833e1::t_b8a01228b7acba 212,227,240,270,301,303-304
+  s_eb15bd79e833e1::t_0f829cf93892c3 2,6,253,255-269,271-272,274-277,279-288,290-297,299-300,302
+  s_eb15bd79e833e1::t_9f3f705d7aa2fb 225,231,243-248
+  s_eb15bd79e833e1::t_fbee3dbb8c56ff 254,273,278,289,298
+site/content/_examples/cli-mcp/plugins.out.txt
+  s_eb15bd79e833e1::t_a3bbd2a36b2752 18
+site/content/_examples/cli-mcp/plugins.ts
+  s_eb15bd79e833e1::t_75884a920ae9cd 66,70
+  s_eb15bd79e833e1::t_09ea652f85f4a4 34,38,67-69
+site/content/docs/cli/mcp.mdx
+  s_eb15bd79e833e1::t_96b9a4de036f98 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1a875762e6cd69f5e5243d5a270f2319e1ce115e",
+  "prompts": {},
+  "sessions": {
+    "s_eb15bd79e833e1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a237cc-0499-7be2-ab2c-aa9434ab0724",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
