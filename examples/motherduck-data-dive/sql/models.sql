@@ -1,6 +1,6 @@
 -- Views over the loaded tables. Run after every load; each one is safe to
--- re-create. Rates follow outbound-sdk's rule: a count the tool does not
--- report is NULL, never 0, so SUM over it stays NULL and so does the rate.
+-- re-create. Reply and open rates use only rows that report both the
+-- numerator and denominator. Each side uses the same rows.
 
 -- One row per campaign per day, with its names.
 CREATE OR REPLACE VIEW campaign_daily AS
@@ -37,8 +37,16 @@ SELECT
   SUM(replied) AS replied,
   SUM(positive) AS positive,
   SUM(bounced) AS bounced,
-  SUM(opened) / NULLIF(SUM(delivered), 0) AS open_rate,
-  SUM(replied) / NULLIF(SUM(delivered), 0) AS reply_rate,
+  SUM(opened) FILTER (WHERE sent IS NOT NULL AND opened IS NOT NULL)
+    / NULLIF(
+      SUM(sent) FILTER (WHERE sent IS NOT NULL AND opened IS NOT NULL),
+      0
+    ) AS open_rate,
+  SUM(replied) FILTER (WHERE sent IS NOT NULL AND replied IS NOT NULL)
+    / NULLIF(
+      SUM(sent) FILTER (WHERE sent IS NOT NULL AND replied IS NOT NULL),
+      0
+    ) AS reply_rate,
   SUM(positive) / NULLIF(SUM(replied), 0) AS positive_share,
   SUM(bounced) / NULLIF(SUM(sent), 0) AS bounce_rate,
   SUM(sent) / NULLIF(SUM(positive), 0) AS sends_per_positive
@@ -62,10 +70,22 @@ SELECT
   workspace_id,
   campaign_ref,
   campaign,
-  SUM(replied) FILTER (period = 'recent')
-    / NULLIF(SUM(delivered) FILTER (period = 'recent'), 0) AS reply_rate_recent,
-  SUM(replied) FILTER (period = 'prior')
-    / NULLIF(SUM(delivered) FILTER (period = 'prior'), 0) AS reply_rate_prior,
+  SUM(replied) FILTER (
+    WHERE period = 'recent' AND sent IS NOT NULL AND replied IS NOT NULL
+  ) / NULLIF(
+    SUM(sent) FILTER (
+      WHERE period = 'recent' AND sent IS NOT NULL AND replied IS NOT NULL
+    ),
+    0
+  ) AS reply_rate_recent,
+  SUM(replied) FILTER (
+    WHERE period = 'prior' AND sent IS NOT NULL AND replied IS NOT NULL
+  ) / NULLIF(
+    SUM(sent) FILTER (
+      WHERE period = 'prior' AND sent IS NOT NULL AND replied IS NOT NULL
+    ),
+    0
+  ) AS reply_rate_prior,
   SUM(replied) FILTER (period = 'recent') AS replied_recent,
   SUM(replied) FILTER (period = 'prior') AS replied_prior,
   SUM(bounced) FILTER (period = 'recent')
@@ -81,12 +101,17 @@ CREATE OR REPLACE VIEW workspace_weekly AS
 SELECT
   provider,
   workspace_id,
+  channel,
   DATE_TRUNC('week', date)::DATE AS week,
   SUM(sent) AS sent,
   SUM(replied) AS replied,
   SUM(positive) AS positive,
   SUM(bounced) AS bounced,
-  SUM(replied) / NULLIF(SUM(delivered), 0) AS reply_rate
+  SUM(replied) FILTER (WHERE sent IS NOT NULL AND replied IS NOT NULL)
+    / NULLIF(
+      SUM(sent) FILTER (WHERE sent IS NOT NULL AND replied IS NOT NULL),
+      0
+    ) AS reply_rate
 FROM campaign_daily
 GROUP BY ALL;
 
@@ -112,7 +137,14 @@ SELECT
   s.status,
   s.warmup_score,
   SUM(m.sent) AS sent,
-  SUM(m.replied) / NULLIF(SUM(m.delivered), 0) AS reply_rate,
+  SUM(m.replied) FILTER (
+    WHERE m.sent IS NOT NULL AND m.replied IS NOT NULL
+  ) / NULLIF(
+    SUM(m.sent) FILTER (
+      WHERE m.sent IS NOT NULL AND m.replied IS NOT NULL
+    ),
+    0
+  ) AS reply_rate,
   SUM(m.bounced) / NULLIF(SUM(m.sent), 0) AS bounce_rate
 FROM senders AS s
 LEFT JOIN daily_metrics AS m

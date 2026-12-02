@@ -53,7 +53,7 @@ npm run demo
 2. **Set the keys** in `.env.local` (see `.env.example`). The SDK only reads, so use a read-only key where the vendor offers one.
 3. Run `npm run dev`.
 
-Each client gets its own adapter, and `combine()` joins them into one instance, so one rate budget and one five-minute cache cover every read. `maxRequests: 150` stops any single SDK read from spending more than 150 vendor requests: past that it fails with `RateLimited` instead of using up the client's quota. A tool that makes several reads can spend that much on each. A cap on the whole tool call, `budget({ per: "run" })`, does not fit here: it is one count for the instance, and this instance is shared by every conversation at once.
+Each client gets its own adapter, and `combine()` joins them into one instance, so one rate budget and one five-minute cache cover every read. `maxRequestsPerCall: 150` stops any single SDK read from spending more than 150 vendor requests: past that it fails with `RateLimited` instead of using up the client's quota. A tool that makes several reads can spend that much on each. A cap on the whole tool call, `budget({ per: "run" })`, does not fit here: it is one count for the instance, and this instance is shared by every conversation at once.
 
 ## Slack
 
@@ -119,7 +119,7 @@ return Object.fromEntries(
 );
 ```
 
-- **`createTools`** gives up to 12 question-shaped tools (`campaign_overview`, `sender_health`, `deliverability_check`, `reply_samples`…), and **`insightTools`** adds up to 27 insights (`client_report`, `bounce_watch`, `dropped_replies`, `variant_test`…). A tool the adapter cannot serve is left out, so the model is never offered one that cannot work.
+- **`createTools`** gives up to 12 question-shaped tools (`campaign_overview`, `sender_health`, `deliverability_check`, `reply_samples`…), and **`insightTools`** adds up to 28 insights (`client_report`, `bounce_watch`, `dropped_replies`, `variant_test`…). A tool the adapter cannot serve is left out, so the model is never offered one that cannot work.
 - **`tool.call` never throws.** A failure comes back as `{ ok: false, error, next }` for the model to read and fix, and a key the tool does not take is refused with the list of keys it does take, never silently dropped. That is why the schema is loose: the SDK, not Zod, turns the stray key away, with the better message.
 - **The file is a `defineDynamic`,** because the tool set depends on the conversation's channel. It builds no network request, so it is cheap to run before every model call.
 

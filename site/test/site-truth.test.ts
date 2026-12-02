@@ -6,7 +6,17 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
+import { createOutbound } from "../../packages/outbound-sdk/src/index.ts";
+import {
+  insightTools,
+  listInsights,
+} from "../../packages/outbound-sdk/src/insights/index.ts";
+import {
+  memory,
+  demoData,
+} from "../../packages/outbound-sdk/src/memory/index.ts";
 import { providers } from "../../packages/outbound-sdk/src/providers/index.ts";
+import { createTools } from "../../packages/outbound-sdk/src/tools/index.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const CONTENT = path.join(ROOT, "site/content");
@@ -27,6 +37,17 @@ const walk = (dir: string): string[] =>
   );
 
 const pages = walk(CONTENT).filter((file) => /\.mdx?$/u.test(file));
+
+const INSIGHT_COUNT_FILES = [
+  "README.md",
+  "packages/outbound-sdk/README.md",
+  "site/content/docs/index.mdx",
+  "site/content/docs/insights/index.mdx",
+  "site/content/docs/cli/commands.mdx",
+  "site/content/_examples/agent-tools/outbound.ts",
+  "skills/outbound-sdk-answering/SKILL.md",
+  "examples/eve-outbound-desk/README.md",
+];
 
 // Whether `npm install outbound-sdk` fails. 0.1.0 was published to npm on
 // 2026-11-15, so the "no install command" rule below no longer applies. Kept
@@ -157,4 +178,120 @@ test("every public subpath has a page", () => {
       `${page} names outbound-sdk/${subpath.slice(2)}`
     );
   }
+});
+
+test("current insight counts in docs and examples match listInsights", () => {
+  const count = listInsights().length;
+  const claim = /\b(?<count>\d+)\s+(?:computed\s+)?(?:insights|answers)\b/giu;
+
+  for (const file of INSIGHT_COUNT_FILES) {
+    const text = read(file);
+    const matches = [...text.matchAll(claim)];
+
+    assert.ok(matches.length > 0, `${file} has a current insight count`);
+
+    for (const match of matches) {
+      assert.equal(
+        Number(match.groups?.count),
+        count,
+        `${file} says ${match[0]}, but listInsights() returns ${count}`
+      );
+    }
+  }
+});
+
+test("MCP tool counts match the current recorded memory server list", () => {
+  const sample = read("site/content/_examples/cli-mcp/server.out.txt");
+
+  const count = Number(
+    /tools\/list: (?<count>\d+) tools/u.exec(sample)?.groups?.count
+  );
+
+  const guide = read("site/content/docs/guides/mcp-server.mdx");
+  const setup = read("skills/outbound-sdk-setup/SKILL.md");
+
+  assert.ok(Number.isInteger(count), "the MCP example records tools/list");
+  assert.match(guide, new RegExp(`\\*\\*${count} tools\\*\\*`, "u"));
+  assert.match(setup, new RegExp(`current[^\\n.]*\\b${count} tools\\b`, "iu"));
+
+  for (const [file, text] of [
+    ["site/content/docs/guides/mcp-server.mdx", guide],
+    ["skills/outbound-sdk-setup/SKILL.md", setup],
+  ] as const) {
+    const historical = text
+      .split("\n")
+      .filter((line) => /35 tools/u.test(line));
+
+    assert.ok(historical.length > 0, `${file} retains the dated observation`);
+    assert.ok(
+      historical.every((line) => /historical/iu.test(line)),
+      `${file} labels every 35-tool observation as historical`
+    );
+  }
+});
+
+test("Eve guidance matches the actual memory tool result fields", async () => {
+  const outbound = createOutbound({ adapter: memory({ data: demoData() }) });
+
+  const tools = new Map(
+    createTools(outbound, { extra: insightTools(outbound) }).map((tool) => [
+      tool.name,
+      tool,
+    ])
+  );
+
+  const clientReportTool = tools.get("client_report");
+  const campaignOverviewTool = tools.get("campaign_overview");
+  const replySamplesTool = tools.get("reply_samples");
+
+  assert.ok(clientReportTool);
+  assert.ok(campaignOverviewTool);
+  assert.ok(replySamplesTool);
+
+  const clientReport = await clientReportTool.call({
+    days: 7,
+    max_campaigns: 1,
+  });
+
+  const campaignOverview = await campaignOverviewTool.call({});
+
+  const replySamples = await replySamplesTool.call({
+    include_bodies: true,
+    limit: 1,
+  });
+
+  assert.ok(clientReport.ok);
+  const reportData = clientReport.data;
+
+  assert.ok(
+    reportData !== null &&
+      typeof reportData === "object" &&
+      !Array.isArray(reportData)
+  );
+  assert.equal(Object.hasOwn(reportData, "complete"), false);
+  assert.equal(Object.hasOwn(reportData, "notes"), false);
+  assert.equal(Object.hasOwn(clientReport.meta, "complete"), true);
+  assert.equal(Object.hasOwn(clientReport.meta, "notes"), true);
+  assert.match(JSON.stringify(campaignOverview), /replyRateBasis/u);
+  assert.doesNotMatch(JSON.stringify(campaignOverview), /reply_rate_basis/u);
+  assert.match(JSON.stringify(replySamples), /untrustedContent/u);
+  assert.doesNotMatch(JSON.stringify(replySamples), /untrusted_content/u);
+
+  const instructions = read("examples/eve-outbound-desk/agent/instructions.md");
+
+  const weekly = read(
+    "examples/eve-outbound-desk/agent/skills/weekly-client-report/SKILL.md"
+  );
+
+  assert.match(instructions, /`meta\.complete`/u);
+  assert.match(instructions, /`meta\.notes`/u);
+  assert.match(instructions, /`replyRateBasis`/u);
+  assert.match(instructions, /`untrustedContent`/u);
+  assert.doesNotMatch(
+    instructions,
+    /data\.(?:complete|notes)|reply_rate_basis|untrusted_content/u
+  );
+  assert.match(weekly, /`meta\.complete`/u);
+  assert.match(weekly, /`meta\.notes`/u);
+  assert.doesNotMatch(weekly, /(?<!meta\.)`(?:complete|notes)`/u);
 });
