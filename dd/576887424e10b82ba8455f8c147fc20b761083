@@ -1,0 +1,23 @@
+packages/outbound-sdk/test/cli-refuses-misread.test.ts
+  s_5583790a56915f::t_9ff1fb0028a9af 277-279,282-308,310-313
+.changeset/cli-refuses-misread-input.md
+  s_5583790a56915f::t_9ff1fb0028a9af 9
+packages/outbound-sdk/src/internal/cursor.ts
+  s_5583790a56915f::t_9ff1fb0028a9af 18-21,113-114,116,121-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "dd576887424e10b82ba8455f8c147fc20b761083",
+  "prompts": {},
+  "sessions": {
+    "s_5583790a56915f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "32006708-98ae-464b-b14c-82d02fe879fe",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
