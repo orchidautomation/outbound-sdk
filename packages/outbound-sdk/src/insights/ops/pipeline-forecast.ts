@@ -18,11 +18,13 @@ import { readCapped } from "../capped.ts";
 import type { Capped } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
+import { timezoneField } from "../fields.ts";
 import { percent, round, spoken } from "../stats.ts";
 import { labelOf, ratesOf, readDaily, readTotals } from "./shared.ts";
 import type { CampaignLabel, Measured } from "./shared.ts";
 
 const input = z.object({
+  ...timezoneField,
   campaign: z.string().min(3).describe("The campaign's ref or name"),
   days: z
     .number()
@@ -134,11 +136,9 @@ const paceOf = async (
     return null;
   }
 
-  const series = await readDaily(
-    context,
-    campaign,
-    paceWindow(context.now, days)
-  );
+  const window = paceWindow(context.now, days, await context.zone());
+  await context.vendorDays(window);
+  const series = await readDaily(context, campaign, window);
 
   return newLeadsPerDay(
     series.map((day) => day.counts),

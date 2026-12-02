@@ -213,6 +213,15 @@ const unsupportedNext = (
     : `Call ${name} again and ${remedy}.`;
 };
 
+// `timezone` is left out of what a model is shown: the client's own zone
+// applies by itself, and listing the field on every dated insight would take
+// tools/list over its byte budget. A call that passes it is still honored.
+const listedFields = (definition: InsightEntry) => {
+  const { timezone: _timezone, ...listed } = definition.inputSchema.shape;
+
+  return listed;
+};
+
 const toTool = (
   outbound: OutboundApi,
   definition: InsightEntry,
@@ -295,11 +304,13 @@ const toTool = (
     options.answerNote === false
       ? definition.description
       : `${definition.description} ${ANSWER_NOTE}`,
-  fields: definition.inputSchema.shape,
+  fields: listedFields(definition),
   name: definition.name,
   needs: [...definition.needs],
   // SAFETY: a JSON Schema document is JSON by definition.
-  parameters: z.toJSONSchema(definition.inputSchema, { io: "input" }) as Json,
+  parameters: z.toJSONSchema(z.object(listedFields(definition)), {
+    io: "input",
+  }) as Json,
 });
 
 /**

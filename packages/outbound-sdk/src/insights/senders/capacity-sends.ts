@@ -150,9 +150,11 @@ export const readSends = async (
   senders: Capped<Sender>,
   split: boolean
 ): Promise<CapacitySends | null> => {
+  const zone = await context.zone();
+
   const range = {
-    from: dayFrom(context.now, -days),
-    to: dayFrom(context.now, -1),
+    from: dayFrom(context.now, -days, zone),
+    to: dayFrom(context.now, -1, zone),
   };
 
   const read = await dailyRows(context, campaigns, range);
@@ -160,6 +162,8 @@ export const readSends = async (
   if (read === null) {
     return null;
   }
+
+  await context.vendorDays(range);
 
   // A row dated outside the window asked for is not a send in it.
   const rows = read.rows.filter(

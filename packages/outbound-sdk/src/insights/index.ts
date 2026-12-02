@@ -28,6 +28,12 @@ export type { InsightToolsOptions } from "./tools.ts";
 export { defineInsight, runInsight } from "./define.ts";
 
 export type {
+  LocalDayBounds,
+  LocalTimezone,
+  TimezoneValue,
+} from "../internal/local-day.ts";
+
+export type {
   Cap,
   InsightContext,
   InsightDefinition,
@@ -38,6 +44,8 @@ export type {
 } from "./define.ts";
 
 export { INSIGHTS } from "./registry.ts";
+
+export type { VendorRange } from "./zone.ts";
 
 export {
   compareRates,

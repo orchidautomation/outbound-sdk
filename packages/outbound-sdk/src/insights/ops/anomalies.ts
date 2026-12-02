@@ -7,6 +7,7 @@ import type { StatsResult } from "../../internal/outbound/api.ts";
 import { readCapped } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
+import { timezoneField } from "../fields.ts";
 import { refOf } from "../ref.ts";
 import { mean, round, spoken, zScore } from "../stats.ts";
 import { daysOf, descending, lastDays, readDaily, shiftDay } from "./shared.ts";
@@ -35,6 +36,7 @@ export const MIN_COUNT = 3;
 export const MAX_CAMPAIGNS = 500;
 
 const input = z.object({
+  ...timezoneField,
   baseline_days: z
     .number()
     .int()
@@ -391,7 +393,9 @@ export const anomalies = defineInsight({
       : ["stats.campaign"],
   next: "Use campaign_diagnosis on the campaign, or bounce_watch when the break is in bounces.",
   run: async (context, options) => {
-    const period = lastDays(context.now, options.days);
+    const zone = await context.zone();
+    const period = lastDays(context.now, options.days, 0, zone);
+    await context.vendorDays(period);
 
     const range = {
       from: shiftDay(period.from, -options.baseline_days),

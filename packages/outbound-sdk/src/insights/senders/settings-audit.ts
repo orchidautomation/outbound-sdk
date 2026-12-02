@@ -9,7 +9,7 @@ import type {
 } from "../../internal/entities-account.ts";
 import type { Campaign, Sender } from "../../internal/entities.ts";
 import { defineInsight } from "../define.ts";
-import { statusesInput } from "../fields.ts";
+import { statusesInput, timezoneField } from "../fields.ts";
 import { spoken } from "../stats.ts";
 import {
   countEach,
@@ -19,6 +19,7 @@ import {
 } from "./read.ts";
 
 const input = z.object({
+  ...timezoneField,
   max_campaigns: z
     .number()
     .int()
@@ -369,7 +370,7 @@ export const settingsAudit = defineInsight({
           campaign,
           senders,
           settings: context.one(settings),
-          today: dayFrom(context.now, 0),
+          today: dayFrom(context.now, 0, context.zoneFor(campaign)),
         });
       }
     );

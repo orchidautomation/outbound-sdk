@@ -56,6 +56,8 @@ A record's campaign is the campaign itself, the `campaignRef` a lead, message or
 
 `clients.stats()` lists every campaign, reads each campaign's stats, a few campaigns at a time, and adds the rows up per client. It costs one stats request per campaign on top of the listing. `campaigns` is the number of stats rows added together. The exported constant `UNASSIGNED` is the string `"unassigned"`.
 
+[Insights](/docs/insights#timezones) read these timezones too.
+
 When `from` is set and `to` is omitted, a client's configured timezone sets `to` to that client's local today. An explicit `to` is kept. With neither date bound, the adapter's existing default remains in effect; some vendors return lifetime totals for that call. A client without a timezone keeps the adapter's existing date behavior. `clients.read()` follows the same rules.
 
 The rollup returns totals, not one row per day, and keeps the dates and timezone on metric rows as the vendor reports them. For an explicit client-local range, use `timezoneOf(client)` to choose the local `YYYY-MM-DD` values, then pass both as `from` and `to` to `clients.stats()`; explicit bounds are forwarded unchanged. Period insights such as `client_report`, `period_comparison` and `anomalies` continue to use UTC in this version.

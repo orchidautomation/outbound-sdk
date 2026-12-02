@@ -5,12 +5,14 @@ import { z } from "zod";
 import type { Campaign, Sender } from "../../internal/entities.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
+import { timezoneField } from "../fields.ts";
 import { rate, spoken, total } from "../stats.ts";
 import { readSends } from "./capacity-sends.ts";
 import type { CapacitySends } from "./capacity-sends.ts";
 import { readCampaigns, readCampaignSenders, readSenders } from "./read.ts";
 
 const input = z.object({
+  ...timezoneField,
   days: z
     .number()
     .int()

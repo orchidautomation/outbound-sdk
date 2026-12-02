@@ -6,7 +6,7 @@ import type { MetricRow, Sequence } from "../../internal/entities.ts";
 import type { MetricCounts } from "../../internal/metrics.ts";
 import { plural } from "../../internal/numbers.ts";
 import { defineInsight } from "../define.ts";
-import { rangeFields } from "../fields.ts";
+import { rangeFields, timezoneField } from "../fields.ts";
 import { refOf } from "../ref.ts";
 import { rate, total } from "../stats.ts";
 import { stepAt, stepLabel } from "../step.ts";
@@ -26,6 +26,7 @@ import type { BasedRate, StepStats } from "./shared.ts";
 export const MIN_REPLIES = 5;
 
 const input = z.object({
+  ...timezoneField,
   campaign: z
     .string()
     .min(1)
@@ -326,6 +327,8 @@ export const stepFunnel = defineInsight({
     context,
     { by_day: byDay, campaign, from, min_reply_rate: bar, to }
   ) => {
+    await context.vendorDays({ byDay, from, to });
+
     const handle = context.outbound.campaign(campaign);
     const sequence = context.one(await handle.sequence());
 

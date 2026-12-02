@@ -5,7 +5,7 @@ import { z } from "zod";
 import { sumMeasured } from "../../internal/metrics.ts";
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
-import { rangeFields } from "../fields.ts";
+import { rangeFields, timezoneField } from "../fields.ts";
 import { isRanged, noteSentBasis, rangeBasisAcross } from "./reply-basis.ts";
 import {
   campaignTotalsCost,
@@ -26,6 +26,7 @@ import type {
 } from "./shared.ts";
 
 const input = z.object({
+  ...timezoneField,
   ...rangeFields,
   ...listFields("one stats request"),
   min_sent: z
@@ -106,6 +107,8 @@ export const tagRollup = defineInsight({
   needs: ["stats.campaign"],
   next: "Use campaign_ranking to see the campaigns inside the best and the worst tag.",
   run: async (context, options) => {
+    await context.vendorDays(options);
+
     const { entries, read } = await readCampaignTotals(context, options);
     const members = new Map<string | null, CampaignTotals[]>();
 

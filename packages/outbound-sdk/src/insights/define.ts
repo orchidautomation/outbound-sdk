@@ -42,6 +42,8 @@ import type { CapOptions, RunCap } from "./run-cap.ts";
 import { scopedOutbound } from "./scoped-reads.ts";
 import { capNote, readsOf, stopNote } from "./tracked-reads.ts";
 import type { Cap } from "./tracked-reads.ts";
+import { dayZones } from "./zone.ts";
+import type { DayZones, ZoneRun } from "./zone.ts";
 
 export interface InsightMeta {
   /** `exact` only when every read behind the answer was exact. */
@@ -83,7 +85,7 @@ export interface InsightResult<Data> {
 }
 
 /** What an insight reads through. Every helper records the read's cost and evidence. */
-export interface InsightContext {
+export interface InsightContext extends DayZones {
   readonly outbound: OutboundApi;
   /** The time the insight runs at, in milliseconds. Fixed in tests. */
   readonly now: number;
@@ -241,8 +243,11 @@ const RANK: Readonly<Record<Evidence, number>> = {
 };
 
 interface Tracker {
-  readonly context: InsightContext;
+  /** All but the calendar, which is set once the run's input and reads are known. */
+  readonly context: Omit<InsightContext, keyof DayZones>;
   readonly meta: () => Omit<InsightMeta, "computedAt" | "provider">;
+  /** Marks the answer as derived. */
+  readonly derived: () => void;
   /** `true` once a read a request cap stopped was kept out of the answer. */
   readonly absorbed: () => boolean;
   /** `context.all` that never keeps a listing a cap cut short, for a lookup that must see every record. */
@@ -377,6 +382,9 @@ const track = (cap: RunCap, now: number, partialOnCap: boolean): Tracker => {
 
   return {
     absorbed: () => absorbed,
+    derived: () => {
+      evidence = RANK.derived > RANK[evidence] ? "derived" : evidence;
+    },
     strictAll: readsOf({ kept: keptWhen(false), partial, seen, stopped }).all,
     context: {
       ...readsOf({ kept: keptWhen(partialOnCap), partial, seen, stopped }),
@@ -423,6 +431,41 @@ const track = (cap: RunCap, now: number, partialOnCap: boolean): Tracker => {
   };
 };
 
+/** The run's calendar, over the reads and notes its answer is tracked by. */
+const zonesOf = (
+  run: Pick<ZoneRun, "input" | "now" | "reading" | "root" | "scope"> & {
+    readonly target: OutboundApi;
+  },
+  tracker: Tracker
+): DayZones => {
+  const { target, ...rest } = run;
+
+  return dayZones({
+    ...rest,
+    campaign: async (id) => tracker.context.one(await target.campaigns.get(id)),
+    derived: tracker.derived,
+    note: tracker.context.note,
+    partial: tracker.context.partial,
+  });
+};
+
+/** What the run reads through: under a campaign scope, only its campaigns. */
+const readingOf = (
+  insight: string,
+  scope: CampaignScope | null,
+  tracker: Tracker,
+  now: number
+): OutboundApi =>
+  scope === null
+    ? tracker.context.outbound
+    : scopedOutbound(tracker.context.outbound, scope, {
+        all: tracker.strictAll,
+        insight,
+        note: tracker.context.note,
+        now,
+        one: tracker.context.one,
+      });
+
 const execute = async <Key extends string, Input, Data, Given>(
   outbound: OutboundApi,
   spec: InsightSpec<Key, Input, Data, Given>,
@@ -457,16 +500,7 @@ const execute = async <Key extends string, Input, Data, Given>(
   const now = options.now ?? Date.now();
   const tracker = track(cap, now, spec.partialOnCap !== false);
 
-  const reading =
-    scope === null
-      ? tracker.context.outbound
-      : scopedOutbound(tracker.context.outbound, scope, {
-          all: tracker.strictAll,
-          insight: spec.name,
-          note: tracker.context.note,
-          now,
-          one: tracker.context.one,
-        });
+  const reading = readingOf(spec.name, scope, tracker, now);
 
   // A campaign given by name is looked up first, counted like any other read.
   // A name found among part of the campaigns could be another's, so the
@@ -481,8 +515,13 @@ const execute = async <Key extends string, Input, Data, Given>(
         refuseUnsupported(member, spec, resolved);
       }
 
+      const zones = zonesOf(
+        { input: resolved, now, reading, root: outbound, scope, target },
+        tracker
+      );
+
       return spec.run(
-        { ...tracker.context, outbound: member, scope },
+        { ...tracker.context, ...zones, outbound: member, scope },
         resolved
       );
     })

@@ -18,6 +18,8 @@ export interface LocalTimezone {
   readonly value: TimezoneValue;
   /** The local `YYYY-MM-DD` containing the UTC instant in epoch milliseconds. */
   readonly dayAt: (instant: number) => string;
+  /** The local hour of day, 0 to 23, of a UTC instant in epoch milliseconds. */
+  readonly hourAt: (instant: number) => number;
   /** The UTC start and exclusive end instants for a local `YYYY-MM-DD`. */
   readonly bounds: (day: string) => LocalDayBounds;
 }
@@ -137,6 +139,10 @@ export const localTimezone = (value: TimezoneValue): LocalTimezone => {
         };
       },
       dayAt,
+      hourAt: (instant) =>
+        new Date(
+          requireInstant(instant).getTime() + value * 60_000
+        ).getUTCHours(),
       value,
     };
   }
@@ -162,6 +168,13 @@ export const localTimezone = (value: TimezoneValue): LocalTimezone => {
 
   const dayAt = (instant: number): string => dayInZone(formatter, instant);
 
+  const hours = new Intl.DateTimeFormat("en-US", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    numberingSystem: "latn",
+    timeZone: value,
+  });
+
   return {
     bounds: (day) => {
       const endDay = nextDay(day);
@@ -172,6 +185,7 @@ export const localTimezone = (value: TimezoneValue): LocalTimezone => {
       };
     },
     dayAt,
+    hourAt: (instant) => Number(hours.format(requireInstant(instant))),
     value,
   };
 };

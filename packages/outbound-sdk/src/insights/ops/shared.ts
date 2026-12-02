@@ -9,6 +9,7 @@ import type {
   CampaignStatus,
   MetricRow,
 } from "../../internal/entities.ts";
+import type { LocalTimezone } from "../../internal/local-day.ts";
 import { sumMeasured } from "../../internal/metrics.ts";
 import type { MetricCounts } from "../../internal/metrics.ts";
 import { campaignsReadOf, either, readCampaignsIn } from "../capped.ts";
@@ -37,14 +38,27 @@ export interface DayRange {
   readonly to: string;
 }
 
+/** The calendar day of a time: in `zone`, or UTC without one. */
+export const dayIn = (time: number, zone: LocalTimezone | null): string =>
+  zone === null ? dayOf(time) : zone.dayAt(time);
+
 /**
- * The `days` complete UTC days that end yesterday. Today is left out because
- * it is not over. `back` 1 gives the `days` before those.
+ * The `days` complete days that end yesterday, in `zone` or UTC. Today is
+ * left out because it is not over. `back` 1 gives the `days` before those.
  */
-export const lastDays = (now: number, days: number, back = 0): DayRange => ({
-  from: dayOf(now - days * (back + 1) * DAY_MS),
-  to: dayOf(now - (days * back + 1) * DAY_MS),
-});
+export const lastDays = (
+  now: number,
+  days: number,
+  back = 0,
+  zone: LocalTimezone | null = null
+): DayRange => {
+  const today = dayIn(now, zone);
+
+  return {
+    from: shiftDay(today, -days * (back + 1)),
+    to: shiftDay(today, -(days * back + 1)),
+  };
+};
 
 export interface OpenRange {
   /** Inclusive `YYYY-MM-DD`, or `null` for the start of the vendor's history. */
