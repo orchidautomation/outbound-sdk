@@ -1,0 +1,89 @@
+---
+title: Poll for new replies and lose none across restarts
+description: A polling loop you copy, which passes each reply on at least once, keeps its place in a file so a restarted process carries on, and waits longer after each failure.
+sidebar:
+  label: Poll for new replies
+related:
+  - /docs/plugins/sync
+  - /docs/plugins/alerts
+  - /docs/guides/webhooks-and-reconcile
+  - /docs/guides/unanswered-replies
+---
+
+You want to hear about each new reply, and a restarted process must not skip any. The SDK has no method that watches for replies. The loop below is a sample to copy, built from the [`sync`](/docs/plugins/sync) and [`alerts`](/docs/plugins/alerts) plugins.
+
+<include>../../_snippets/status.mdx</include>
+
+## Before you start
+
+- Node 22 or later.
+- The samples run on the in-memory adapter, so they need no vendor key. Each is a file the test suite runs; the output shown is what it printed.
+- For real data: an API key for your vendor. No method of the SDK writes to a vendor.
+
+## The loop
+
+<include meta='title="poll.ts"'>../../_examples/reply-polling/poll.ts</include>
+
+The order inside one round is what makes it safe:
+
+1. `sync.run("replies")` reads a page from where the checkpoint says.
+2. `onPage` sends each reply that has not been recorded, waits for the send, then records it.
+3. Only after `onPage` resolves does the plugin move the checkpoint.
+
+A process that stops at any point therefore reads the page again. The record of handled refs keeps most replies from being sent twice.
+
+`alerts` is used here for its rules: `outbound.alerts.evaluate` turns a page into alerts without sending anything. Its `notify` option does not do the sending, because it is fire-and-forget: a notifier that fails does not fail the read, so the checkpoint would move past a reply nobody received.
+
+## What to remember between processes
+
+<include meta='title="store.ts"'>
+  ../../_examples/reply-polling/store.ts
+</include>
+
+## A restart in the middle
+
+The first process sends `reply_4` and is stopped before it can record that. `reply_6` arrives while nothing is running. The second process has only the file.
+
+<include meta='title="run.ts"'>../../_examples/reply-polling/run.ts</include>
+
+<include lang="text" meta='title="Output"'>
+  ../../_examples/reply-polling/run.out.txt
+</include>
+
+`reply_4` is sent twice, and none is missed. If a second copy matters, make your `send` idempotent by passing `alert.subject`, the reply's ref, as its idempotency key.
+
+<include meta='title="seed.ts"'>../../_examples/reply-polling/seed.ts</include>
+
+## Point it at your vendor
+
+<include meta='title="watch.ts"'>
+  ../../_examples/reply-polling/production.ts
+</include>
+
+## When it cannot answer
+
+<include meta='title="failures.ts"'>
+  ../../_examples/reply-polling/failures.ts
+</include>
+
+<include lang="text" meta='title="Output"'>
+  ../../_examples/reply-polling/failures.out.txt
+</include>
+
+| What happened | What the loop does |
+| --- | --- |
+| `send` threw | Calls `onError`, waits, and reads the same page again. |
+| The vendor is down or rate limiting, after the SDK's [own retries](/docs/retries) | Same, and waits at least as long as the vendor asked. |
+| A rejected key, an unsupported listing or another permanent error | Throws. Waiting would not fix it. |
+| The store file cannot be read | Reports it and retries. It does not start over from an empty file. |
+
+One reply that `send` always rejects holds back every reply after it. Watch what reaches `onError`.
+
+## Limits
+
+- Delivery is at least once, not exactly once.
+- Each round after the first asks for replies dated from 15 minutes before the last finished run started (`overlapMinutes`). A reply the vendor starts listing later than that after its own date is not read. Raise `overlapMinutes`, or also [receive webhooks and reconcile](/docs/guides/webhooks-and-reconcile).
+- Run one poller per store. Nothing locks the file.
+- The list of handled refs only grows. In a database, make the ref a primary key.
+- HeyReach inbox conversations tied to no campaign are not in a `replies` sync. The run's `inboxLeftOut` and `notes` say so. Sync `messages` to get them.
+- Where a vendor cannot filter replies by date, each round reads all of them. The run's `filter` says which applied, and `everyMs` sets how often you pay for it.
