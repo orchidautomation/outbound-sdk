@@ -1,0 +1,19 @@
+packages/outbound-sdk/test/redact-people.test.ts
+  s_ee8417400f3bd4::t_c357608c3c1b01 21-27,86-87,90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1f667aa94ebdbea3fdc43301d0e5c6ba0e9d572c",
+  "prompts": {},
+  "sessions": {
+    "s_ee8417400f3bd4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "91785dfb-b32a-40a5-b70a-0b99e2f58e92",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
