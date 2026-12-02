@@ -40,7 +40,7 @@ Start a new session, or run `/reload-plugins`. The skills are then listed as `ou
 
 The server runs `npx -y outbound-sdk@<version> mcp`, at the plugin's own version, so the skills match the SDK they call. It is the plain `outbound mcp`, with redact on.
 
-Each key is read from your shell first, under the usual name, such as `INSTANTLY_API_KEY`. A key not set there comes from the plugin's settings: run `/plugin configure outbound-sdk@outbound-sdk` in Claude Code. The API keys are stored in Claude Code's secure storage. To try it without keys, set the Provider setting (or `OUTBOUND_SDK_PROVIDER`) to `memory`.
+Each key is read from your shell first, under the usual name, such as `INSTANTLY_API_KEY`. A key not set there comes from the plugin's settings: run `/plugin configure outbound-sdk@outbound-sdk` in Claude Code. The API keys are stored in Claude Code's secure storage. To try it without keys, set the Provider setting (or `OUTBOUND_SDK_PROVIDER`) to `memory`. With no key and no provider, the server stops at start, as `outbound mcp` does, and `/mcp` shows it failed to connect.
 
 The marketplace is `.claude-plugin/marketplace.json` at the root of the repository. Its plugin entry is the whole manifest, and the plugin is this folder: Claude Code copies only `skills/` into its plugin cache, not the repository. `npm run version-packages` keeps the plugin's version and its `outbound-sdk@<version>` equal to the package's, through `scripts/sync-plugin-version.mjs`. `skills/test/plugin.test.ts` fails if they differ, and `claude plugin validate --strict .` checks the manifest.
 
