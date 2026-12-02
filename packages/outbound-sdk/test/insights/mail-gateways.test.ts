@@ -223,3 +223,51 @@ test("a store that fails fails the run, rather than reading as a failed lookup",
     /store is down/u
   );
 });
+
+test("a stored entry that is not a list of MX records is looked up again and overwritten", async () => {
+  const corrupt = [
+    "not json",
+    "{}",
+    "null",
+    '[{"exchange":1,"priority":10}]',
+    '[{"exchange":"mx.example"}]',
+  ];
+
+  for (const note of corrupt) {
+    const inner = memoryCacheStore();
+    const keys: string[] = [];
+    const fake = dns({ "a.example": [mx("aspmx.l.google.com")] });
+
+    const gateways = mailGateways({
+      ...fake,
+      store: {
+        ...inner,
+        set: (key, entry, ttlMs) => {
+          keys.push(key);
+
+          return inner.set(key, entry, ttlMs);
+        },
+      },
+    });
+
+    await gateways.classify(report(row("a.example")));
+    const [key = ""] = keys;
+
+    await inner.set(
+      key,
+      {
+        output: { evidence: "exact", items: [], notes: [note] },
+        storedAt: Date.now(),
+      },
+      1000
+    );
+
+    const again = await gateways.classify(report(row("a.example")));
+    const third = await gateways.classify(report(row("a.example")));
+
+    assert.deepEqual(again.domains[0]?.mxHosts, ["aspmx.l.google.com"], note);
+    assert.equal(third.domains[0]?.gateway, "Google", note);
+    // The first run and the one that found the bad entry; the third was served.
+    assert.equal(fake.asked.length, 2, note);
+  }
+});

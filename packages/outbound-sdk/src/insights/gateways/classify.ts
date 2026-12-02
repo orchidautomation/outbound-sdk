@@ -3,8 +3,10 @@
 // something other than a vendor: it looks up MX records, through a resolver
 // the caller supplies. Nothing here runs unless the caller calls it.
 
+import { z } from "zod";
+
 import { memoryCacheStore } from "../../internal/cache-store.ts";
-import type { CacheStore } from "../../internal/cache-store.ts";
+import type { CacheEntry, CacheStore } from "../../internal/cache-store.ts";
 import { plural } from "../../internal/numbers.ts";
 import { stableId } from "../../internal/sha256.ts";
 import type {
@@ -118,6 +120,24 @@ type Looked =
   | { readonly records: readonly MxRecord[] }
   | { readonly failure: string };
 
+const STORED_RECORDS = z.array(
+  z.object({ exchange: z.string(), priority: z.number() })
+);
+
+/**
+ * The records an entry holds, or `null` when it holds anything else. The store
+ * may be shared, so what comes back is checked and a bad entry is a miss.
+ */
+const storedRecords = (entry: CacheEntry): readonly MxRecord[] | null => {
+  try {
+    const note = String(entry.output?.notes?.[0]);
+
+    return STORED_RECORDS.safeParse(JSON.parse(note)).data ?? null;
+  } catch {
+    return null;
+  }
+};
+
 const lookup = (options: MailGatewayOptions, store: CacheStore) => {
   const now = options.now ?? (() => Date.now());
   const ttlMs = (options.ttl ?? DAY_SECONDS) * 1000;
@@ -125,15 +145,13 @@ const lookup = (options: MailGatewayOptions, store: CacheStore) => {
   return async (domain: string): Promise<Looked> => {
     const key = `outbound:mx:${stableId(domain)}`;
     const hit = ttlMs > 0 ? await store.get(key) : undefined;
-    const kept = hit?.output.notes?.[0];
 
-    if (
-      hit !== undefined &&
-      kept !== undefined &&
-      now() - hit.storedAt < ttlMs
-    ) {
-      // SAFETY: only this function writes under this key, from MxRecord values.
-      return { records: JSON.parse(kept) as readonly MxRecord[] };
+    if (hit !== undefined && now() - hit.storedAt < ttlMs) {
+      const kept = storedRecords(hit);
+
+      if (kept !== null) {
+        return { records: kept };
+      }
     }
 
     let records: readonly MxRecord[];
