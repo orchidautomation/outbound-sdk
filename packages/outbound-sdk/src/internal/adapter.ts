@@ -271,6 +271,12 @@ export interface Adapter<Native extends NativeCatalog = NoNative> {
   readonly maturity: Maturity;
   /** Secrets the request engine must keep out of errors, hooks and logs. */
   readonly secrets: readonly string[];
+  /**
+   * What tells accounts apart when one credential reaches several, for
+   * example the sub workspace an agency key acts as. Not a secret. Stores
+   * key on it beside the credential's fingerprint.
+   */
+  readonly accountScope?: string | undefined;
   /** Omitted or partial: anything not declared is unsupported. */
   readonly capabilities?: CapabilityDeclaration | undefined;
   readonly limits: LimitDeclaration;

@@ -9,11 +9,13 @@ import { failover } from "../src/failover/index.ts";
 import { createOutbound, MemoryRateLimitStore } from "../src/index.ts";
 import type { OutboundPlugin } from "../src/index.ts";
 import { insights } from "../src/insights/index.ts";
+import { instantly } from "../src/instantly/index.ts";
 import { memory } from "../src/memory/index.ts";
 import { redact } from "../src/redact/index.ts";
 import { memoryCheckpointStore, sync } from "../src/sync/index.ts";
 import type { Checkpoint, CheckpointStore } from "../src/sync/index.ts";
 import { createClock } from "./helpers/clock.ts";
+import { fixture } from "./helpers/fixtures.ts";
 import { createFetch, json, testAdapter } from "./helpers/http.ts";
 import type { Handler } from "./helpers/http.ts";
 
@@ -318,4 +320,77 @@ test("an insight answered from the cache says how old its oldest read is", (cont
       true
     );
   })();
+});
+
+// The key earlier versions wrote for instantly, default, campaigns.
+const LEGACY_INSTANTLY = "c6e9a5c29f01be5910d606809acecaa1";
+
+// One admin key reaches several client workspaces through `asWorkspace`.
+const asWorkspace = <const Plugins extends readonly OutboundPlugin[]>(
+  target: string | undefined,
+  plugins: Plugins
+) => {
+  const clock = createClock();
+
+  const http = createFetch((request) =>
+    new URL(request.url).pathname.endsWith("/campaigns")
+      ? json({
+          items: [
+            {
+              ...(fixture("instantly", "getCampaign.json") as object),
+              name: request.headers["x-as-workspace"] ?? "admin",
+            },
+          ],
+        })
+      : json({ items: [] })
+  );
+
+  const outbound = createOutbound({
+    adapter: instantly({ apiKey: KEY_A, asWorkspace: target }),
+    fetch: http.fetch,
+    plugins,
+    rateLimitStore: new MemoryRateLimitStore(),
+    runtime: clock.runtime,
+    share: 1,
+  });
+
+  return { clock, http, outbound };
+};
+
+test("one key acting as two sub workspaces does not share cache entries", async () => {
+  const store = memoryCacheStore();
+  const one = asWorkspace("ws_one", [cache({ store, ttl: 600 })]);
+  const two = asWorkspace("ws_two", [cache({ store, ttl: 600 })]);
+  const again = asWorkspace("ws_one", [cache({ store, ttl: 600 })]);
+
+  assert.deepEqual(await names(one), ["ws_one"]);
+  assert.deepEqual(await names(two), ["ws_two"]);
+  assert.deepEqual(await names(again), ["ws_one"]);
+  assert.equal(again.http.requests.length, 0, "the same target still shares");
+  assert.notEqual(one.outbound.credential, two.outbound.credential);
+});
+
+test("one key acting as two sub workspaces keeps separate sync checkpoints, and old checkpoints still move", async () => {
+  const inner = memoryCheckpointStore();
+  const plugin = [sync({ checkpoints: inner })] as const;
+  const one = asWorkspace("ws_one", plugin);
+  const two = asWorkspace("ws_two", plugin);
+
+  const key = (outbound: { credential: string | undefined }) =>
+    `outbound-sync:${LEGACY_INSTANTLY}:${outbound.credential}`;
+
+  await inner.set(`outbound-sync:${LEGACY_INSTANTLY}`, { since: SINCE });
+
+  const sink = {
+    onPage: () => {
+      // Only the checkpoint matters here.
+    },
+  };
+
+  await one.clock.settle(one.outbound.sync.run("campaigns", sink));
+  assert.notEqual(await inner.get(key(one.outbound)), undefined);
+  assert.equal(await inner.get(`outbound-sync:${LEGACY_INSTANTLY}`), undefined);
+
+  const before = await inner.get(key(two.outbound));
+  assert.equal(before, undefined, "the other target did not inherit it");
 });

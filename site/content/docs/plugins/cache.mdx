@@ -40,7 +40,7 @@ One entry holds one operation's output: one page of a listing, one lookup or one
 
 - Another page, another filter, another date range or another id is another entry.
 - `campaigns.get("cmp_1")` and a get by the same campaign's ref are two entries.
-- Two instances that share a store and have the same provider, workspace label and credential share entries. Two accounts that both use the default workspace label do not: the credential's fingerprint keeps them apart. It is a salted HMAC of the key, so it is safe to see in a key and cannot be turned back into the key. An adapter with no credential, such as `memory`, adds none.
+- Two instances that share a store and have the same provider, workspace label and credential share entries. Two accounts that both use the default workspace label do not: the credential's fingerprint keeps them apart. It is a salted HMAC of the key and, for Instantly, the `asWorkspace` target, so it is safe to see in a key and cannot be turned back into the key. An adapter with no credential, such as `memory`, adds none.
 - Two instances whose plugins change answers differently do not share entries. `redact` adds its strategy, its fields and a fingerprint of its key, so an instance that masks never gets an entry an instance without `redact` stored, and the reverse.
 - Entries written by an earlier version sit under keys without the credential. They are not read, because one key may have held several accounts' answers. They expire on their own and the first read of each operation fills the new key.
 - A page is cached with the continuation to its next page, so a walk over cached pages makes no request.
