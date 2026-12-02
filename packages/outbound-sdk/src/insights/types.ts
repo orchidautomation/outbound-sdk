@@ -115,6 +115,8 @@ export type {
   OverusedSender,
   ReadinessCounts,
   ReadinessReason,
+  RecipientBounces,
+  RecipientDomain,
   SenderCapacity,
   SenderLoad,
   SettingsAudit,
@@ -123,6 +125,7 @@ export type {
   SettingsFinding,
   SettingsSeverity,
   ShortCampaign,
+  UnknownProvider,
   UnreadySender,
   WarmupReadiness,
 } from "./senders/index.ts";

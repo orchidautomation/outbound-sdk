@@ -175,7 +175,15 @@ test("tools lists each tool's inputs, and a tool that needs input fails with the
   const tools = (await cli("tools")).items() as {
     name: string;
     description: string;
-    parameters: { type: string; properties: Record<string, unknown> };
+    parameters: {
+      type: string;
+      properties: Record<string, unknown>;
+      oneOf?: { required: string[] }[];
+      anyOf?: {
+        required?: string[];
+        properties?: Record<string, { const?: unknown }>;
+      }[];
+    };
   }[];
 
   // Every tool, built-in and insight alike, carries its JSON Schema, as `insight` does.
@@ -204,6 +212,40 @@ test("tools lists each tool's inputs, and a tool that needs input fails with the
     assert.ok(Object.hasOwn(senders?.parameters.properties ?? {}, name), name);
   }
 
+  const person = tools.find((tool) => tool.name === "person");
+
+  const personAlternatives = person?.parameters.oneOf as
+    | { required: string[] }[]
+    | undefined;
+
+  assert.deepEqual(
+    personAlternatives?.map((branch) => branch.required[0]).toSorted(),
+    ["email", "lead_ref", "linkedin_url", "person"],
+    "person advertises one required identifier"
+  );
+
+  const copyReview = tools.find((tool) => tool.name === "copy_review");
+
+  const copyReviewRules = copyReview?.parameters.anyOf as
+    | {
+        required?: string[];
+        properties?: Record<string, { const?: unknown }>;
+      }[]
+    | undefined;
+
+  assert.ok(
+    copyReviewRules?.some((branch) => branch.required?.includes("campaign")),
+    "the default copy review requires a campaign"
+  );
+  assert.ok(
+    copyReviewRules?.some(
+      (branch) =>
+        branch.properties?.checks?.const !== undefined &&
+        JSON.stringify(branch.properties.checks.const) === '["reuse"]'
+    ),
+    "reuse-only copy review does not require a campaign"
+  );
+
   // lead_runway requires `campaign`: with no --input it fails with what it
   // takes, and exits 2 so a script cannot read it as an answer.
   const schema = await cli("tool", "lead_runway");
@@ -223,6 +265,23 @@ test("tools lists each tool's inputs, and a tool that needs input fails with the
     schema.data(),
     tools.find((tool) => tool.name === "lead_runway")
   );
+
+  for (const name of ["person", "copy_review"]) {
+    const required = await cli("tool", name);
+
+    const refusal = required.json() as {
+      ok: boolean;
+      error: { code: string };
+    };
+
+    assert.equal(required.code, 2, name);
+    assert.equal(refusal.ok, false, name);
+    assert.equal(refusal.error.code, "InputRequired", name);
+    assert.deepEqual(
+      required.data(),
+      tools.find((tool) => tool.name === name)
+    );
+  }
 
   // Given --input, it runs and fails on the missing input, as before.
   const empty = await cli("tool", "lead_runway", "--input", "{}");
@@ -475,6 +534,13 @@ test("the MCP server lists read-only tools and runs one", async () => {
     )
   );
 
+  await mcp.handle({
+    id: "init",
+    jsonrpc: "2.0",
+    method: "initialize",
+    params: { protocolVersion: "2025-06-18" },
+  });
+
   const call = await mcp.handle({
     id: "b",
     jsonrpc: "2.0",
@@ -490,8 +556,9 @@ test("the MCP server lists read-only tools and runs one", async () => {
 
   assert.equal(result.isError, false);
   assert.equal(result.structuredContent.ok, true);
+  assert.equal(result.content.length, 2);
   assert.deepEqual(
-    JSON.parse(result.content[0]?.text ?? ""),
+    JSON.parse(result.content[1]?.text ?? ""),
     result.structuredContent
   );
 
@@ -509,6 +576,78 @@ test("the MCP server lists read-only tools and runs one", async () => {
     resultOf<{ isError: boolean }>(failed).isError,
     true,
     "a tool failure is a result, not a protocol error"
+  );
+});
+
+test("unknown tool names cannot read inherited properties from the reason map", async () => {
+  const mcp = createMcpServer(createOutbound({ adapter: adapter() }), {
+    leftOut: {},
+  });
+
+  for (const name of ["__proto__", "constructor", "toString"]) {
+    const response = await mcp.handle({
+      id: name,
+      jsonrpc: "2.0",
+      method: "tools/call",
+      params: { arguments: {}, name },
+    });
+
+    assert.ok(response !== undefined && "error" in response);
+
+    assert.equal(
+      (response.error as { message: string }).message,
+      `Unknown tool: ${name}`
+    );
+  }
+});
+
+test("a pre-structured protocol still gets JSON text, and modern clients get it beside the summary", async () => {
+  const mcp = server();
+
+  const call = {
+    id: 2,
+    jsonrpc: "2.0",
+    method: "tools/call",
+    params: { arguments: { status: "active" }, name: "campaigns" },
+  };
+
+  const legacy = await mcp.handle({
+    id: 1,
+    jsonrpc: "2.0",
+    method: "initialize",
+    params: { protocolVersion: "2024-11-05" },
+  });
+
+  const beforeStructured = await mcp.handle(call);
+
+  const legacyResult = resultOf<{
+    content: { text: string }[];
+    structuredContent: { ok: boolean };
+  }>(beforeStructured);
+
+  assert.equal(legacy?.result !== undefined, true);
+  assert.deepEqual(
+    JSON.parse(legacyResult.content[0]?.text ?? ""),
+    legacyResult.structuredContent
+  );
+  assert.equal(legacyResult.content.length, 1);
+
+  await mcp.handle({
+    id: 3,
+    jsonrpc: "2.0",
+    method: "initialize",
+    params: { protocolVersion: "2025-06-18" },
+  });
+
+  const modern = resultOf<{
+    content: { text: string }[];
+    structuredContent: { ok: boolean };
+  }>(await mcp.handle({ ...call, id: 4 }));
+
+  assert.equal(modern.content.length, 2);
+  assert.deepEqual(
+    JSON.parse(modern.content[1]?.text ?? ""),
+    modern.structuredContent
   );
 });
 

@@ -1,6 +1,6 @@
 ---
 title: Writing a plugin
-description: The plugin contract (wrap, capabilities, extend, hooks and event), a small working plugin with typed methods, and the rules a plugin has to follow.
+description: The plugin contract (onCall, wrap, capabilities, extend, hooks and event), a small working plugin with typed methods, and the rules a plugin has to follow.
 sidebar:
   label: Writing a plugin
 related:
@@ -10,13 +10,14 @@ related:
   - /docs/webhooks
 ---
 
-A plugin is a plain object with a `name` and any of five optional members. There is no base class and nothing to register. The type is `OutboundPlugin` from `outbound-sdk`.
+A plugin is a plain object with a `name` and any of six optional members. There is no base class and nothing to register. The type is `OutboundPlugin` from `outbound-sdk`.
 
 ## The contract
 
 | Member | Signature | What it is for |
 | --- | --- | --- |
 | `name` | `string` | Required. Names the plugin in errors. It must be unique on an instance. |
+| `onCall` | `(info) => void` | Configure each new call state before work starts, including raw and native calls. |
 | `wrap` | `(operation, next, info) => Promise<OperationOutput>` | Intercept every read. Call `next(operation)` to continue inward, toward the adapter. |
 | `capabilities` | `(capabilities) => Capabilities` | Return what the instance should advertise. It can only take away. |
 | `extend` | `(outbound) => Extension` | Return properties to add to the instance. |
@@ -30,6 +31,10 @@ Every read the SDK makes is one operation: an object with a `kind` (`campaigns.l
 - `next(operation)` runs the layers inside this one and then the adapter. Pass the operation on unchanged, pass a changed one, call `next` more than once, or do not call it and answer yourself.
 - The result is an `OperationOutput`: `items` (the records), `next` (the adapter's continuation to the following page, when there is one), `evidence` (`exact`, `sampled` or `derived`), and optionally `stale` and `fetchedAt`, which become `meta.stale` and `meta.fetchedAt`.
 - `info` has `provider`, `workspaceId`, the `adapter`, and `state`: what the SDK call has used so far (`requests`, `throttledMs`) and its limits. A plugin may lower `state.maxRequests`, as `budget` does.
+
+### onCall
+
+`onCall(info)` runs once for each new call state, before the call body starts. It sees the same `OperationInfo` as `wrap`, before a normalized operation is available. Use it to configure call-wide request behavior such as `state.beforeRequest`; it also runs for `raw` and `native`, which do not enter the operation wrappers. Throwing stops that call before its body starts.
 
 One SDK call can be several operations. A `listAll` walk is one operation per page, and all of them share one `info.state`.
 

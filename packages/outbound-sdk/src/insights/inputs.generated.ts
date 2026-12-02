@@ -51,7 +51,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -109,7 +109,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -162,7 +162,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -233,7 +233,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -308,7 +308,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -359,9 +359,9 @@ export interface InsightInputs {
     readonly max_replies?: number | undefined;
 
     /**
-     * A positive label fades from full points at recency_days to none at this age (full without a reply time); older ranks last.
+     * A positive label fades from full points at recency_days to none at this age, up to 3,650 days (full without a reply time); older ranks last.
      *
-     * A number, 1 or more. Defaults to `90`.
+     * A number from 1 to 3650. Defaults to `90`.
      */
     readonly max_age_days?: number | undefined;
 
@@ -387,9 +387,9 @@ export interface InsightInputs {
     readonly read_threads?: boolean | undefined;
 
     /**
-     * Replies within this many days are read and counted; recency points fade from full today to none at this age.
+     * Replies within this many days, up to 3,650, are read and counted; recency points fade from full today to none at this age.
      *
-     * A number, 1 or more. Defaults to `14`.
+     * A number from 1 to 3650. Defaults to `14`.
      */
     readonly recency_days?: number | undefined;
 
@@ -436,7 +436,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -501,7 +501,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -545,7 +545,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -603,7 +603,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -668,7 +668,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -761,7 +761,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -805,7 +805,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -851,7 +851,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -916,7 +916,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -953,7 +953,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1004,7 +1004,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1085,7 +1085,58 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly campaign_name?: string | undefined;
+
+    /**
+     * Read only the campaigns that carry this tag, ignoring case, such as one client's. Unsupported where campaigns carry no tags
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly tag?: string | undefined;
+  };
+  /** The input of `bouncesByRecipientDomain` (the `bounces_by_recipient_domain` tool). */
+  readonly bouncesByRecipientDomain: {
+    /**
+     * First day counted, YYYY-MM-DD. null for the whole history.
+     *
+     * An ISO 8601 date, `YYYY-MM-DD`, or `null`. Defaults to `null`.
+     */
+    readonly from?: string | null | undefined;
+
+    /**
+     * Last day counted, YYYY-MM-DD. null for up to today.
+     *
+     * An ISO 8601 date, `YYYY-MM-DD`, or `null`. Defaults to `null`.
+     */
+    readonly to?: string | null | undefined;
+
+    /**
+     * The most leads to read. A vendor request returns about 50 to 100 leads. A read stopped here covers part of the leads, and the answer says so.
+     *
+     * A whole number from 1 to 20,000. Defaults to `5000`.
+     */
+    readonly max_leads?: number | undefined;
+
+    /**
+     * A domain with fewer leads whose bounce status is known than this is too small to judge, and is listed apart
+     *
+     * A whole number from 1 to 9,007,199,254,740,991. Defaults to `20`.
+     */
+    readonly min_leads?: number | undefined;
+
+    /**
+     * Read only these campaigns, by ref or vendor id. With tag or campaign_name, a campaign must match every one given
+     *
+     * At least 1 item. Defaults to `null`.
+     */
+    readonly campaign_ids?: string[] | undefined;
+
+    /**
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1136,7 +1187,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1189,7 +1240,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1263,7 +1314,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1391,7 +1442,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1435,7 +1486,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1518,7 +1569,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1578,7 +1629,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1649,7 +1700,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1709,7 +1760,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1769,7 +1820,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */
@@ -1899,7 +1950,7 @@ export interface InsightInputs {
     readonly campaign_ids?: string[] | undefined;
 
     /**
-     * Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
      *
      * Not empty. Defaults to `null`.
      */

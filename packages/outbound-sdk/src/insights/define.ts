@@ -56,6 +56,13 @@ export interface InsightMeta {
    * plugin). Each such read's own `meta.fetchedAt` says when it was fetched.
    */
   readonly stale: boolean;
+  /**
+   * When the oldest data behind the answer was fetched from the vendor, ISO
+   * 8601 UTC, set only when a read was served from a cache and so is older
+   * than the run. Absent when every read was fresh. A note says the same in
+   * words.
+   */
+  readonly oldestFetchedAt?: string | undefined;
   /** What the reader should know before trusting the numbers. */
   readonly notes: readonly string[];
   readonly provider: string;
@@ -242,6 +249,58 @@ interface Tracker {
   readonly strictAll: InsightContext["all"];
 }
 
+const ageNote = (oldest: number, now: number): string => {
+  const minutes = Math.max(1, Math.round((now - oldest) / 60_000));
+
+  let age = `${Math.round(minutes / 1440)} days`;
+
+  if (minutes < 60) {
+    age = `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  } else if (minutes < 2880) {
+    age = `${Math.round(minutes / 60)} hours`;
+  }
+
+  return `Some of the data behind this answer was served from a cache or store, not read from the vendor. The oldest was fetched ${age} ago, at ${new Date(oldest).toISOString()}.`;
+};
+
+/**
+ * The earlier of `oldest` and when this read was fetched, when it came from a
+ * cache or a store: it made no request and was fetched before the run began.
+ * A read that asked the vendor is fresh.
+ */
+const olderOf = (
+  oldest: number | undefined,
+  meta: ResultMeta,
+  now: number
+): number | undefined => {
+  const fetched = Date.parse(meta.fetchedAt);
+
+  if (meta.requests !== 0 || fetched >= now) {
+    return oldest;
+  }
+
+  return oldest === undefined ? fetched : Math.min(oldest, fetched);
+};
+
+type ReadMeta = Omit<
+  InsightMeta,
+  "computedAt" | "oldestFetchedAt" | "provider"
+>;
+
+/** Only an answer that used older reads carries an age. */
+const withAge = (
+  meta: ReadMeta,
+  oldest: number | undefined,
+  now: number
+): Omit<InsightMeta, "computedAt" | "provider"> =>
+  oldest === undefined
+    ? meta
+    : {
+        ...meta,
+        notes: [...meta.notes, ageNote(oldest, now)],
+        oldestFetchedAt: new Date(oldest).toISOString(),
+      };
+
 const track = (cap: RunCap, now: number, partialOnCap: boolean): Tracker => {
   const { outbound } = cap;
   const notes: string[] = [];
@@ -250,6 +309,7 @@ const track = (cap: RunCap, now: number, partialOnCap: boolean): Tracker => {
   let complete = true;
   let stale = false;
   let absorbed = false;
+  let oldest: number | undefined;
 
   // What stopped the read when a request cap did and the read may keep what it got.
   const keptWhen =
@@ -275,6 +335,8 @@ const track = (cap: RunCap, now: number, partialOnCap: boolean): Tracker => {
 
     requests += meta.requests;
     stale ||= meta.stale;
+    oldest = olderOf(oldest, meta, now);
+
     evidence = RANK[meta.evidence] > RANK[evidence] ? meta.evidence : evidence;
 
     for (const text of meta.notes) {
@@ -346,13 +408,18 @@ const track = (cap: RunCap, now: number, partialOnCap: boolean): Tracker => {
     },
     // A read that failed, or that a cap stopped part way, recorded no cost,
     // so the run's own count of what it sent is the total.
-    meta: () => ({
-      complete,
-      evidence,
-      notes: [...notes],
-      requests: Math.max(requests, cap.used()),
-      stale,
-    }),
+    meta: () =>
+      withAge(
+        {
+          complete,
+          evidence,
+          notes: [...notes],
+          requests: Math.max(requests, cap.used()),
+          stale,
+        },
+        oldest,
+        now
+      ),
   };
 };
 

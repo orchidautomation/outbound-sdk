@@ -124,7 +124,6 @@ const toCounts = (
 ): MemoryStats["counts"] => {
   const counts: Counts = {
     contacted: Math.round(day.sent * 0.6),
-    delivered: day.sent - (day.bounced ?? 0),
     positive: day.positive,
     replied: day.replied,
     sent: day.sent,

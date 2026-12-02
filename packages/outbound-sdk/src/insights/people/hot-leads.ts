@@ -69,9 +69,10 @@ const input = z.object({
   max_age_days: z
     .number()
     .min(1)
+    .max(3650)
     .default(90)
     .describe(
-      "A positive label fades from full points at recency_days to none at this age (full without a reply time); older ranks last."
+      "A positive label fades from full points at recency_days to none at this age, up to 3,650 days (full without a reply time); older ranks last."
     ),
   include_engagement_only: z
     .boolean()
@@ -89,9 +90,10 @@ const input = z.object({
   recency_days: z
     .number()
     .min(1)
+    .max(3650)
     .default(14)
     .describe(
-      "Replies within this many days are read and counted; recency points fade from full today to none at this age."
+      "Replies within this many days, up to 3,650, are read and counted; recency points fade from full today to none at this age."
     ),
   weight_click: weight(5, "Points for each click, up to count_cap"),
   weight_interest: weight(50, "Points for carrying a positive interest label"),
@@ -433,7 +435,7 @@ export const hotLeads = defineInsight({
   name: "hot_leads",
   needs: [],
   needsFor: ({ campaign }) => (campaign === null ? [] : ["leads.byCampaign"]),
-  next: "Use person_summary with a lead's ref, email address or LinkedIn profile to read the conversation before calling.",
+  next: "Use thread_context with a lead ref to read the conversation before calling. Use person_summary with a lead ref, email address or LinkedIn profile to see the person's other campaigns.",
   run: async (context, values) => {
     const read = await readCandidates(context, values);
     const { leads } = read;

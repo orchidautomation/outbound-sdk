@@ -89,6 +89,7 @@ export const instantly = (
       secrets: [apiKey],
       statusCodes: { 402: "Unsupported" },
     }),
+    accountScope: options.asWorkspace,
     maturity: "beta",
     name: PROVIDER,
     native: NATIVE,

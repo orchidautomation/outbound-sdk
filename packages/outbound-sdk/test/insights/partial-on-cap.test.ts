@@ -225,7 +225,7 @@ test("the CLI names --max-requests in a cap stop, never an SDK option", async ()
     EVERY_STATE_INPUT
   );
 
-  assert.equal(partial.code, 0, partial.err);
+  assert.equal(partial.code, 3, partial.err);
 
   const { meta } = JSON.parse(partial.out) as {
     meta: { complete: boolean; notes: string[] };

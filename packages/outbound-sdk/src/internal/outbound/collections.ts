@@ -2,12 +2,12 @@
 
 import type { ZodType } from "zod";
 
-import { decodeCursor, encodeCursor } from "../cursor.ts";
+import { decodeCursor, encodeCursor, queryKey } from "../cursor.ts";
 import type { OperationOptions } from "../engine/engine.ts";
 import type { CallState } from "../engine/request.ts";
 import { OutboundError } from "../errors.ts";
 import type { Json } from "../json.ts";
-import { strayKey } from "../json.ts";
+import { strayKey, toJson, withoutKeys } from "../json.ts";
 import type {
   BulkOptions,
   BulkResult,
@@ -96,9 +96,32 @@ const refuseUnknown = (
   }
 };
 
-const cursorScope = (core: Core, action: string) => ({
+// The filters a cursor is bound to. `include` changes what a record carries,
+// not which records there are. On a leads listing in creation order the
+// cursor is a position marker, which stays where it is when `since` moves:
+// that is how a sync reads on from the end of its last walk (`tail`). An
+// offset or page number would not, so everywhere else `since` is bound too.
+const boundFilters = <Filters>(
+  core: Core,
+  action: string,
+  filters: Filters
+) => {
+  const keys =
+    action === "leads.list" && core.gate.capabilities["leads.createdOrder"]
+      ? /^(?:include|since)$/u
+      : /^include$/u;
+
+  return withoutKeys(toJson(filters), keys);
+};
+
+const cursorScope = <Filters>(
+  core: Core,
+  action: string,
+  filters: Filters
+) => ({
   action,
   provider: core.adapter.name,
+  query: queryKey(boundFilters(core, action, filters)),
   workspaceId: core.adapter.workspaceId,
 });
 
@@ -118,7 +141,7 @@ const fetchPage = <Item, Filters>(
     spec.action,
     options,
     async (state) => {
-      const scope = cursorScope(core, spec.action);
+      const scope = cursorScope(core, spec.action, request.filters);
 
       const next =
         request.cursor === undefined

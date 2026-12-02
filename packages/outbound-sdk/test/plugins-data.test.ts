@@ -18,7 +18,7 @@ import { exporter } from "../src/exporter/index.ts";
 import type { RowWriter } from "../src/exporter/index.ts";
 import { fixtures } from "../src/fixtures/index.ts";
 import { createOutbound, OutboundError } from "../src/index.ts";
-import type { JsonObject } from "../src/index.ts";
+import type { JsonObject, Lead } from "../src/index.ts";
 import { memory } from "../src/memory/index.ts";
 import type { MemoryData } from "../src/memory/index.ts";
 
@@ -36,6 +36,27 @@ after(() => {
     rmSync(dir, { force: true, recursive: true });
   }
 });
+
+const assertScrubbedLeadPlaceholders = (leads: readonly Lead[]): void => {
+  const [firstLead, secondLead] = leads;
+  assert.ok(firstLead);
+  assert.ok(secondLead);
+  assert.match(firstLead.email ?? "", /^person-[0-9a-f]{16}@example\.com$/u);
+  assert.match(secondLead.email ?? "", /^person-[0-9a-f]{16}@example\.com$/u);
+  assert.notEqual(firstLead.email, secondLead.email);
+  assert.equal(firstLead.firstName, "Person");
+  assert.match(firstLead.lastName ?? "", /^[0-9a-f]{16}$/u);
+  assert.match(secondLead.lastName ?? "", /^[0-9a-f]{16}$/u);
+  assert.match(firstLead.company ?? "", /^Company [0-9a-f]{16}$/u);
+  assert.equal(firstLead.company, secondLead.company);
+  assert.match(
+    firstLead.linkedinUrl ?? "",
+    /^https:\/\/www\.linkedin\.com\/in\/example-person-[0-9a-f]{16}$/u
+  );
+  assert.equal(firstLead.raw, null);
+  assert.equal(secondLead.raw, null);
+  assert.match(String(firstLead.custom.phone), /^value-[0-9a-f]{16}$/u);
+};
 
 const data = (): MemoryData => ({
   campaigns: [
@@ -319,29 +340,7 @@ test("fixtures records scrubbed answers, then replays them without calling the v
 
   const recorded = await recording.leads.list();
   assert.equal(calls, 1);
-  assert.deepEqual(
-    recorded.items.map((lead) => [
-      lead.email,
-      lead.firstName,
-      lead.lastName,
-      lead.company,
-      lead.linkedinUrl,
-      lead.raw,
-    ]),
-    [
-      [
-        "person1@example.com",
-        "Person",
-        "1",
-        "Company 1",
-        "https://www.linkedin.com/in/example-person-1",
-        null,
-      ],
-      ["person2@example.com", "Person", "2", "Company 1", null, null],
-    ],
-    "the same company gets the same placeholder"
-  );
-  assert.deepEqual(recorded.items[0]?.custom, { phone: "value-1" });
+  assertScrubbedLeadPlaceholders(recorded.items);
   const [file] = readdirSync(dir);
   assert.match(
     file ?? "",
@@ -381,10 +380,9 @@ test("fixtures in auto mode records once, and scrubs ids that are email addresse
   const first = await outbound.messages.list({ include: ["body"] });
   assert.equal(first.items[0]?.bodyText, "[body]");
   assert.equal(first.items[0]?.subject, "[subject]");
-  assert.equal(
-    first.items[0]?.senderRef,
-    "memory:default:person1@example.com",
-    "the sender's id was an address"
+  assert.match(
+    first.items[0]?.senderRef ?? "",
+    /^memory:default:person-[0-9a-f]{16}@example\.com$/u
   );
   assert.equal(readdirSync(dir).length, 1);
   assert.deepEqual(
@@ -403,10 +401,12 @@ test("fixtures in auto mode records once, and scrubs ids that are email addresse
     (campaign) => campaign.name
   );
 
-  assert.deepEqual(names, ["Campaign 1", "Campaign 2"]);
-  assert.equal(
-    (await outbound.senders.list()).items[0]?.address,
-    "person2@example.com"
+  assert.equal(names.length, 2);
+  assert.ok(names.every((name) => /^Campaign [0-9a-f]{16}$/u.test(name)));
+  assert.notEqual(names[0], names[1]);
+  assert.match(
+    (await outbound.senders.list()).items[0]?.address ?? "",
+    /^person-[0-9a-f]{16}@example\.com$/u
   );
   assert.equal(
     (await outbound.stats()).rows[0]?.sent,

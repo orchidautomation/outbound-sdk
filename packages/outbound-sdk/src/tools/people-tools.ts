@@ -17,7 +17,7 @@ import {
   splitActive,
 } from "../internal/runway.ts";
 import { checkPerson, personFields, personOf } from "./person-input.ts";
-import { optionalRange, untrusted } from "./shared.ts";
+import { optionalRange, untrusted, UNTRUSTED_OUTBOUND_NOTE } from "./shared.ts";
 import type { ToolDefinition } from "./shared.ts";
 
 const runwayInput = z.object({
@@ -241,7 +241,13 @@ export const crossChannelLead: ToolDefinition<z.infer<typeof personInput>> = {
     });
 
     const timeline: Json[] = person.timeline.map((message) => ({
-      body: input.include_bodies ? untrusted(message.bodyText) : null,
+      body: input.include_bodies
+        ? untrusted(
+            message.bodyText,
+            undefined,
+            message.direction === "out" ? UNTRUSTED_OUTBOUND_NOTE : undefined
+          )
+        : null,
       campaign: message.campaignRef,
       channel: message.channel,
       direction: message.direction,

@@ -227,10 +227,11 @@ export interface RawDescriptor {
   /**
    * `true` for a read whose response holds secrets: API keys, mailbox
    * passwords, proxy credentials. `raw` returns a response as it is, so these
-   * are refused whatever the method and even when writes are allowed.
+   * are refused whatever the method and even when writes are allowed. `body`
+   * is the request body, for a vendor that switches a secret on there.
    */
   readonly isSecret?:
-    | ((path: string, query: URLSearchParams) => boolean)
+    | ((path: string, query: URLSearchParams, body?: Json) => boolean)
     | undefined;
 }
 
@@ -270,6 +271,12 @@ export interface Adapter<Native extends NativeCatalog = NoNative> {
   readonly maturity: Maturity;
   /** Secrets the request engine must keep out of errors, hooks and logs. */
   readonly secrets: readonly string[];
+  /**
+   * What tells accounts apart when one credential reaches several, for
+   * example the sub workspace an agency key acts as. Not a secret. Stores
+   * key on it beside the credential's fingerprint.
+   */
+  readonly accountScope?: string | undefined;
   /** Omitted or partial: anything not declared is unsupported. */
   readonly capabilities?: CapabilityDeclaration | undefined;
   readonly limits: LimitDeclaration;

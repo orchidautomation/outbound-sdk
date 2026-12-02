@@ -22,6 +22,8 @@ export interface CallOutcome {
   readonly complete: boolean | null;
   /** Bytes of the `content` text and of `structuredContent`, to tell a result sent twice. */
   readonly contentBytes: number;
+  /** Content bytes that are the exact JSON serialization required for protocol compatibility. */
+  readonly compatibilityBytes: number;
   readonly structuredBytes: number;
   /** Milliseconds from the call to its first progress notification, or `null` for none. */
   readonly firstProgressMs: number | null;
@@ -71,6 +73,19 @@ const outcomeOf = (
     0
   );
 
+  const structuredText =
+    structured === undefined ? undefined : JSON.stringify(structured);
+
+  let compatibilityBytes = 0;
+
+  for (const block of content) {
+    const value = text(at(block, "text"));
+
+    if (value !== null && value !== undefined && value === structuredText) {
+      compatibilityBytes += value.length;
+    }
+  }
+
   const isError = error !== undefined || at(result, "isError") === true;
 
   const code = isRecord(error)
@@ -80,6 +95,7 @@ const outcomeOf = (
   return {
     code: isError ? (code ?? "Error") : null,
     complete: bool(at(structured, "meta", "complete")),
+    compatibilityBytes,
     contentBytes,
     firstProgressMs,
     isError,

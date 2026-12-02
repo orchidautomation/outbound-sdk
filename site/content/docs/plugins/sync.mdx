@@ -100,7 +100,7 @@ Where the lead listing is in creation order (`leads.createdOrder` is `true`, as 
 
 ## Campaign scope
 
-`run` takes the campaign scope every insight takes: `campaign_ids`, `tag` and `campaign_name`, so one client's campaigns in a shared workspace sync in one call. The scope's campaigns are found first, as an insight finds them: ids read by id with no listing, a tag or name sent to the vendor where it filters its listing and matched here otherwise. Then each campaign is synced in turn with its own checkpoint, keyed by its `ref`, so no record of another campaign is read. `maxPages` counts pages across all of them, and the next run resumes each campaign where it stopped.
+`run` takes the campaign scope every insight takes: `campaign_ids`, `tag` and `campaign_name`, so one client's campaigns in a shared workspace sync in one call. The scope's campaigns are found first: ids are read by id with no listing, tags are sent to the vendor where it filters its listing, and names are always matched locally after NFKC normalization and case folding. A name scope can therefore require a full campaign listing. Then each campaign is synced in turn with its own checkpoint, keyed by its `ref`, so no record of another campaign is read. `maxPages` counts pages across all of them, and the next run resumes each campaign where it stopped.
 
 - `campaigns` under a scope is the scope's campaigns, as one page.
 - `senders` hands out a sender of several campaigns once per run.
@@ -177,7 +177,9 @@ A checkpoint store is three async functions. A checkpoint is a small JSON object
 | `set(key, checkpoint)` | After every page, and once when the run finishes. |
 | `delete(key)` | By `sync.reset`. |
 
-The key is `outbound-sync:` followed by a hash of the instance's provider, workspace label, the collection and the `campaignId`. Two instances with the same provider and workspace label share checkpoints, which is what lets a new process resume.
+The key is `outbound-sync:` followed by a hash of the instance's provider, workspace label, the collection and the `campaignId`, then a one-way fingerprint of the credential (`outbound.credential`). Two instances with the same provider, workspace label and credential share checkpoints, which is what lets a new process resume. Two accounts that both use the default workspace label do not.
+
+A checkpoint an earlier version saved has no credential in its key. The first run that finds none under its own key reads the old one, saves it under the new key and deletes the old, so a saved sync carries on. The first credential to read it keeps it: the old key may have been shared, and a second account starts from the beginning. `sync.reset` deletes both keys.
 
 `memoryCheckpointStore()` keeps checkpoints in this process's memory. It is meant for tests and one-off scripts: a checkpoint that does not outlive the process cannot resume anything.
 

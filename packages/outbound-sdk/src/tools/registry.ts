@@ -142,7 +142,15 @@ const bind = <Input>(
 
       // A campaign given by name is looked up within this call's allowance,
       // and its requests are counted with the tool's own.
-      const resolved = await withCampaign(guarded, parsed.data);
+      const matched: string[] = [];
+
+      const resolved = await withCampaign(
+        guarded,
+        parsed.data,
+        undefined,
+        (line) => matched.push(line)
+      );
+
       const lookup = counter.used();
       // On a combined instance a campaign's own tool answers for it, so what
       // that tool supports applies, and a tool that cannot is refused here.
@@ -169,6 +177,7 @@ const bind = <Input>(
             meta: {
               ...result.meta,
               computedAt: result.meta.computedAt ?? new Date().toISOString(),
+              notes: [...matched, ...result.meta.notes],
               requests: result.meta.requests + lookup,
               today: new Date().toISOString().slice(0, 10),
             },

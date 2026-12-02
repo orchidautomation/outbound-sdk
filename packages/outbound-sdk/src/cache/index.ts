@@ -69,11 +69,26 @@ export const memoryCacheStore = (maxEntries = 500): CacheStore => {
 export interface CacheScope {
   readonly provider: string;
   readonly workspaceId: string;
+  /** The credential's fingerprint. Left out, the key is the one earlier versions wrote. */
+  readonly credential?: string | undefined;
+  /** What the plugins change in an answer, such as what redact masks. */
+  readonly variant?: string | undefined;
 }
 
-/** The store key for one operation on one credential. */
+/**
+ * The store key for one operation on one credential, one set of plugin
+ * changes and one operation. With neither a credential nor a variant it is
+ * the key earlier versions wrote, which the cache and failover plugins never
+ * read: such an entry may belong to another account.
+ */
 export const cacheKey = (scope: CacheScope, operation: Operation): string =>
-  `outbound:${stableId(scope.provider, scope.workspaceId, JSON.stringify(operation))}`;
+  `outbound:${stableId(
+    scope.provider,
+    scope.workspaceId,
+    ...(scope.credential === undefined ? [] : ["credential", scope.credential]),
+    ...(scope.variant === undefined ? [] : ["variant", scope.variant]),
+    JSON.stringify(operation)
+  )}`;
 
 /** Serves repeat reads from a store. */
 export const cache = (options: CacheOptions): OutboundPlugin => {

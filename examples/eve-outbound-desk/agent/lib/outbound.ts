@@ -75,7 +75,7 @@ const build = async (): Promise<OutboundApi> => {
     // would pass it fails with RateLimited instead of using up the quota.
     // budget({ per: "run" }) would cap a whole tool call, but its count is
     // one per instance, and this instance is shared by every session.
-    maxRequests: 150,
+    maxRequestsPerCall: 150,
     // A thread asks follow-ups about the same numbers. Reuse them for five
     // minutes instead of reading the vendor again.
     plugins: [cache({ ttl: 300 })],

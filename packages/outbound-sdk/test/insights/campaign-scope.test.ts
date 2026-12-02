@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createOutbound, OutboundError } from "../../src/index.ts";
+import type { AdapterContext, CampaignQuery } from "../../src/index.ts";
 import { insights } from "../../src/insights/index.ts";
 import { memory } from "../../src/memory/index.ts";
 import { NOW, over, settled, world } from "./metered.ts";
@@ -29,8 +30,8 @@ interface Ranking {
 const STATUSES = ["active", "paused", "completed"] as const;
 
 // Six campaigns, c1 to c6: c1, c3 and c5 are tagged even, the rest odd.
-const ranking = async (scope: Record<string, unknown>) => {
-  const { http, outbound } = over(world(6, 5));
+const ranking = async (scope: Record<string, unknown>, data = world(6, 5)) => {
+  const { http, outbound } = over(data);
 
   const answer = (await outbound.insights.campaignRanking(
     { statuses: [...STATUSES], ...scope } as never,
@@ -109,6 +110,80 @@ test("a scope that matches nothing reads the listing and no campaign", async () 
   assert.deepEqual(none.campaigns, []);
   assert.deepEqual(none.reads, ["/listCampaigns"]);
   assert.match(none.notes.join(" "), /0 campaigns of memory:agency match/u);
+});
+
+test("campaign_name exact and glob scopes normalize Unicode and case", async () => {
+  const data = world(2, 5);
+
+  const campaigns = (data.campaigns ?? []).map((campaign) =>
+    campaign.id === "c1"
+      ? { ...campaign, name: "Café Founders".normalize("NFD") }
+      : campaign
+  );
+
+  const unicode = { ...data, campaigns };
+
+  const exact = await ranking({ campaign_name: "CAFÉ FOUNDERS" }, unicode);
+  assert.deepEqual(exact.campaigns, ["c1"]);
+
+  const glob = await ranking({ campaign_name: "café*" }, unicode);
+  assert.deepEqual(glob.campaigns, ["c1"]);
+
+  const regex = await ranking({ campaign_name: "/café founders/i" }, unicode);
+  assert.deepEqual(regex.campaigns, ["c1"]);
+});
+
+test("campaign_name does not rely on a vendor name filter before normalization", async () => {
+  const data = world(2, 5);
+
+  const campaigns = (data.campaigns ?? []).map((campaign) =>
+    campaign.id === "c1"
+      ? { ...campaign, name: "Café Founders".normalize("NFD") }
+      : campaign
+  );
+
+  const base = memory({
+    capabilities: { "campaigns.byName": "server" },
+    data: { ...data, campaigns },
+    workspaceId: "agency",
+  });
+
+  const { listCampaigns } = base;
+
+  assert.ok(listCampaigns);
+
+  const adapter = {
+    ...base,
+    listCampaigns: async (query: CampaignQuery, context: AdapterContext) => {
+      const page = await listCampaigns(query, context);
+      const wanted = query.name?.toLowerCase();
+
+      return wanted === undefined
+        ? page
+        : {
+            ...page,
+            items: page.items.filter((campaign) =>
+              (campaign.name ?? "").toLowerCase().includes(wanted)
+            ),
+          };
+    },
+  };
+
+  const outbound = createOutbound({ adapter, plugins: [insights()] });
+
+  const answer = (await outbound.insights.campaignRanking(
+    { campaign_name: "CAFÉ FOUNDERS", statuses: [...STATUSES] },
+    { now: NOW }
+  )) as unknown as Ranking;
+
+  assert.deepEqual(
+    [
+      ...answer.data.ranked,
+      ...answer.data.tooFewSends,
+      ...answer.data.unknown,
+    ].map((campaign) => campaign.campaign),
+    ["memory:agency:c1"]
+  );
 });
 
 test("a malformed scope is Invalid, and a tag where campaigns carry none Unsupported, before any request", async () => {

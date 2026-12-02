@@ -1,6 +1,6 @@
 $ outbound senders --limit 1
 Stopped at 1 sender; more exist. Pass --limit to read more.
-To resume, pass --cursor eyJhIjoic2VuZGVycy5saXN0IiwibiI6MSwicCI6Im1lbW9yeSIsInYiOjEsInciOiJkZWZhdWx0In0.
+To resume, pass --cursor eyJhIjoic2VuZGVycy5saXN0IiwibiI6MSwicCI6Im1lbW9yeSIsInEiOiIzaG9yaGo1bTFhIiwidiI6MiwidyI6ImRlZmF1bHQifQ.
 {
   "data": {
     "items": [
@@ -29,12 +29,12 @@ To resume, pass --cursor eyJhIjoic2VuZGVycy5saXN0IiwibiI6MSwicCI6Im1lbW9yeSIsInY
     "complete": false,
     "notes": [
       "Stopped at 1 sender; more exist. Pass --limit to read more.",
-      "To resume, pass --cursor eyJhIjoic2VuZGVycy5saXN0IiwibiI6MSwicCI6Im1lbW9yeSIsInYiOjEsInciOiJkZWZhdWx0In0."
+      "To resume, pass --cursor eyJhIjoic2VuZGVycy5saXN0IiwibiI6MSwicCI6Im1lbW9yeSIsInEiOiIzaG9yaGo1bTFhIiwidiI6MiwidyI6ImRlZmF1bHQifQ."
     ],
     "provider": "memory",
     "requests": 0,
     "throttledMs": 0,
-    "cursor": "eyJhIjoic2VuZGVycy5saXN0IiwibiI6MSwicCI6Im1lbW9yeSIsInYiOjEsInciOiJkZWZhdWx0In0",
+    "cursor": "eyJhIjoic2VuZGVycy5saXN0IiwibiI6MSwicCI6Im1lbW9yeSIsInEiOiIzaG9yaGo1bTFhIiwidiI6MiwidyI6ImRlZmF1bHQifQ",
     "repeats": 0
   },
   "ok": true
@@ -85,7 +85,7 @@ $ outbound health mbx_1
 
 $ outbound leads --campaign cmp_founders --limit 1
 Stopped at 1 lead; more exist. Pass --limit to read more.
-To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJ2IjoxLCJ3IjoiZGVmYXVsdCJ9.
+To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjoiaWQ2MnNoeWMzdHciLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9.
 {
   "data": {
     "items": [
@@ -139,12 +139,12 @@ To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJ2Ijo
     "complete": false,
     "notes": [
       "Stopped at 1 lead; more exist. Pass --limit to read more.",
-      "To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJ2IjoxLCJ3IjoiZGVmYXVsdCJ9."
+      "To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjoiaWQ2MnNoeWMzdHciLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9."
     ],
     "provider": "memory",
     "requests": 0,
     "throttledMs": 0,
-    "cursor": "eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJ2IjoxLCJ3IjoiZGVmYXVsdCJ9",
+    "cursor": "eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjoiaWQ2MnNoeWMzdHciLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9",
     "repeats": 0
   },
   "ok": true

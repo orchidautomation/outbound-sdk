@@ -404,7 +404,7 @@ test("--time-budget takes a positive whole number of seconds", async () => {
   assert.notEqual(ran.code, 0);
   assert.match(
     ran.err,
-    /--time-budget takes a positive whole number of seconds, not "0"/u
+    /--time-budget takes a positive whole number of seconds up to 2147483, not "0"/u
   );
 });
 

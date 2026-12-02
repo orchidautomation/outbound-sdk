@@ -2,20 +2,69 @@
 // insight), with each one's conversation inline when `include` is
 // "thread", so a model never has to carry refs to a second call.
 
+import { OutboundError } from "../internal/errors.ts";
 import {
   isJsonArray,
   isJsonObject,
+  isNumber,
   isString,
   jsonInput,
 } from "../internal/json.ts";
 import type { Json, JsonObject } from "../internal/json.ts";
 import type { OutboundTool, ToolResult } from "../tools/index.ts";
-
-/** The most conversations one call reads inline, thread_context's page. */
-const INLINE_THREADS = 50;
+import { failure } from "../tools/shared.ts";
 
 const DESCRIPTION =
-  'Replies nobody has answered: each conversation whose latest message is a human inbound reply with nothing sent after it and no meeting, oldest wait first, with why it needs a follow-up from fixed rules (never the words). Automatic replies are left out unless include_auto. With include "thread" each item carries its conversation (the newest messages, who wrote last, the meeting the vendor records). finding leads with what went unchecked, and totals.dropped is then null, not 0. thread_context reads other conversations by ref.';
+  'Replies nobody has answered: each conversation whose latest message is a human inbound reply with nothing sent after it and no meeting, oldest wait first, with why it needs a follow-up from fixed rules (never the words). Automatic replies are left out unless include_auto. Page size defaults to 25 (max 50); continue with nextCursor. With include "thread" each item carries its conversation (the newest messages, who wrote last, the meeting the vendor records). finding leads with what went unchecked, and totals.dropped is then null, not 0. thread_context reads other conversations by ref.';
+
+const LIMIT_FIELD = {
+  default: 25,
+  description: "How many replies to return on this page (1–50).",
+  maximum: 50,
+  minimum: 1,
+  type: "integer",
+};
+
+const CURSOR_FIELD = {
+  description: "The numeric offset cursor returned by the previous page.",
+  pattern: "^(0|[1-9][0-9]*)$",
+  type: "string",
+};
+
+const pageOf = (
+  answer: Extract<ToolResult, { ok: true }>,
+  limit: number,
+  offset: number
+): Extract<ToolResult, { ok: true }> => {
+  const data = isJsonObject(answer.data) ? answer.data : {};
+  const all = isJsonArray(data["dropped"]) ? data["dropped"] : [];
+  const dropped = all.slice(offset, offset + limit);
+
+  const nextCursor =
+    offset + dropped.length < all.length
+      ? String(offset + dropped.length)
+      : null;
+
+  return {
+    ...answer,
+    data: { ...data, dropped, nextCursor },
+    meta: {
+      ...answer.meta,
+      complete: answer.meta.complete && nextCursor === null,
+      notes:
+        nextCursor === null
+          ? answer.meta.notes
+          : [
+              ...answer.meta.notes,
+              `This page has ${dropped.length} replies. Continue with cursor "${nextCursor}" for the next page.`,
+            ],
+    },
+    next:
+      nextCursor === null
+        ? answer.next
+        : `Continue with unanswered_replies using cursor "${nextCursor}" and limit ${limit}.`,
+  };
+};
 
 const leadOf = (item: Json): string | undefined => {
   const lead = isJsonObject(item) ? item["lead"] : undefined;
@@ -32,7 +81,7 @@ const withThreads = async (
   const data = isJsonObject(answer.data) ? answer.data : {};
   const items = isJsonArray(data["dropped"]) ? data["dropped"] : [];
   const leads = [...new Set(items.flatMap((item) => leadOf(item) ?? []))];
-  const read = leads.slice(0, INLINE_THREADS);
+  const read = leads;
 
   if (read.length === 0) {
     return answer;
@@ -76,8 +125,6 @@ const withThreads = async (
     })
   );
 
-  const left = leads.length - read.length;
-
   return {
     ...answer,
     data: {
@@ -99,16 +146,8 @@ const withThreads = async (
     },
     meta: {
       ...answer.meta,
-      complete: answer.meta.complete && threads.meta.complete && left === 0,
-      notes: [
-        ...answer.meta.notes,
-        ...threads.meta.notes,
-        ...(left > 0
-          ? [
-              `Conversations are inline for the first ${read.length} people; thread_context reads the other ${left} by their lead refs.`,
-            ]
-          : []),
-      ],
+      complete: answer.meta.complete && threads.meta.complete,
+      notes: [...answer.meta.notes, ...threads.meta.notes],
       requests: spent + threads.meta.requests,
     },
   };
@@ -135,6 +174,8 @@ export const unansweredReplies = (
 
   const withInclude = Object.fromEntries([
     ...Object.entries(properties),
+    ["limit", LIMIT_FIELD],
+    ["cursor", CURSOR_FIELD],
     ...(thread === undefined ? [] : [["include", includeField] as const]),
   ]);
 
@@ -143,16 +184,56 @@ export const unansweredReplies = (
     call: async (given, options) => {
       const input = jsonInput(given ?? {});
 
-      if (!isJsonObject(input) || thread === undefined) {
+      if (!isJsonObject(input)) {
         return await dropped.call(given, options);
       }
 
-      const { include, ...rest } = input;
+      const { cursor, include, limit, ...rest } = input;
+      const pageLimit = limit === undefined ? 25 : limit;
+      const cursorText = cursor === undefined ? "0" : cursor;
+
+      if (thread === undefined && include !== undefined) {
+        return await dropped.call({ ...rest, include }, options);
+      }
+
+      if (
+        !isNumber(pageLimit) ||
+        !Number.isInteger(pageLimit) ||
+        pageLimit < 1 ||
+        pageLimit > 50
+      ) {
+        return failure(
+          new OutboundError(
+            "Invalid",
+            "unanswered_replies: limit must be an integer from 1 to 50"
+          )
+        );
+      }
+
+      if (
+        !isString(cursorText) ||
+        !/^(?:0|[1-9][0-9]*)$/u.test(cursorText) ||
+        !Number.isSafeInteger(Number(cursorText))
+      ) {
+        return failure(
+          new OutboundError(
+            "Invalid",
+            "unanswered_replies: cursor must be a non-negative integer offset"
+          )
+        );
+      }
+
       const answer = await dropped.call(rest, options);
 
-      return include === "thread" && answer.ok
-        ? await withThreads(answer, thread, options)
-        : answer;
+      if (!answer.ok) {
+        return answer;
+      }
+
+      const page = pageOf(answer, pageLimit, Number(cursorText));
+
+      return include === "thread" && thread !== undefined
+        ? await withThreads(page, thread, options)
+        : page;
     },
     description: DESCRIPTION,
     name: "unanswered_replies",

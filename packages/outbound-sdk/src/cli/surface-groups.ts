@@ -3,6 +3,8 @@
 // answers in one call) (OUT-168). The names they merged stopped answering
 // in 0.19.0.
 
+import type { JsonObject } from "../internal/json.ts";
+
 export interface Member {
   /** The value of `view` or one of `checks`. */
   readonly key: string;
@@ -18,6 +20,8 @@ export interface Group {
   readonly members: readonly Member[];
   /** The view, or the checks, run when the input names none. */
   readonly default: readonly string[];
+  /** Conditional inputs the merged tool must have, expressed as JSON Schema. */
+  readonly inputRequirements?: JsonObject | undefined;
 }
 
 export const GROUPS: readonly Group[] = [
@@ -25,7 +29,7 @@ export const GROUPS: readonly Group[] = [
     by: "view",
     default: ["list"],
     description:
-      "Campaign results. view list: sends, replies, positive replies, bounces and reply rate per campaign (or one campaign) over a date range. view ranking: campaigns ranked fairly by the low end of the 95% interval of a rate, so a small campaign cannot outrank a big one. view trend: one count day by day for one campaign. A null count is one the vendor does not report, never 0. Campaigns running out of leads: client_report. For exports of every row use the CLI's --jsonl or the SDK.",
+      "Campaign metrics by date: list sends, replies, positive replies, bounces and reply rate by campaign; rank by the lower 95% rate interval; trend counts daily for one campaign. Null is unreported, not 0. For runway use client_report; export rows with --jsonl or SDK.",
     members: [
       { key: "list", tool: "campaign_overview" },
       { key: "ranking", tool: "campaign_ranking" },
@@ -92,6 +96,15 @@ export const GROUPS: readonly Group[] = [
       { key: "reuse", tool: "copy_reuse" },
     ],
     name: "copy_review",
+    inputRequirements: {
+      anyOf: [
+        { required: ["campaign"] },
+        {
+          properties: { checks: { const: ["reuse"] } },
+          required: ["checks"],
+        },
+      ],
+    },
   },
   {
     by: "view",
@@ -108,13 +121,21 @@ export const GROUPS: readonly Group[] = [
     by: "view",
     default: ["summary"],
     description:
-      "One person or company across campaigns and channels. view summary: each campaign they are in, messages sent, replies, steps replied to and interest label, from a lead ref, email, LinkedIn URL or person. view timeline: every record sharing their email or LinkedIn profile and one message timeline. view account: everyone at a company, from a domain. Records link by exact identifier only. Under redact a view that needs identifiers answers with the masked summary.",
+      "One person or company across campaigns and channels. view summary: each campaign they are in, messages sent, replies, steps replied to and interest label, from a lead ref, email, LinkedIn URL or person. view timeline: every record sharing their email or LinkedIn profile and one message timeline. view account: everyone at a company, from a domain. Records link by exact identifier only.",
     members: [
       { key: "summary", tool: "person_summary" },
       { key: "timeline", tool: "cross_channel_lead" },
       { key: "account", tool: "account_summary" },
     ],
     name: "person",
+    inputRequirements: {
+      oneOf: [
+        { required: ["lead_ref"] },
+        { required: ["email"] },
+        { required: ["linkedin_url"] },
+        { required: ["person"] },
+      ],
+    },
   },
 ];
 

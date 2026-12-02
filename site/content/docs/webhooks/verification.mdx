@@ -67,6 +67,8 @@ For a vendor that does not sign, the simplest place for the secret is a segment 
   ../../_examples/webhooks-verification/path-secret.out.txt
 </include>
 
+A secret in the URL is part of the URL the vendor stores, so a webhook listing returns it. With the `redact` plugin, `webhooks.list()` returns each webhook's URL as its origin followed by `[redacted]`, so the path and query never reach a log or an agent. Without `redact`, the URL is returned as the vendor holds it; do not print it.
+
 To rotate the secret, register a second URL with the new one, accept both for a while, then delete the old webhook. Smartlead is different: it signs each delivery with a `whsec_` secret that an admin supplies when turning signing on, so there you check the signature, as below, and need no secret in the URL.
 
 ## A signature: Smartlead

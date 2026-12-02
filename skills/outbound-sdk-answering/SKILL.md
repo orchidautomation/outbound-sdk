@@ -1,16 +1,16 @@
 ---
 name: outbound-sdk-answering
-description: Answer questions about cold email and LinkedIn outreach (how campaigns are doing, which step or variant wins, sender health, deliverability, bounces, replies, lead runway, hot leads, client reports) by calling outbound-sdk's read-only tools and insights, then report the numbers honestly. Use when outbound-sdk tools are available (the `outbound` MCP server, the `outbound` CLI, or `createTools` in code), or when a project reads Instantly, Smartlead or HeyReach through outbound-sdk.
+description: Answer questions about cold email and LinkedIn outreach (how campaigns are doing, which step or variant wins, sender health, deliverability, bounces, replies, lead runway, hot leads, client reports) by calling outbound-sdk's read-only tools and insights, then report the numbers honestly. Use when outbound-sdk tools are available (the `outbound` MCP server, the `outbound` CLI, or `createTools` in code), or when a project reads Instantly, Smartlead, EmailBison, HeyReach or memory through outbound-sdk.
 ---
 
 # Answering outreach questions with outbound-sdk
 
-outbound-sdk reads campaigns, senders, leads, replies and stats from Instantly, Smartlead and HeyReach through one API. Every tool only reads. Nothing you call sends, pauses, edits or deletes anything, and no tool runs an AI model: the numbers are counts the vendor reported and arithmetic on them. Your job is to pick the right tool, then say what the numbers are and how far they can be trusted.
+outbound-sdk reads campaigns, senders, leads, replies and stats from Instantly, Smartlead, EmailBison, HeyReach or the memory demo through one API. Every tool only reads. Nothing you call sends, pauses, edits or deletes anything, and no tool runs an AI model: the numbers are counts the vendor reported and arithmetic on them. Your job is to pick the right tool, then say what the numbers are and how far they can be trusted.
 
 ## The tools you have
 
 - **Over MCP and in the CLI, about two dozen tools.** `outbound mcp`, `outbound tools` and `outbound tool` merge neighbours into one tool picked by `view` (one answer) or `checks` (one answer per check, in one call): `campaigns` with view `list`, `ranking` or `trend`; `sender_health` with checks `status`, `deliverability`, `warmup`, `domains` and `bounces`; `step_funnel` with view `funnel` or `winners`; `copy_review`, `list_hygiene`, `lead_runway`, `sender_capacity` and `person` the same way. The rest keep one name each, such as `client_report`, `unanswered_replies`, `hot_leads` and `campaign_diagnosis`.
-- **In code, the unmerged names.** `createTools` gives up to 12 built-in tools (`campaign_overview`, `winning_steps`, `deliverability_check` and so on) and `insightTools` up to 27 insights (`bounce_watch`, `variant_test`, `dropped_replies` and so on). `outbound insight <name>` runs an insight by that name too. Over MCP and in `outbound tool` those names stopped answering in 0.19.0.
+- **In code, the unmerged names.** `createTools` gives up to 12 built-in tools (`campaign_overview`, `winning_steps`, `deliverability_check` and so on) and `insightTools` up to 29 insights (`bounce_watch`, `variant_test`, `dropped_replies` and so on). `outbound insight <name>` runs an insight by that name too. Over MCP and in `outbound tool` those names stopped answering in 0.19.0.
 - **Only what this adapter can serve.** A tool the adapter or a plugin cannot serve is left out of the list. Call only names that are in your tool list. A name you remember from somewhere else may not be there.
 - **Name only the checks the question needs.** Each check in `checks` costs its own vendor requests.
 
@@ -36,7 +36,7 @@ This is the part that matters most. A wrong number stated confidently is worse t
 
 **Cards already do this.** `cardFor` from `outbound-sdk/cards` draws a missing count as `—`. Keep that dash when you quote a card or copy its table.
 
-**Say what a rate was divided by.** `reply_rate_basis` names the count under the reply rate, for example `contacted` (people) as opposed to `sent` (emails). A reply rate on people and one on emails are different numbers. An insight names it `replyRateBasis`, and a rate there is `{ count, of, rate }`: quote `count` of `of`, not the totals beside it, which can hold campaigns the rate leaves out.
+**Say what a rate was divided by.** `replyRateBasis` names the count under the reply rate, for example `contacted` (people) as opposed to `sent` (emails). A reply rate on people and one on emails are different numbers. An insight names it `replyRateBasis`, and a rate there is `{ count, of, rate }`: quote `count` of `of`, not the totals beside it, which can hold campaigns the rate leaves out.
 
 **Unchecked is not zero either.** `meta.complete: false` means part of the data was not read or not checked, such as conversations in `totals.unchecked`. Say "0 found among the N checked", never a bare 0. `meta.computedAt` is when the numbers are as of.
 
@@ -52,7 +52,7 @@ This is the part that matters most. A wrong number stated confidently is worse t
 
 **Do not call a winner the insight did not call.** Insights report a 95% Wilson interval for a rate that rests on a sample, and a p-value when they compare two rates. When the insight says a gap could be chance, or puts a campaign under `tooFewSends`, say that. Do not rank on raw rates yourself.
 
-**Name the adapter's maturity when it matters.** `meta.provider` names the vendor. Smartlead's adapter has never been run against a live account, so numbers from it are unconfirmed and you should say so. Instantly and HeyReach have each been run once, read-only, against one live workspace. [What is verified](https://outbound-sdk.dev/docs/status) has the dates.
+**Name the adapter's maturity when it matters.** `meta.provider` names the adapter. Check its maturity with `outbound providers` or `capabilities`; if it is `unverified`, the numbers are unconfirmed. Smartlead and EmailBison are unverified today. The memory adapter serves made-up demo data. Instantly and HeyReach have each been run once, read-only, against one live workspace. [What is verified](https://outbound-sdk.dev/docs/status) has the dates.
 
 **In code, check `stale`.** When the `failover` plugin served an older answer because the vendor was down, the read's `meta.stale` is `true` and `meta.fetchedAt` says when the vendor was last asked. Say so before anyone acts on the number. Tool results do not carry this field.
 

@@ -8,7 +8,7 @@ import { mapConcurrent } from "../../internal/concurrency.ts";
 import type { Lead, Message } from "../../internal/entities.ts";
 import { OutboundError } from "../../internal/errors.ts";
 import { plural } from "../../internal/numbers.ts";
-import { untrusted } from "../../tools/shared.ts";
+import { UNTRUSTED_OUTBOUND_NOTE, untrusted } from "../../tools/shared.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
 import { readByRef } from "./read.ts";
@@ -163,7 +163,8 @@ const toMessage = (message: Message, bodies: boolean): ThreadMessage => ({
   snippet: bodies
     ? untrusted(
         message.bodyText?.replaceAll(/\s+/gu, " ").trim() || null,
-        SNIPPET_CHARS
+        SNIPPET_CHARS,
+        message.direction === "out" ? UNTRUSTED_OUTBOUND_NOTE : undefined
       )
     : null,
 });

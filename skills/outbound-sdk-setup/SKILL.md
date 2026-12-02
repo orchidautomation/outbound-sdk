@@ -39,7 +39,7 @@ Try it on demo data first, with no key and no network:
 ```sh
 npx outbound-sdk providers
 OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk capabilities
-OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk tool sender_health --input '{"limit":1}'
+OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk tool sender_health --input '{"checks":["status"]}'
 ```
 
 `providers` lists each adapter with its maturity and the variables it reads, and needs no adapter. `capabilities` prints what the chosen adapter can read, plus its maturity and caveats, without making a request.
@@ -69,7 +69,7 @@ claude mcp get outbound
 
 Once the demo works, replace `--env OUTBOUND_SDK_PROVIDER=memory` with the user's key, such as `--env INSTANTLY_API_KEY=...`: with no provider named, the server reads every vendor whose key is set. Set `OUTBOUND_SDK_PROVIDER` only to pick one vendor when several keys are set. `claude mcp add` stores the server, key included, in the user's local Claude Code configuration. With `--scope project` it is written to `.mcp.json` in the project instead, which is a file that may get committed: keep keys out of it. Cursor (`.cursor/mcp.json`) and Claude Desktop (`claude_desktop_config.json`) take the same `command`, `args` and `env`. The [MCP server guide](https://outbound-sdk.dev/docs/guides/mcp-server) has the JSON form.
 
-On 2026-11-14 a tarball install was checked in Claude Code: version 2.1.325 reported the server as connected, and it answered `initialize` with 35 tools on `memory`. On 2026-11-15 `npx -y outbound-sdk mcp` downloaded 0.2.0 from npm and answered `initialize`, `ping` and `tools/list` (35 tools, with `redact` on) on `memory`; that form was not run in a client. No model was run against either.
+Historical snapshots: on 2026-11-14 a tarball install was checked in Claude Code 2.1.325 and answered `initialize` with 35 tools on `memory`. On 2026-11-15 `npx -y outbound-sdk mcp` downloaded 0.2.0 from npm and answered `initialize`, `ping` and `tools/list` (35 tools, with `redact` on) on `memory`; that form was not run in a client. No model was run against either. The current in-repository memory server with `redact` lists 23 tools (see [the recorded tools/list output](examples/check.out.txt)).
 
 To check the server without a client, send it a line on standard input:
 
@@ -81,7 +81,7 @@ It answers `{"id":1,"jsonrpc":"2.0","result":{}}` and exits when its input close
 
 ## 4. Plugins
 
-**`outbound mcp` masks personal data by default.** It runs with `redact()`, so emails, names, companies and message text come back masked, reply text is refused, and the tools that match people by email or LinkedIn profile, such as `person` with view `summary` or `timeline`, are not offered. The server's `initialize` instructions name each tool it left out. Tell the user before turning it off. Turn it off only when the agent needs reply text or the person lookup, by adding `--no-redact` to the client's `args`.
+**`outbound mcp` masks personal data by default.** It runs with `redact()`, so emails, names, companies and message text come back masked and reply text is refused. `person` stays offered with only view `summary` by lead ref. Email/profile lookups and timeline/account views are left out, and the server's `initialize` instructions name them. Use `thread_context` with a lead ref to read a conversation. Tell the user before turning redact off; add `--no-redact` to the client's `args` only when the agent needs unmasked reply text or broader person lookups.
 
 Three flags cover the usual needs. Add them after `mcp` in `args`:
 

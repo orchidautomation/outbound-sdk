@@ -6,15 +6,20 @@ import { test } from "node:test";
 
 import { run } from "../src/cli/index.ts";
 import { demoData, memory } from "../src/memory/index.ts";
+import type { MemoryData } from "../src/memory/index.ts";
 
 const LIST = { id: 1, jsonrpc: "2.0", method: "tools/list" };
 
-const serve = async (argv: readonly string[], messages: readonly object[]) => {
+const serve = async (
+  argv: readonly string[],
+  messages: readonly object[],
+  data: MemoryData = demoData()
+) => {
   const out: string[] = [];
   const err: string[] = [];
 
   const code = await run(["mcp", ...argv], {
-    adapter: memory({ data: demoData(), workspaceId: "acme" }),
+    adapter: memory({ data, workspaceId: "acme" }),
     stderr: (text) => {
       err.push(text);
     },
@@ -38,6 +43,16 @@ const listed = async (argv: readonly string[]) => {
   return { bytes: line.length, names: result.tools.map((tool) => tool.name) };
 };
 
+const unansweredCall = (id: number, cursor?: string) => ({
+  id,
+  jsonrpc: "2.0",
+  method: "tools/call",
+  params: {
+    arguments: { cursor, limit: 2, older_than_hours: 0, since: "2026-11-01" },
+    name: "unanswered_replies",
+  },
+});
+
 test("--tools offers only the built-in tools and insights it names, in a smaller tools/list", async () => {
   const every = await listed([]);
   const two = await listed(["--tools", "campaign_overview, bounce_watch"]);
@@ -50,6 +65,118 @@ test("--tools offers only the built-in tools and insights it names, in a smaller
   const listedNames = await listed(["--tools", "campaigns,unanswered_replies"]);
 
   assert.deepEqual(listedNames.names, ["campaigns", "unanswered_replies"]);
+});
+
+test("--tools narrows a person member alias to that view without redaction", async () => {
+  const session = await serve(
+    ["--no-redact", "--tools", "person_summary"],
+    [LIST]
+  );
+
+  const { result } = JSON.parse(session.out[0] ?? "") as {
+    result: {
+      tools: {
+        inputSchema: { properties: { view: { enum: string[] } } };
+        name: string;
+      }[];
+    };
+  };
+
+  assert.equal(result.tools.length, 1);
+  assert.equal(result.tools[0]?.name, "person");
+  assert.deepEqual(result.tools[0]?.inputSchema.properties.view.enum, [
+    "summary",
+  ]);
+});
+
+test("unanswered_replies pages with a bounded limit and numeric offset cursor", async () => {
+  const data: MemoryData = {
+    campaigns: [{ id: "c1" }],
+    leads: ["l1", "l2", "l3"].map((id) => ({
+      campaignId: "c1",
+      email: `${id}@example.com`,
+      id,
+    })),
+    messages: ["l1", "l2", "l3"].map((leadId, index) => ({
+      body: `Reply ${index + 1}`,
+      campaignId: "c1",
+      category: "positive" as const,
+      direction: "in" as const,
+      id: `m${index + 1}`,
+      leadId,
+      sentAt: `2026-11-0${index + 1}T12:00:00.000Z`,
+      threadId: `t${index + 1}`,
+    })),
+  };
+
+  const listSession = await serve(
+    ["--tools", "unanswered_replies"],
+    [LIST],
+    data
+  );
+
+  const listResult = JSON.parse(listSession.out[0] ?? "") as {
+    result: {
+      tools: {
+        inputSchema: {
+          properties: Record<string, { maximum?: number; type?: string }>;
+        };
+      }[];
+    };
+  };
+
+  const properties = listResult.result.tools[0]?.inputSchema.properties ?? {};
+
+  assert.equal(properties.limit?.maximum, 50);
+  assert.equal(properties.cursor?.type, "string");
+
+  const first = await serve(
+    ["--tools", "unanswered_replies"],
+    [unansweredCall(2)],
+    data
+  );
+
+  const firstResult = (
+    JSON.parse(first.out[0] ?? "") as {
+      result: {
+        structuredContent: {
+          data: { dropped: { lead: string }[]; nextCursor: string | null };
+          meta: { complete: boolean };
+        };
+      };
+    }
+  ).result.structuredContent;
+
+  assert.deepEqual(
+    firstResult.data.dropped.map((item) => item.lead),
+    ["memory:acme:l1", "memory:acme:l2"]
+  );
+  assert.equal(firstResult.data.nextCursor, "2");
+  assert.equal(firstResult.meta.complete, false);
+
+  const second = await serve(
+    ["--tools", "unanswered_replies"],
+    [unansweredCall(3, firstResult.data.nextCursor ?? undefined)],
+    data
+  );
+
+  const secondResult = (
+    JSON.parse(second.out[0] ?? "") as {
+      result: {
+        structuredContent: {
+          data: { dropped: { lead: string }[]; nextCursor: string | null };
+          meta: { complete: boolean };
+        };
+      };
+    }
+  ).result.structuredContent;
+
+  assert.deepEqual(
+    secondResult.data.dropped.map((item) => item.lead),
+    ["memory:acme:l3"]
+  );
+  assert.equal(secondResult.data.nextCursor, null);
+  assert.equal(secondResult.meta.complete, true);
 });
 
 const nextOf = (out: readonly string[]): string =>

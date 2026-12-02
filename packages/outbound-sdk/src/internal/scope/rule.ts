@@ -4,6 +4,7 @@
 
 import { z } from "zod";
 
+import { foldCampaignName } from "../campaign-name.ts";
 import { campaignStatusSchema } from "../entities.ts";
 import type { Campaign, CampaignStatus } from "../entities.ts";
 import { OutboundError } from "../errors.ts";
@@ -16,15 +17,8 @@ export const MAX_SCOPE_IDS = 500;
 export interface NameRule {
   /** The pattern as given. */
   readonly text: string;
-  readonly kind: "exact" | "glob" | "regex";
   /** Whether a campaign's whole name matches. */
   readonly test: (name: string) => boolean;
-  /**
-   * Text every matching name contains, which a vendor that searches names
-   * by "contains" can be sent so it lists fewer campaigns. `undefined` when
-   * there is none, as for a regex.
-   */
-  readonly hint: string | undefined;
 }
 
 export interface CampaignScope {
@@ -43,7 +37,9 @@ const escaped = (text: string): string =>
   text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const globRule = (text: string): NameRule => {
-  const source = [...text]
+  const normalized = text.normalize("NFKC");
+
+  const source = [...normalized]
     .map((char) => {
       if (char === "*") {
         return ".*";
@@ -54,13 +50,9 @@ const globRule = (text: string): NameRule => {
     .join("");
 
   const pattern = new RegExp(`^${source}$`, "isu");
-  const literals = text.split(/[*?]+/u).map((part) => part.trim());
-  const [longest] = literals.toSorted((a, b) => b.length - a.length);
 
   return {
-    hint: longest === undefined || longest === "" ? undefined : longest,
-    kind: "glob",
-    test: (name) => pattern.test(name.trim()),
+    test: (name) => pattern.test(name.normalize("NFKC").trim()),
     text,
   };
 };
@@ -78,7 +70,10 @@ export const nameRule = (text: string, insight: string): NameRule => {
     let pattern: RegExp;
 
     try {
-      pattern = new RegExp(regex["source"] ?? "", regex["flags"]);
+      pattern = new RegExp(
+        (regex["source"] ?? "").normalize("NFKC"),
+        regex["flags"]
+      );
     } catch {
       throw new OutboundError(
         "Invalid",
@@ -87,9 +82,7 @@ export const nameRule = (text: string, insight: string): NameRule => {
     }
 
     return {
-      hint: undefined,
-      kind: "regex",
-      test: (name) => pattern.test(name),
+      test: (name) => pattern.test(name.normalize("NFKC")),
       text,
     };
   }
@@ -98,12 +91,10 @@ export const nameRule = (text: string, insight: string): NameRule => {
     return globRule(text);
   }
 
-  const wanted = text.toLowerCase();
+  const wanted = foldCampaignName(text);
 
   return {
-    hint: text,
-    kind: "exact",
-    test: (name) => name.trim().toLowerCase() === wanted,
+    test: (name) => foldCampaignName(name.trim()) === wanted,
     text,
   };
 };
@@ -161,7 +152,7 @@ export const SCOPE_INPUTS = {
     .min(1)
     .optional()
     .describe(
-      "Read only the campaigns whose whole name matches, ignoring case: an exact name (Acme Q4), a glob with * and ? (Acme*), or /regex/ with flags i, m, s or u"
+      "Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns"
     ),
   tag: z
     .string()

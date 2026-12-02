@@ -8,7 +8,7 @@ The report a client reads on Monday: what went out, what came back, what changed
 
 ## Steps
 
-1. **Call `client_report` with `{ "days": 7 }`.** "The last 7 days" is seven complete UTC days ending yesterday, so a half-finished today can't read as a drop. It returns `totals` (this week, last week and the change), `top` and `bottom` campaigns, `bounceProblems`, `runningOutOfLeads`, `anomalies` and `actions`, plus `complete` and `notes`.
+1. **Call `client_report` with `{ "days": 7 }`.** "The last 7 days" is seven complete UTC days ending yesterday, so a half-finished today can't read as a drop. It returns `totals` (this week, last week and the change), `top` and `bottom` campaigns, `bounceProblems`, `runningOutOfLeads`, `anomalies` and `actions`, plus `meta.complete` and `meta.notes`.
 2. **If `bounceProblems` is not empty, call `sender_health`** to see whether a sender in error or paused explains it.
 3. **If `runningOutOfLeads` is not empty, call `lead_runway`** for the days left on those campaigns.
 4. Write the report in the shape below. Skip a section that has nothing in it, except the headline.
@@ -33,6 +33,6 @@ The report a client reads on Monday: what went out, what came back, what changed
 
 - **`null` is "not reported", never 0.** A LinkedIn campaign has no bounce count, so its bounce rate is "not reported". Say which campaigns a total leaves out.
 - **Say "no change we can call yet"** when `totals.verdict` is `unknown` or `totals.finding` says the change could be chance. Don't write "up" or "down" for a move the test didn't call.
-- **When `complete` is `false`, end with one line** saying the report covers part of the data, and why, from `notes`.
+- **When `meta.complete` is `false`, end with one line** saying the report covers part of the data, and why, from `meta.notes`.
 - **Write for the client.** No tool names, refs, JSON or internal jargon. Keep it under 200 words.
 - **This is a report, not a send.** It posts in the channel; you don't email anyone.

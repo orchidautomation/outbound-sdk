@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -109,6 +109,38 @@ const callResult = (session: Session, index: number) =>
     index
   ).structuredContent;
 
+const nextHints = (value: unknown): string[] => {
+  if (Array.isArray(value)) {
+    return value.flatMap(nextHints);
+  }
+
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === "next" && typeof item === "string" ? [item] : nextHints(item)
+  );
+};
+
+const sourceFiles = async (directory: string): Promise<string[]> => {
+  const entries = await readdir(directory, { withFileTypes: true });
+
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const fullPath = path.join(directory, entry.name);
+
+      if (entry.isDirectory()) {
+        return sourceFiles(fullPath);
+      }
+
+      return entry.isFile() && entry.name.endsWith(".ts") ? [fullPath] : [];
+    })
+  );
+
+  return nested.flat();
+};
+
 test("outbound mcp masks personal fields by default and says so", async () => {
   const session = await outbound(["mcp"], [initialize, list, replyBodies]);
 
@@ -157,6 +189,103 @@ test("outbound mcp leaves out the insights redact keeps from matching, and no hi
   );
 });
 
+test("every redact next rewrite key is still emitted by a source hint", async () => {
+  const sourceRoot = path.resolve(import.meta.dirname, "../src");
+  const surfacePath = path.join(sourceRoot, "cli/surface.ts");
+  const surface = await readFile(surfacePath, "utf-8");
+
+  const mapStart = surface.indexOf(
+    "const REDACTED_NEXT = new Map<string, string>(["
+  );
+
+  const mapEnd = surface.indexOf("\n]);", mapStart);
+
+  assert.notEqual(mapStart, -1, "REDACTED_NEXT map exists");
+  assert.notEqual(mapEnd, -1, "REDACTED_NEXT map is closed");
+
+  const mapBody = surface.slice(mapStart, mapEnd);
+
+  const keys = [
+    ...mapBody.matchAll(
+      /\[\s*(?<key>"(?:\\.|[^"\\])*")\s*,\s*"(?:\\.|[^"\\])*"\s*,?\s*\]/gu
+    ),
+  ].map((match) => JSON.parse(match.groups?.key ?? "null") as string);
+
+  const files = (await sourceFiles(sourceRoot)).filter(
+    (file) => file !== surfacePath
+  );
+
+  const emittedSource = (
+    await Promise.all(files.map((file) => readFile(file, "utf-8")))
+  ).join("\n");
+
+  assert.ok(keys.length > 0, "REDACTED_NEXT has source hint keys");
+
+  for (const key of keys) {
+    assert.ok(
+      emittedSource.includes(key),
+      `REDACTED_NEXT key is no longer emitted verbatim by a source hint: ${key}`
+    );
+  }
+});
+
+test("listed tool results under redact never suggest identifier lookups", async () => {
+  const listed = await outbound(["mcp"], [initialize, list]);
+  const names = toolNames(listed);
+
+  const calls = names.map((name, index) => ({
+    id: index + 3,
+    jsonrpc: "2.0",
+    method: "tools/call",
+    params: { arguments: {}, name },
+  }));
+
+  const session = await outbound(["mcp"], [initialize, list, ...calls]);
+
+  const unsafeLookup =
+    /\b(?:email(?: address)?|linkedin_url|LinkedIn(?: profile| URL)?|domain|person_summary)\b|\b(?:with|by|using|as)\s+(?:the\s+)?person\b|\bperson\s+(?:lookup|identifier|input|field|value)\b|\b(?:lookup|identify|find|search|match)\s+(?:a\s+)?person\b/iu;
+
+  assert.equal(session.code, 0, session.err);
+
+  for (const [index, name] of names.entries()) {
+    const result = resultAt<unknown>(session, index + 2);
+
+    for (const hint of nextHints(result)) {
+      assert.doesNotMatch(
+        hint,
+        unsafeLookup,
+        `${name} suggested an identifier lookup under redact: ${hint}`
+      );
+    }
+  }
+});
+
+test("a custom redact still restricts the listed person views to summary", async () => {
+  const config = await configFile(
+    `import { redact } from ${JSON.stringify(source("redact"))};\nexport default { plugins: [redact({ fields: [] })] };`
+  );
+
+  const session = await outbound(
+    ["mcp", "--config", config],
+    [initialize, list]
+  );
+
+  const person = resultAt<{
+    tools: {
+      name: string;
+      inputSchema: {
+        properties: Record<string, { enum?: string[] }>;
+      };
+    }[];
+  }>(session, 1).tools.find((tool) => tool.name === "person");
+
+  assert.deepEqual(person?.inputSchema.properties["view"]?.enum, ["summary"]);
+  assert.deepEqual(
+    Object.keys(person?.inputSchema.properties ?? {}).toSorted(),
+    ["lead_ref", "max_campaigns", "scope", "view"]
+  );
+});
+
 /** A call to the tool `name` about one person. */
 const personCall = (id: number, name: string) => ({
   id,
@@ -176,7 +305,7 @@ const personView = (id: number, view: string) => ({
   },
 });
 
-test("outbound mcp answers a tool redact masks with the masked person view, naming --no-redact", async () => {
+test("outbound mcp names person views left out under redact and requires --no-redact", async () => {
   const session = await outbound(
     ["mcp"],
     [
@@ -189,20 +318,27 @@ test("outbound mcp answers a tool redact masks with the masked person view, nami
   const byId = (id: number) =>
     session.responses.find((response) => response.id === id) as {
       result?: {
-        structuredContent: { ok: boolean; meta: { notes: string[] } };
+        structuredContent: {
+          ok: boolean;
+          error?: { message: string };
+        };
       };
       error?: { message: string };
     };
 
-  // Each view that needs identifiers answers with person's masked summary view (OUT-168).
+  // Redact lists only summary; callers naming an omitted view get that view back in the error.
   for (const [index, name] of ["account", "timeline"].entries()) {
     const answer = byId(index + 1).result?.structuredContent;
 
-    assert.equal(answer?.ok, true, JSON.stringify(answer));
+    assert.equal(answer?.ok, false, JSON.stringify(answer));
     assert.match(
-      answer?.meta.notes.join(" ") ?? "",
-      /needs identifiers the redact plugin masks, so this is the masked summary view\. Start the server with --no-redact for it\./u,
+      answer?.error?.message ?? "",
+      new RegExp(`view "${name}".*--no-redact`, "u"),
       name
+    );
+    assert.doesNotMatch(
+      answer?.error?.message ?? "",
+      /person with view "summary"/u
     );
   }
 
@@ -225,9 +361,13 @@ test("outbound mcp answers a tool redact masks with the masked person view, nami
 test("outbound mcp names the tools redact left out in its instructions, and --no-redact names none", async () => {
   const masked = instructionsOf(await outbound(["mcp"], [initialize]));
 
-  // person still lists its timeline and account views and answers them
-  // with the masked summary, so nothing is left out here (OUT-168).
-  assert.doesNotMatch(masked, /Left out/u);
+  // redact leaves out bounces_by_recipient_domain (a masked address has no
+  // domain to group by, OUT-253) and the person views that match by
+  // identifier (OUT-242). The person tool itself stays listed.
+  assert.match(masked, /Left out while redact is on:/u);
+  assert.match(masked, /bounces_by_recipient_domain/u);
+  assert.match(masked, /person with view "timeline"/u);
+  assert.match(masked, /person with view "account"/u);
 
   // The tools person and list_hygiene merged are named only as answered by a listed tool.
   const [listed = "", merged = ""] = masked.split(
@@ -242,7 +382,12 @@ test("outbound mcp names the tools redact left out in its instructions, and --no
     "suppression_check",
   ]) {
     assert.ok(!listed.includes(name), name);
-    assert.ok(merged.includes(`${name} is `), name);
+
+    if (name === "account_summary" || name === "cross_channel_lead") {
+      assert.ok(!merged.includes(name), name);
+    } else {
+      assert.ok(merged.includes(`${name} is `), name);
+    }
   }
 
   // The memory adapter has no native reads, so vendor_read is not named.

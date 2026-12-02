@@ -150,16 +150,21 @@ test("the scrubber replaces what could identify a customer in account records", 
   const settings = await outbound.campaign("cmp_1").settings();
   const health = await outbound.sender("snd_1").health();
   assert.ok(entry && list && hook && tag && subsequence);
-  assert.deepEqual(
-    [scrubber.record(entry), scrubber.record(list)].map((record) =>
-      "value" in record ? record.value : "name" in record && record.name
-    ),
-    ["value-1", "value-2"]
-  );
+
+  const [scrubbedEntry, scrubbedList] = [
+    scrubber.record(entry),
+    scrubber.record(list),
+  ];
+
+  assert.ok("value" in scrubbedEntry);
+  assert.match(scrubbedEntry.value, /^value-[0-9a-f]{16}$/u);
+  assert.ok("name" in scrubbedList);
+  assert.match(scrubbedList.name ?? "", /^value-[0-9a-f]{16}$/u);
+  assert.notEqual(scrubbedEntry.value, scrubbedList.name);
   const scrubbedHook = scrubber.record(hook);
   assert.ok("campaignRefs" in scrubbedHook);
   assert.equal(scrubbedHook.url, "https://example.com/webhook");
-  assert.equal(scrubbedHook.name, "value-3");
+  assert.match(scrubbedHook.name ?? "", /^value-[0-9a-f]{16}$/u);
   assert.deepEqual(scrubbedHook.campaignRefs, ["memory:client-a:cmp_1"]);
   const scrubbedHealth = scrubber.record(health);
   assert.ok("dns" in scrubbedHealth);

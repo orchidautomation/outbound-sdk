@@ -57,7 +57,8 @@ export const drawn = async (
       {},
       input.flags.compact === true
         ? JSON.stringify(message)
-        : JSON.stringify(message, null, 2)
+        : JSON.stringify(message, null, 2),
+      asJson(result)
     );
   }
 
@@ -66,6 +67,7 @@ export const drawn = async (
     coverage,
     false,
     {},
-    toText(card, { style: input.flags.card === true ? "plain" : "slack" })
+    toText(card, { style: input.flags.card === true ? "plain" : "slack" }),
+    asJson(result)
   );
 };

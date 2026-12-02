@@ -263,6 +263,21 @@ test("hot_leads moves with every weight, the count cap, the recency window and t
   ]);
 });
 
+test("hot_leads rejects day inputs outside its supported range", async () => {
+  for (const input of [
+    { max_age_days: 3651 },
+    { recency_days: 10_000_000_000 },
+  ]) {
+    await assert.rejects(
+      async () => await single(DATA).insights.hotLeads(input as never),
+      (error) =>
+        OutboundError.is(error) &&
+        error.code === "Invalid" &&
+        /3650/u.test(error.message)
+    );
+  }
+});
+
 test("hot_leads ranks one campaign when given its ref", async () => {
   const result = await single(DATA).insights.hotLeads(
     { campaign: "memory:agency:c2" },

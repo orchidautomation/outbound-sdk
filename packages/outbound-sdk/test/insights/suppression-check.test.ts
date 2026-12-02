@@ -6,6 +6,7 @@ import { createOutbound, OutboundError } from "../../src/index.ts";
 import { insights } from "../../src/insights/index.ts";
 import { memory } from "../../src/memory/index.ts";
 import type { MemoryData } from "../../src/memory/index.ts";
+import { redact } from "../../src/redact/index.ts";
 import { NOW, single } from "./helpers.ts";
 
 const MAIL: MemoryData = {
@@ -366,6 +367,27 @@ test("suppression_check says the answer is partial when a cap stops a read", asy
   assert.equal(fewLeads.data.totals.moreLeadsExist, true);
   assert.equal(fewLeads.data.totals.moreBlockEntriesExist, false);
   assert.equal(fewLeads.meta.complete, false);
+});
+
+test("suppression_check finding names the domain entries redact cannot match", async () => {
+  const result = await createOutbound({
+    adapter: memory({
+      data: {
+        blocklist: [{ id: "b1", kind: "domain", value: "example.com" }],
+        campaigns: [{ id: "c1", name: "Founders" }],
+        leads: [{ campaignId: "c1", email: "person1@example.com", id: "l1" }],
+      },
+      workspaceId: "agency",
+    }),
+    plugins: [redact(), insights()],
+  }).insights.suppressionCheck({}, { now: NOW });
+
+  assert.equal(result.meta.complete, false);
+  assert.equal(result.data.totals.violationsFound, 0);
+  assert.match(
+    result.data.finding,
+    /domain entries could not be matched to leads/u
+  );
 });
 
 test("suppression_check is refused without a block list or without a campaign's leads", async () => {

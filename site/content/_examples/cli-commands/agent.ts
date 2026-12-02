@@ -19,7 +19,7 @@ await outboundSummary(
 // A tool that needs input, given none, fails with what it takes and exits 2.
 await outbound("tool", "step_funnel");
 
-await outbound("tool", "sender_health", "--input", '{"limit":1}');
+await outbound("tool", "sender_health", "--input", '{"checks":["status"]}');
 
 // A tool that fails prints its result in the envelope and exits 1.
 await outbound(

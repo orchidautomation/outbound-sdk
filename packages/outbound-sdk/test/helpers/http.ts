@@ -179,7 +179,8 @@ export const testAdapter = (options: TestAdapterOptions = {}): Adapter => {
     raw: {
       authorize,
       baseUrl: API,
-      isRead: (method, path) => method === "GET" || path === "/search",
+      isRead: (method, path) =>
+        method === "GET" || path === "/search" || path === "/inbox/unread",
     },
     secrets: [key],
     workspaceId,

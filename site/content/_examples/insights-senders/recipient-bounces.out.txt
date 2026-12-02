@@ -1,0 +1,14 @@
+shielded.example.com: 80 of 100 bounced (0.8), 95% interval 0.7112 to 0.8666
+plain.example.com: 1 of 100 bounced (0.01), 95% interval 0.0018 to 0.0545
+tiny.example.com: 3 of 6, too few leads to judge
+unknown: { leads: 0, providers: [] }
+totals: {
+  bounced: 84,
+  checked: 206,
+  domains: 2,
+  leadsRead: 207,
+  noEmail: 1,
+  rate: 0.4078,
+  tooFew: 1,
+  unknown: 0
+}

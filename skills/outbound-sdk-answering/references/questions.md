@@ -39,6 +39,7 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | Are DNS, sign-in and warmup in order for each sender? | `sender_health` check `deliverability` | `deliverability_check` |
 | How is each sending domain doing? | `sender_health` check `domains` | `domain_health` |
 | Which campaigns or senders are bouncing too much? | `sender_health` check `bounces` | `bounce_watch` |
+| Which recipient domains are bouncing? (not offered while `redact` masks emails) | `bounces_by_recipient_domain` | `bounces_by_recipient_domain` |
 | Which senders are not ready to send yet? | `sender_health` check `warmup` | `warmup_readiness` |
 | Can my senders send what my campaigns ask of them? | `sender_capacity` view `capacity` | `sender_capacity` |
 | Which senders are on too many campaigns, and which sit idle? | `sender_capacity` view `load` | `sender_load` |
@@ -52,9 +53,9 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | How fast do people reply, and on which days and hours? | `reply_timing` | `reply_timing` |
 | Who should I call first? | `hot_leads` | `hot_leads` |
 | Before following up: who wrote last in these conversations, is a meeting booked, and what does the latest message say? Takes lead refs or thread ids | `thread_context` | `thread_context` |
-| What has happened with this one person? Takes an email, a profile or a lead ref (not offered while `redact` masks both emails and LinkedIn) | `person` view `summary` | `person_summary` |
-| Every record and message for one person, across tools (needs the `identity` plugin, which the CLI and `outbound mcp` always add; not offered while `redact` masks emails or LinkedIn) | `person` view `timeline` | `cross_channel_lead` |
-| Who at this company have we contacted? (not offered while `redact` masks emails) | `person` view `account` | `account_summary` |
+| What has happened with this one person? Under `redact`, give a lead ref; email/profile lookup needs `--no-redact` | `person` view `summary` | `person_summary` |
+| Every record and message for one person, across tools (not offered while `redact` masks emails or LinkedIn; needs `--no-redact`) | `person` view `timeline` | `cross_channel_lead` |
+| Who at this company have we contacted? (not offered while `redact` is on; needs `--no-redact`) | `person` view `account` | `account_summary` |
 | Who is in two campaigns at once? | `list_hygiene` check `collisions` | `lead_collisions` |
 | Is anyone on the block list still in a campaign? (domain entries go unmatched while `redact` masks emails, as `outbound mcp` does) | `list_hygiene` check `suppression` | `suppression_check` |
 | Which leads will get broken copy from an empty merge variable? | `copy_review` check `personalization` | `personalization_gaps` |

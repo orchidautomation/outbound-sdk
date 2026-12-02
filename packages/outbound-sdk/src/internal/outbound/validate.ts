@@ -5,6 +5,11 @@ import { OutboundError } from "../errors.ts";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
+const isCalendarDay = (value: string): boolean =>
+  DATE.test(value) &&
+  Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
+  new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+
 const invalid = (message: string): OutboundError =>
   new OutboundError("Invalid", message);
 
@@ -23,9 +28,13 @@ const normalizeInstant = (
   }
 
   const parsed = Date.parse(value);
+  const day = DATE.test(value);
 
-  const time =
-    name === "until" && DATE.test(value) ? parsed + DAY_MS - 1 : parsed;
+  if (day && !isCalendarDay(value)) {
+    throw invalid(`${name} must be a real ISO 8601 date, got "${value}"`);
+  }
+
+  const time = name === "until" && day ? parsed + DAY_MS - 1 : parsed;
 
   if (Number.isNaN(time)) {
     throw invalid(
@@ -53,7 +62,7 @@ export const assertDay = (
 ): string | undefined => {
   if (
     value !== undefined &&
-    (!DATE.test(value) || Number.isNaN(Date.parse(value)))
+    (!isCalendarDay(value) || Number.isNaN(Date.parse(value)))
   ) {
     throw invalid(`${name} must be a date in YYYY-MM-DD form, got "${value}"`);
   }
