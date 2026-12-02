@@ -10,7 +10,8 @@ related:
 ---
 
 ```sh
-npx -y outbound-sdk install
+npm i -g outbound-sdk && outbound install   # the CLI and the skills
+npx -y outbound-sdk install                 # or the skills alone, with nothing installed globally
 ```
 
 `outbound install` gives your coding agent the outbound-sdk skills and the [`outbound mcp`](/docs/cli/mcp) server, in one command and without cloning anything. It was added in 0.24.0. It looks for each agent's CLI on your `PATH` and sets up every agent it finds:
@@ -20,6 +21,8 @@ npx -y outbound-sdk install
 | **Claude Code** (`claude`) | Adds the marketplace `orchidautomation/outbound-sdk` and installs the plugin `outbound-sdk@outbound-sdk`, which brings the skills (listed as `outbound-sdk:<skill>`) and the server. If the plugin cannot be installed, it copies the skill folders to `~/.claude/skills` and runs `claude mcp add --scope user outbound -- npx -y outbound-sdk@<version> mcp` instead. Never both: the plugin and copied folders would list every skill twice. |
 | **Codex** (`codex`) | Copies the skill folders to `~/.agents/skills` and runs `codex mcp add outbound -- npx -y outbound-sdk@<version> mcp`. |
 | **Any other agent** | Prints the skills folder inside the package and the server entry, to add by hand. |
+
+The first line also puts the [CLI](/docs/cli) on your `PATH` as `outbound`; with `npx` you run it as `npx -y outbound-sdk <command>`. Installing the package never sets up an agent by itself.
 
 The skills come from the package itself, so they always match the version you ran, and the server entry runs that same version.
 
@@ -31,7 +34,7 @@ Only your agents' own local files: skill folders, and the MCP config through eac
 
 - **It says what it did.** One line per skill folder, the plugin and the server, each `done`, `current` (already right, nothing written), `kept` (left alone, and why) or, with `--dry-run`, `would`.
 - **Running it again changes nothing.** A second run finds everything current and writes nothing.
-- **A newer version updates in place.** A skill folder this command wrote has a small `.outbound-sdk-install.json` in it, so a later version replaces it. A folder of the same name that was changed by hand is left alone and reported; `--force` replaces it.
+- **A newer version updates in place.** After updating the package, run `install` again. A skill folder this command wrote has a small `.outbound-sdk-install.json` in it, so a later version replaces it. A folder of the same name that was changed by hand is left alone and reported; `--force` replaces it.
 - **Someone else's entry stays.** An MCP server named `outbound` that runs something else is left alone, with the command that removes it. An `outbound-sdk` marketplace already added from another source, such as a local clone, is kept, and the plugin is installed from it.
 - **An earlier copy wins over the plugin.** If an earlier run copied the skills to `~/.claude/skills`, later runs keep that copy current instead of installing the plugin. To move to the plugin, delete those `outbound-sdk*` folders, run `claude mcp remove outbound -s user`, and run `install` again.
 

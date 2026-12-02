@@ -33,6 +33,10 @@ const helpText = (): string =>
   [
     "outbound: read-only access to outbound sending tools",
     "",
+    "Set up your coding agents with the skills and the MCP server:",
+    "    npm i -g outbound-sdk && outbound install   # the CLI and the skills",
+    "    npx -y outbound-sdk install                 # or the skills alone",
+    "",
     "Usage: outbound <command> [options]",
     "",
     "  providers",
