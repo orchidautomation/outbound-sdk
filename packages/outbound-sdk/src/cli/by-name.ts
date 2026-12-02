@@ -1,6 +1,7 @@
 // The CLI's options that take a campaign or list by name as well as by ref
 // or id, and `campaigns --search`.
 
+import { foldCampaignName } from "../internal/campaign-name.ts";
 import type { Campaign, CampaignStatus } from "../internal/entities.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
 import { plural } from "../internal/plural.ts";
@@ -121,11 +122,11 @@ export const searchCampaigns = async (
   outbound: OutboundApi,
   { max, note, search, status }: CampaignSearch
 ): Promise<CampaignSearchResult> => {
-  const wanted = search.trim().toLowerCase();
+  const wanted = foldCampaignName(search.trim());
   const all = await outbound.campaigns.listAll({ status }).toArray();
 
   const matches = all.filter((campaign) =>
-    campaign.name.toLowerCase().includes(wanted)
+    foldCampaignName(campaign.name).includes(wanted)
   );
 
   const partialNote =

@@ -362,10 +362,18 @@ const COMMAND_TABLE = {
       "limit",
       "since",
     ],
-    help: "replies [--campaign ID|NAME] [--category positive|negative|neutral|ooo|...] [--since DATE] [--limit N] [--cursor C] [--jsonl] [--bodies] [--by person] [--include-inbox]  one record per message; --by person gives one row per person. --since keeps the replies received since then; --limit defaults to 50, or with --since to the whole window up to 2000. --include-inbox adds conversations outside every campaign (HeyReach)",
+    help: "replies [--campaign ID|NAME] [--category positive|negative|neutral|ooo|...] [--since DATE] [--limit N] [--cursor C] [--jsonl] [--bodies] [--by person] [--include-inbox]  one record per message; --by person gives one row per person and --limit counts people. --since keeps replies received since then; --limit defaults to 50, or with --since to the whole window up to 2000. --cursor cannot be used with --by person. --include-inbox adds conversations outside every campaign (HeyReach)",
     positionals: 0,
     run: async (outbound, input) => {
       const by = choice(input, "by", REPLIES_BY);
+
+      if (by === "person" && text(input, "cursor") !== undefined) {
+        throw new OutboundError(
+          "Invalid",
+          "--cursor cannot be used with --by person because it resumes a message listing"
+        );
+      }
+
       const since = instantFlag(input, "since");
 
       // A time window means all of it, up to a ceiling, unless --limit says otherwise.
@@ -381,6 +389,14 @@ const COMMAND_TABLE = {
 
       const matches = nameMatches(input.note);
 
+      const options = walkOptions(
+        input,
+        windowed ? WINDOW_LIMIT : 50,
+        filtered.length > 0
+      );
+
+      const personLimit = by === "person" ? options.max : undefined;
+
       const walk = outbound.replies.listAll({
         campaignId: await campaignOption(
           outbound,
@@ -390,16 +406,20 @@ const COMMAND_TABLE = {
         category: choice(input, "category", replyCategorySchema.options),
         include: input.flags.bodies === true ? ["body"] : undefined,
         includeInbox: input.flags["include-inbox"] === true || undefined,
-        ...walkOptions(
-          input,
-          windowed ? WINDOW_LIMIT : 50,
-          filtered.length > 0
-        ),
+        ...(by === "person"
+          ? { ...options, cursor: undefined, limit: 50, max: undefined }
+          : options),
         since,
       });
 
       return withNotes(
-        await listedReplies(walk, input, by === "person", windowed),
+        await listedReplies(
+          walk,
+          input,
+          by === "person",
+          windowed,
+          personLimit
+        ),
         [...matches.notes, ...filtered]
       );
     },

@@ -100,7 +100,7 @@ Where the lead listing is in creation order (`leads.createdOrder` is `true`, as 
 
 ## Campaign scope
 
-`run` takes the campaign scope every insight takes: `campaign_ids`, `tag` and `campaign_name`, so one client's campaigns in a shared workspace sync in one call. The scope's campaigns are found first, as an insight finds them: ids read by id with no listing, a tag or name sent to the vendor where it filters its listing and matched here otherwise. Then each campaign is synced in turn with its own checkpoint, keyed by its `ref`, so no record of another campaign is read. `maxPages` counts pages across all of them, and the next run resumes each campaign where it stopped.
+`run` takes the campaign scope every insight takes: `campaign_ids`, `tag` and `campaign_name`, so one client's campaigns in a shared workspace sync in one call. The scope's campaigns are found first: ids are read by id with no listing, tags are sent to the vendor where it filters its listing, and names are always matched locally after NFKC normalization and case folding. A name scope can therefore require a full campaign listing. Then each campaign is synced in turn with its own checkpoint, keyed by its `ref`, so no record of another campaign is read. `maxPages` counts pages across all of them, and the next run resumes each campaign where it stopped.
 
 - `campaigns` under a scope is the scope's campaigns, as one page.
 - `senders` hands out a sender of several campaigns once per run.

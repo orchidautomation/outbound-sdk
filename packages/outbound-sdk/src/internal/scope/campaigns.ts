@@ -1,7 +1,7 @@
 // Which campaigns a campaign scope covers on one instance, read once per
 // run: by id where ids are given, else from a campaign listing the vendor
-// filters by tag and name where it can. Nothing per campaign is read before
-// this list is known.
+// may filter by tag. Names are matched here after normalization. Nothing per
+// campaign is read before this list is known.
 
 import type { Campaign } from "../entities.ts";
 import { OutboundError } from "../errors.ts";
@@ -105,24 +105,22 @@ const howListed = (outbound: OutboundApi, scope: CampaignScope): Listed => {
     scope.tag !== undefined && capabilities["campaigns.byTag"] === "server"
       ? "tag"
       : undefined,
-    scope.name?.hint !== undefined &&
-    capabilities["campaigns.byName"] === "server"
-      ? "name"
-      : undefined,
   ].filter((part) => part !== undefined);
 
   if (vendor.length === 0) {
     return {
       filter: "here",
-      text: "The vendor cannot filter its campaign listing by this scope, so the listing was read and filtered here, before any per-campaign read.",
+      text:
+        scope.name === undefined
+          ? "The vendor cannot filter its campaign listing by this scope, so the listing was read and filtered here, before any per-campaign read."
+          : "The campaign listing was read and filtered here after NFKC normalization and case folding, before any per-campaign read.",
     };
   }
 
   const whole =
     scope.statuses === undefined &&
     (scope.tag === undefined || vendor.includes("tag")) &&
-    (scope.name === undefined ||
-      (vendor.includes("name") && scope.name.kind === "exact"));
+    scope.name === undefined;
 
   return whole
     ? {
@@ -177,16 +175,12 @@ const oneTool = async (
     return kept;
   }
 
-  // Only what the vendor filters is sent. What it cannot is matched below by
-  // the scope's fixed rule, over a listing read whole, which keeps it exact.
+  // A vendor may filter tags. Names are matched here so normalization stays
+  // the same even when a vendor's name filter would skip equivalent forms.
   const { capabilities } = outbound;
 
   const listed = await reads.all(
     outbound.campaigns.listAll({
-      name:
-        capabilities["campaigns.byName"] === "server"
-          ? scope.name?.hint
-          : undefined,
       tag: capabilities["campaigns.byTag"] === "server" ? scope.tag : undefined,
     })
   );

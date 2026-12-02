@@ -19,7 +19,10 @@ const plain = () =>
 
 // The ids become numbers and the adapter a vendor with numeric ids, so a
 // name is looked up as a name, as it is on Smartlead.
-const numbered = () => {
+const numbered = (
+  names: Readonly<Record<string, string>> = {},
+  provider = "smartlead"
+) => {
   const data = demoData({ now: NOW });
 
   const ids: Record<string, string> = {
@@ -44,12 +47,13 @@ const numbered = () => {
       campaigns: (data.campaigns ?? []).map((campaign) => ({
         ...campaign,
         id: ids[campaign.id] ?? campaign.id,
+        name: names[campaign.id] ?? campaign.name ?? "",
       })),
       leads: renumber(data.leads),
       messages: renumber(data.messages),
       stats: renumber(data.stats),
     },
-    name: "smartlead",
+    name: provider,
     workspaceId: "acme",
   });
 };
@@ -113,6 +117,84 @@ test("a command that takes no argument refuses one instead of answering for the 
     assert.match(result.err, say, argv.join(" "));
     assert.equal(result.json().ok, false);
   }
+});
+
+test("campaign matching normalizes Unicode names for lookup and search", async () => {
+  const data = demoData({ now: NOW });
+
+  const campaigns = (data.campaigns ?? []).map((campaign) =>
+    campaign.id === "cmp_founders"
+      ? { ...campaign, name: "Café founders".normalize("NFD") }
+      : campaign
+  );
+
+  const adapter = memory({ data: { ...data, campaigns }, workspaceId: "acme" });
+
+  const lookup = await cli(
+    ["leads", "--campaign", "CAFÉ FOUNDERS", "--compact"],
+    adapter
+  );
+
+  assert.equal(lookup.code, 0);
+  assert.ok(lookup.json().data.items.length > 0);
+  assert.ok(
+    lookup
+      .json()
+      .data.items.every((lead) => lead.campaignRef.includes("cmp_founders"))
+  );
+
+  const search = await cli(
+    ["campaigns", "--search", "CAFÉ FOUNDERS", "--compact"],
+    adapter
+  );
+
+  assert.equal(search.code, 0);
+  assert.deepEqual(
+    (search.json().data.items as unknown as { name: string }[]).map(
+      (campaign) => campaign.name
+    ),
+    ["Café founders"]
+  );
+
+  const compatibility = await cli(
+    ["campaigns", "--search", "Ｑ４ ＳＡＡＳ ＦＯＵＮＤＥＲＳ", "--compact"],
+    plain()
+  );
+
+  assert.equal(compatibility.code, 0);
+  assert.equal(compatibility.json().data.items.length, 1);
+});
+
+test("numeric campaign names resolve, but refuse a collision with a vendor id", async () => {
+  for (const provider of ["smartlead", "heyreach", "emailbison"]) {
+    const named = await cli(
+      ["campaign", "2026", "--compact"],
+      numbered({ cmp_founders: "2026" }, provider)
+    );
+
+    assert.equal(named.code, 0, provider);
+    assert.equal(
+      (JSON.parse(named.out) as { data: { ref: string } }).data.ref,
+      `${provider}:acme:101`
+    );
+  }
+
+  const collision = await cli(
+    ["campaign", "102", "--compact"],
+    numbered({ cmp_founders: "102" })
+  );
+
+  assert.equal(collision.code, 1);
+  assert.match(collision.err, /matches both campaign id .* and name/u);
+  assert.equal(collision.json().error?.code, "Invalid");
+
+  const id = await cli(["campaign", "102", "--compact"], numbered());
+  assert.equal(id.code, 0);
+  assert.match(id.out, /Agency owners/u);
+
+  const missing = await cli(["campaign", "2027", "--compact"], numbered());
+  assert.equal(missing.code, 1);
+  assert.equal(missing.json().error?.code, "NotFound");
 });
 
 test("a command that takes one argument refuses a second, and still takes one", async () => {

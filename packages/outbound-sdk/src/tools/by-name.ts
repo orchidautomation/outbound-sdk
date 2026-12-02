@@ -1,10 +1,11 @@
 // A campaign or list given by name instead of by ref or id. Every tool, every
 // insight and the CLI take a `campaign` the same way: a ref or a vendor id is
-// used as given, at no cost; anything that cannot be an id of this vendor is
-// looked up by name, which reads the whole listing once.
+// ids are used as given; digit-only campaign ids are checked against exact
+// names to catch collisions. Other values are looked up in the whole listing.
 
 import { z } from "zod";
 
+import { foldCampaignName } from "../internal/campaign-name.ts";
 import { OutboundError } from "../internal/errors.ts";
 import type { ListAll, OutboundApi } from "../internal/outbound/api.ts";
 import { parseRef } from "../internal/ref.ts";
@@ -92,8 +93,11 @@ const pick = (
   what: string,
   onPartial?: OnPartial
 ): string | undefined => {
-  const wanted = value.trim().toLowerCase();
-  const nameOf = (record: Named) => (record.name ?? "").trim().toLowerCase();
+  const wanted = foldCampaignName(value.trim());
+
+  const nameOf = (record: Named) =>
+    foldCampaignName((record.name ?? "").trim());
+
   const byId = records.filter((record) => record.sourceId === value);
   const exact = records.filter((record) => nameOf(record) === wanted);
 
@@ -145,11 +149,59 @@ const resolve = async (
   records: () => Promise<Named[]>,
   onPartial?: OnPartial
 ): Promise<string> => {
-  if (isIdentifier(outbound, value)) {
+  const numericCampaign =
+    what === "campaign" &&
+    ID_FORMS.get(outbound.provider) === DIGITS &&
+    DIGITS.test(value);
+
+  if (isIdentifier(outbound, value) && !numericCampaign) {
     return value;
   }
 
-  const found = pick(await records(), value, what, onPartial);
+  const all = await records();
+
+  if (numericCampaign) {
+    const idMatch = all.find((record) => record.sourceId === value);
+
+    const exactNames = all.filter(
+      (record) =>
+        foldCampaignName((record.name ?? "").trim()) === foldCampaignName(value)
+    );
+
+    const conflictingNames = exactNames.filter(
+      (record) => record.ref !== idMatch?.ref
+    );
+
+    if (idMatch !== undefined && conflictingNames.length > 0) {
+      throw new OutboundError(
+        "Invalid",
+        `Campaign "${value}" matches both campaign id ${idMatch.ref} and name ${listed(conflictingNames)}. Give the campaign's ref to disambiguate`
+      );
+    }
+
+    if (idMatch !== undefined) {
+      return value;
+    }
+
+    if (exactNames.length > 1) {
+      throw new OutboundError(
+        "Invalid",
+        `${exactNames.length} campaign names match "${value}": ${listed(exactNames)}. Give the ref`
+      );
+    }
+
+    const [exactName] = exactNames;
+
+    if (exactName !== undefined) {
+      return exactName.ref;
+    }
+
+    // A vendor may expose an id through get-by-id without listing it, so keep
+    // id-shaped inputs when the campaign listing has no exact name match.
+    return value;
+  }
+
+  const found = pick(all, value, what, onPartial);
 
   if (found !== undefined) {
     return found;
