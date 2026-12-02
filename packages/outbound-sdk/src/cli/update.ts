@@ -17,6 +17,9 @@ export type NpmRunner = (args: readonly string[]) => Promise<string>;
 
 const PACKAGE = "outbound-sdk";
 
+const SEMVER =
+  /^(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)(?:-(?<prerelease>(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+(?<build>[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/u;
+
 // Commands that need no adapter and no key, with the flags each takes.
 export const STANDALONE: ReadonlyMap<string, readonly string[]> = new Map([
   ["mcp", ["time-budget", "tools"]],
@@ -216,6 +219,10 @@ export const update = async (
   const installed = packageVersion();
   const viewed = await npm(["view", PACKAGE, "version"]);
   const latest = viewed.trim();
+
+  if (!SEMVER.test(latest)) {
+    throw new Error("npm returned an invalid version for outbound-sdk");
+  }
 
   if (!older(installed, latest)) {
     say(`${PACKAGE} ${installed} is the latest version.`);

@@ -124,6 +124,34 @@ test("update installs over a global install", async () => {
   assert.match(result.out, /Updated outbound-sdk to 999\.0\.0\./u);
 });
 
+test("update rejects malformed npm versions before looking up or installing them", async () => {
+  for (const latest of [
+    "9.9.9 & echo INJECTED",
+    "09.9.9",
+    "9.9.9-01",
+    "9.9.9+build..metadata",
+  ]) {
+    const { calls, npm } = fakeNpm(latest);
+    const result = await cli(["update"], npm);
+
+    assert.equal(result.code, 1, latest);
+    assert.match(result.err, /npm returned an invalid version/u, latest);
+    assert.ok(!result.err.includes(latest));
+    assert.deepEqual(calls, ["view outbound-sdk version"]);
+  }
+});
+
+test("update accepts valid pre-release and build metadata versions", async () => {
+  for (const latest of ["999.0.0-rc.1", "999.0.0+build.7"]) {
+    const { calls, npm } = fakeNpm(latest);
+    const result = await cli(["update"], npm);
+
+    assert.equal(result.code, 0, latest);
+    assert.ok(result.out.includes(`${latest} is the latest`));
+    assert.deepEqual(calls, ["view outbound-sdk version", "root --global"]);
+  }
+});
+
 test("update compares versions by number, not as text", async () => {
   const [major = "0", minor = "0"] = version.split(".");
   // 0.10.0 sorts before 0.9.0 as text; as numbers it is newer.
