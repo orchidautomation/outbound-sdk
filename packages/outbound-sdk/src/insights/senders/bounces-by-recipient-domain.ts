@@ -15,6 +15,9 @@ import { rate, wilson } from "../stats.ts";
 import { groupLeads, recipientDomain } from "./recipient-domains.ts";
 import type { BounceStatus } from "./recipient-domains.ts";
 
+/** `min_leads` when none is given. */
+export const DEFAULT_MIN_LEADS = 20;
+
 const input = z.object({
   ...rangeFields,
   max_leads: z
@@ -30,7 +33,7 @@ const input = z.object({
     .number()
     .int()
     .min(1)
-    .default(20)
+    .default(DEFAULT_MIN_LEADS)
     .describe(
       "A domain with fewer leads whose bounce status is known than this is too small to judge, and is listed apart"
     ),
