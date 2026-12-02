@@ -10,7 +10,7 @@
       "name": "outbound-sdk",
       "source": "./skills",
       "description": "Read your outbound tools (Instantly, Smartlead, HeyReach, EmailBison) from Claude Code: job skills for triage, client reports, deliverability, campaign diagnosis, replies, capacity and exports, and the read-only outbound MCP server. Nothing is sent, paused or edited.",
-      "version": "0.23.1",
+      "version": "0.24.0",
       "author": {
         "name": "Orchid Automation",
         "url": "https://github.com/orchidautomation"
@@ -67,7 +67,7 @@
       "mcpServers": {
         "outbound": {
           "command": "npx",
-          "args": ["-y", "outbound-sdk@0.23.1", "mcp"],
+          "args": ["-y", "outbound-sdk@0.24.0", "mcp"],
           "env": {
             "INSTANTLY_API_KEY": "${INSTANTLY_API_KEY:-${user_config.instantly_api_key}}",
             "SMARTLEAD_API_KEY": "${SMARTLEAD_API_KEY:-${user_config.smartlead_api_key}}",

@@ -1,5 +1,50 @@
 # outbound-sdk
 
+## 0.24.0
+
+### Minor Changes
+
+- ea62460: Alerts are now delivered at least once. With a `dedupe` store, the `alerts` plugin stores a key only after `notify` resolves, so an alert whose notifier failed is sent again on the next run instead of being lost. `outbound.alerts.flush()` resolves when every pending `notify` has settled, so a cron handler can await delivery before it exits. `evaluateCheck` returns `not_checked` with a reason, not `pass`, when the read's `meta` says it was partial or stale and nothing broke the check.
+- 524ca9f: Alert dedupe can re-fire after a TTL or snooze, reset a key, and optionally send a resolved event when an observed condition clears. Existing `has/add` stores and alerts without the new options keep their behavior.
+- eb428bf: The CLI refuses input it cannot honor instead of answering a different question (OUT-239). **Breaking:**
+
+  - A command refuses a positional argument it does not take. `outbound stats <campaign>`, `leads <campaign>` and `replies positive` now fail with `Invalid` and say which flag was meant, instead of printing the whole workspace's numbers marked exact. `campaign A B` is refused too.
+  - A `--config` file may export only `plugins`, `leadFields` and `rateLimitStore`. Any other key, such as a misspelt `plugin`, is refused, so redact cannot be silently off. A default export that is not an object now says so.
+  - A list cursor is bound to the filters it was made with and is refused with any other. Cursors issued before this version still resume their listing, without the filter check, so saved sync checkpoints keep working.
+  - A campaign or list given by part of its name now says which one it matched, in `meta.notes` and on stderr, for `campaign`, `leads`, `replies`, `webhooks` and the tools that take a campaign name.
+- 524ca9f: Clients can declare an IANA timezone or UTC offset by client name, read it with `timezoneOf`, and end one-sided stats ranges on the client's local day. Clients without a configured timezone keep their existing behavior.
+- 524ca9f: Add `mailGateways` to `outbound-sdk/insights`: an opt-in helper that labels the recipient domains of `bouncesByRecipientDomain` by mail gateway (Mimecast, Proofpoint, Microsoft 365 and others) from their MX records, and rolls bounces up per gateway. It makes DNS requests only through a resolver you pass in, and only when you call it. The rules are exported as `MAIL_GATEWAY_RULES`.
+- 5edb239: The built-in memory and Redis rate-limit stores atomically reserve lane and default buckets together with `reserveMany(groupKey, reservations, now)`. Custom stores may add this optional method to avoid counting a lane slot when the default bucket makes a request wait; existing stores without it remain supported and retain their prior sequential reservation behavior. The Redis store moves lane keys into the shared credential hash slot and migrates active legacy lane counters and pauses when those lanes are next used.
+
+  Vendor retry-after values above 60 seconds are never slept or written to a lane pause: if no earlier deadline stops the call, they fail with `RateLimited`; if the call's deadline is sooner, it stops with a deadline error. Non-MCP CLI commands continue to have no default deadline.
+- 524ca9f: Insights follow a client's timezone. With `clients({ timezones })`, a run on one client's campaigns uses that client's local days, and the dated insights take a `timezone` input that wins over it. Event times are re-bucketed. Vendor daily counts cannot be, so the answer says so in `meta.notes` with `evidence: "derived"`. `reply_timing` now returns `timezoneOffsetMinutes: null` when its tables follow a named zone, and its `timezone_offset_minutes` input defaults to `null`, which means 0 without a timezone. With no timezone, answers are unchanged.
+- eb428bf: Key the cache, failover and sync stores by credential. Two accounts that share the default workspace label no longer read each other's cached answers, failover answers or sync checkpoints: the keys now include `outbound.credential`, a new one-way fingerprint of the account's key and, for Instantly, its `asWorkspace` target, so one admin key acting as several sub workspaces keeps them apart too (it is `undefined` for an adapter with no secrets, such as `memory`, whose keys do not change). `redact` adds its strategy, fields and a fingerprint of its key to the keys, so an instance that masks never reads an entry an unmasked instance stored. A new `keyScope` on a plugin says what it changes in an answer. A sync checkpoint saved under the old key is read once and moved to the new key, so no saved sync starts again; cache and failover entries under the old keys are not read and expire. An insight answered from cached reads adds `meta.oldestFetchedAt` and a note saying how old the oldest read is.
+- 524ca9f: Allow CLI config files to select one adapter or combine several adapters for CLI and MCP reads.
+- eb428bf: Restrict redacted person lookups to lead-ref summaries
+- 524ca9f: `outbound install` (also `npx -y outbound-sdk install`) sets up outbound-sdk in every coding agent on the `PATH`. Claude Code gets the `outbound-sdk@outbound-sdk` plugin through `claude plugin marketplace add orchidautomation/outbound-sdk` and `claude plugin install`; when the plugin cannot be installed, the skill folders are copied to `~/.claude/skills` and the server added with `claude mcp add` instead, never both. Codex gets the skill folders in `~/.agents/skills` and `codex mcp add outbound -- npx -y outbound-sdk@<version> mcp`, with `env_vars` naming the key variables to forward. Any other agent gets the steps to do it by hand. It takes `--agent`, `--project`, `--dry-run`, `--force` and `--json`, changes nothing on a second run, leaves a skill folder changed by hand and someone else's `outbound` server alone, and names the key variables that are set without reading their values. It writes only local agent config, never anything at a vendor. The package now ships the skills (`skills/`), so they match the installed version. `npm i -g outbound-sdk && outbound install` gives the CLI and the skills; installing the package alone changes nothing in any agent. The repository is also a Claude Code plugin marketplace with one plugin, `outbound-sdk@outbound-sdk`.
+- 524ca9f: Alerts name their client, so one job can send each client's alerts to that client's channel. On an instance with `clients()`, `Alert` (and a check's breach) carries an optional `client`, in either plugin order. `outbound.clients.of(recordOrRef)` answers which client a record or a campaign ref belongs to, by the same rules. Plugin writers get `info.clientOf` for the same lookup inside `wrap`.
+- eb428bf: Add the `bouncesByRecipientDomain` insight (`bounces_by_recipient_domain` as a tool and CLI command): it groups the leads in scope by the domain of their email address and reports, per domain, how many bounced, with the bounce rate and its 95% interval, worst first. Domains with too few leads are listed apart, and leads whose tool reports no bounce status are counted as unknown, never clean.
+- eb428bf: Make CLI exit codes match answers and expose required tool inputs
+- 480c2ff: - `insights.anomalies` tests days with no vendor row as zero once the metric has `min_baseline_points` earlier points, and keeps flagged outliers out of later baselines.
+  - A capped `pipeline_forecast` returns `high: null` and says “at least about” rather than presenting a capped range.
+  - `step_funnel` pluralizes reply and message counts and names unknown totals.
+  - EmailBison notes sends tied to steps missing from the current sequence.
+- eb428bf: Harden MCP response bounds, budgets, and reply paging
+- 524ca9f: Add opt-in partial client rollups with failed-workspace details and incomplete coverage metadata.
+- eb428bf: Count raw and native requests in budgets; guard reconciliation with unstable redaction; keep fixture placeholders and notes consistent.
+
+### Patch Changes
+
+- 3ba808c: Keep reply rates at or under 100% and p-values possible (OUT-238). With `from` or `to` set, `campaignRanking`, `channelMix` and `tagRollup` divide replies by messages sent, as `periodComparison` and `clientReport` do, so their windowed rates and intervals change. `campaignRanking` now ranks every campaign on one basis and returns it as `replyRateBasis`. `compareRates` returns `null` instead of `p = 0` when a sample has more successes than trials, and `wilson` returns `null` instead of an interval that leaves out the rate. `periodComparison`, `channelMix` and `variantTest` say that a rate over 100% blocks the test.
+- eb428bf: Close the native and raw read guards. A native path parameter that is empty, `.` or `..`, or that steers the request to a path raw would refuse (such as Smartlead `client` with id `api-key`), is refused before any request. Raw now checks every value of a repeated or bracketed query key (`with_passwords[]=true`, `includeWhitelabel=false&includeWhitelabel=true`). HeyReach `GetAllWebhooks` is always sent with `includeCustomHeaders: false`, and a raw request that asks for custom headers is refused. The `redact` plugin returns a webhook's URL as its origin only, because the path and query can hold the shared secret.
+- f85c220: Reject malformed npm versions and isolate vendor drift publishing.
+- eb428bf: Name unmatchable domain entries when suppression_check returns an incomplete answer
+- f434523: Give every LinkedIn profile its own person key (OUT-243). `profileSlug` now keeps every path segment of an old `linkedin.com/pub/<name>/<a>/<b>/<c>` URL, so two people who share a name no longer merge into one `linkedin:<name>` key under `identity()`, `person()` and `redact()`. It also returns `null` for any URL that is not on `linkedin.com` or a subdomain, so `https://tracker.example/?next=linkedin.com/in/someone` no longer gives a key. `/in/` URLs give the same slug as before. `profileSlug` is public, so a `/pub/` URL now returns a slug with `/` in it, for example `sam-placeholder/12/345/678`, where it returned `sam-placeholder`. Redact tokens and person keys derived from `/pub/` URLs change.
+- 524ca9f: Document reply polling as a tested example: a checkpoint, at-least-once delivery and backoff. No API change.
+- eb428bf: Keep personal data out of side channels. A URL given to a hook, to audit or to tracing no longer holds a percent-encoded email address, or a key in the form `URLSearchParams` writes. The fixtures plugin scrubs `leadEmail` on messages and replies. With `redact`, a page cursor and a webhook event no longer carry a mailbox address, a HeyReach member id or an address inside `externalReference`. `redact` also accepts `"title"` and `"location"` in `fields`, off by default.
+- eb428bf: Normalize campaign matching and count reply limits by person
+- eb428bf: Correct outbound examples and docs to match current SDK data and provider capabilities.
+
 ## 0.23.1
 
 ### Patch Changes
@@ -34,10 +79,10 @@
 ### Minor Changes
 
 - 9442aba: `anomalies` with `campaign: null` runs on an adapter without `stats.workspace` when it has daily stats per campaign (OUT-219). It lists every campaign, whatever its state, up to 500, reads each one's days and adds them up. `meta.evidence` is `derived`, a note says the days are campaigns added up, and `meta.requests` and the cost estimate count the listing and each campaign's read. A listing stopped at 500 makes the answer `complete: false`. With neither workspace nor campaign stats it is still `Unsupported` before any request. An insight's `needsFor` now also receives the instance's capabilities.
-  
+
   The `person_summary` docs say why it refuses under the `redact` plugin, and how that differs from the `person` tool's masked view (OUT-220).
 - 303d9af: A new capability, `stats.byStepDay`, gates a step's stats by day: `campaign(id).stats({ scope: "step", by: "day" })` (OUT-216).
-  
+
   - An adapter that declares it, such as the memory adapter or your own adapter over stored history, serves a row per step and day. Every vendor adapter declares it `false`, because Instantly, Smartlead and EmailBison report step counts only as totals over a range and HeyReach has no step stats, so the read is `Unsupported` before any request, now from the capability check instead of from inside the adapter.
   - `step_funnel` takes `by_day`, which adds `days`: each day's sends and replies per step, for one more request. It is refused before any request where the adapter lacks `stats.byStepDay`. Without `by_day`, `days` is `null`.
   - **Type change:** `StepFunnel` has a new required field, `days` (`FunnelDay[] | null`). Code that builds a `StepFunnel` by hand, such as a test fixture or a card, must add `days: null`.
