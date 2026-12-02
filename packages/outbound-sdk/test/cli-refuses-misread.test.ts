@@ -274,14 +274,43 @@ test("a cursor is refused with filters other than the ones it was made with", as
   );
 });
 
-test("a cursor from before cursors carried their filters is refused", async () => {
-  const old = Buffer.from(
-    JSON.stringify({ a: "leads.list", n: 1, p: "memory", v: 1, w: "acme" })
+const oldCursor = (action: string) =>
+  Buffer.from(
+    JSON.stringify({ a: action, n: 1, p: "memory", v: 1, w: "acme" })
   ).toString("base64url");
 
-  const result = await cli(["leads", "--cursor", old, "--compact"]);
+test("a cursor made before cursors carried their filters still resumes its listing", async () => {
+  // Written by hand as the old encoder wrote it, as a saved sync checkpoint holds it.
+  const result = await cli([
+    "leads",
+    "--cursor",
+    oldCursor("leads.list"),
+    "--compact",
+  ]);
+
+  assert.equal(result.code, 0);
+  assert.equal(result.json().data.items.length > 0, true);
+
+  const skipped = await cli(["leads", "--compact"]);
+  assert.equal(
+    result.json().data.items[0]?.ref,
+    skipped.json().data.items[1]?.ref
+  );
+});
+
+test("a cursor made before filters were bound is still refused for another listing", async () => {
+  const result = await cli([
+    "leads",
+    "--cursor",
+    oldCursor("replies.list"),
+    "--compact",
+  ]);
+
   assert.equal(result.code, 1);
-  assert.match(result.err, /cursor is not valid for leads\.list/u);
+  assert.match(
+    result.err,
+    /cursor is not valid for leads\.list \(it belongs to replies\.list\)/u
+  );
 });
 
 // 4. A partial name says which campaign it found ----------------------------

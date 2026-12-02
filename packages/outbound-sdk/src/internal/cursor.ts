@@ -15,6 +15,10 @@ import type { Json } from "./json.ts";
 
 const VERSION = 2;
 
+// Cursors made before they carried their filters. They stay valid, without
+// the filter check, so a saved sync checkpoint keeps resuming after an upgrade.
+const UNBOUND_VERSION = 1;
+
 const toBase64Url = (value: string): string => {
   const bytes = new TextEncoder().encode(value);
   let binary = "";
@@ -106,13 +110,20 @@ export const decodeCursor = (scope: CursorScope, cursor: string): Json => {
   const parsed = decoded === undefined ? undefined : parseJson(decoded);
   const next = field(parsed, "n");
 
+  const version = field(parsed, "v");
+
   const matches =
-    field(parsed, "v") === VERSION &&
+    (version === VERSION || version === UNBOUND_VERSION) &&
     field(parsed, "p") === scope.provider &&
     field(parsed, "w") === scope.workspaceId &&
     field(parsed, "a") === scope.action;
 
-  if (matches && next !== undefined && field(parsed, "q") !== scope.query) {
+  if (
+    matches &&
+    next !== undefined &&
+    version === VERSION &&
+    field(parsed, "q") !== scope.query
+  ) {
     throw new OutboundError(
       "Invalid",
       `The cursor was made with different filters than the ones given for ${scope.action}. Pass the same filters it was made with, or none to start over`,
