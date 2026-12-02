@@ -11,6 +11,42 @@ import { bounds, NOW, single } from "./helpers.ts";
 
 const variant = [{ body: "Hello", subject: "Quick question" }];
 
+const laterReplyData = (laterReply?: number): MemoryData => ({
+  campaigns: [
+    {
+      id: "c1",
+      steps: [
+        { variants: variant },
+        { variants: variant },
+        { variants: variant },
+      ],
+    },
+  ],
+  stats: [
+    {
+      campaignId: "c1",
+      counts: { replied: 20, sent: 100 },
+      date: "2026-11-01",
+      stepIndex: 0,
+    },
+    {
+      campaignId: "c1",
+      counts: { replied: 10, sent: 100 },
+      date: "2026-11-02",
+      stepIndex: 1,
+    },
+    {
+      campaignId: "c1",
+      counts:
+        laterReply === undefined
+          ? { sent: 100 }
+          : { replied: laterReply, sent: 100 },
+      date: "2026-11-03",
+      stepIndex: 2,
+    },
+  ],
+});
+
 const FUNNEL: MemoryData = {
   campaigns: [
     {
@@ -418,6 +454,27 @@ test("step_funnel keeps an unknown reply count unknown", async () => {
   assert.equal(result.data.lastStepEarningPlace, null);
   assert.deepEqual(result.data.totals, { replies: null, sent: 250 });
   assert.equal(result.data.finding, "No step has a reply in this range.");
+});
+
+test("step_funnel uses a singular reply and names an unknown later reply count", async () => {
+  const oneReply = await single(laterReplyData(1)).insights.stepFunnel(
+    { campaign: ref("c1") },
+    { now: NOW }
+  );
+
+  const unknownReply = await single(laterReplyData()).insights.stepFunnel(
+    { campaign: ref("c1") },
+    { now: NOW }
+  );
+
+  assert.match(
+    oneReply.data.finding,
+    /the 1 later step sent 100 messages for 1 reply\.$/u
+  );
+  assert.match(
+    unknownReply.data.finding,
+    /the 1 later step sent 100 messages for an unknown number of replies\.$/u
+  );
 });
 
 test("step_funnel on a campaign with no steps and no stats returns an empty funnel", async () => {

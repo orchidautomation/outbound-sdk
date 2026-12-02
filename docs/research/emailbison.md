@@ -185,6 +185,13 @@ Sources, read 2026-11-17: `https://docs.emailbison.com/master-inbox/overview.md`
 
 Fetched 2026-11-23: https://dedi.emailbison.com/api/reference.openapi. `GET /api/scheduled-emails` takes `campaign_ids` ("Campaign IDs to filter by."), and `GET /api/replies` takes `campaign_id` ("The ID of the campaign."). So `messages.byCampaign` and `replies.byCampaign` are both `server`. Nothing was checked live.
 
+## Stats for steps missing from the current sequence (2026-12-01, OUT-246)
+
+Fetched 2026-12-01 from the public API reference: https://dedi.emailbison.com/api/reference.openapi.
+
+- `POST /api/campaigns/{campaign_id}/stats` returns `sequence_step_stats[]` entries with `sequence_step_id` and `sent`; `GET /api/campaigns/v1.1/{campaign_id}/sequence-steps` returns the current step list.
+- The reference does not state whether summary stats retain an entry after its step is removed. The sanitized fixtures demonstrate that mismatch: step 761 has 18 sends in summary stats but is absent from the current list. The adapter leaves that count out of step rows, notes its sends and id, and leaves campaign totals sourced from the summary unchanged. No live account or credential was used.
+
 ## Step stats by day, and daily stats for every campaign (2026-11-23, for OUT-216 and OUT-217)
 
 Fetched 2026-11-23: https://dedi.emailbison.com/api/reference.openapi (https://docs.emailbison.com/api-reference/openapi.json returned an empty body that day).

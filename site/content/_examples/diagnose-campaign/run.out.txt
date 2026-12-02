@@ -18,9 +18,14 @@ Ecommerce ops (active): 8 findings. Most serious: Bounce rate is 4.1% (117 of 28
     next: Judge this campaign on replies, not opens.
 
 Unusual days in the last 14:
-  - bounced was 14 on 2026-11-10, against an average of 3 over the 14 days with data before it (z = 12.5).
-  - sent was 44 on 2026-11-08, against an average of 86.7 over the 14 days with data before it (z = -3.6).
-  - sent was 46 on 2026-11-07, against an average of 90 over the 14 days with data before it (z = -21.2).
+  - sent was 46 on 2026-11-13, against an average of 90 over the 8 earlier baseline points (z = -20.6).
+  - sent was 44 on 2026-11-12, against an average of 89.8 over the 9 earlier baseline points (z = -21.7).
+  - sent was 46 on 2026-11-11, against an average of 90 over the 10 earlier baseline points (z = -20.9).
+  - sent was 44 on 2026-11-10, against an average of 89.8 over the 11 earlier baseline points (z = -21.9).
+  - bounced was 14 on 2026-11-10, against an average of 3 over the 14 earlier baseline points (z = 12.5).
+  - sent was 46 on 2026-11-09, against an average of 90 over the 12 earlier baseline points (z = -21.1).
+  - sent was 44 on 2026-11-08, against an average of 89.8 over the 13 earlier baseline points (z = -22.1).
+  - sent was 46 on 2026-11-07, against an average of 90 over the 14 earlier baseline points (z = -21.2).
 
 Against the whole workspace:
   reply rate 0.2% against 6.3% (0.03 times the workspace)

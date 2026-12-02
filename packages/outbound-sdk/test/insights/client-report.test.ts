@@ -181,8 +181,8 @@ test("client_report composes totals, best and worst campaigns, bounce problems, 
       status: "active",
     },
   ]);
-  // The workspace's replies per day before 11-11 were 14, 12, 9, 15 and 14:
-  // mean 12.8, deviation sqrt(22.8 / 4) = 2.3875; 2 replies is z = -4.52.
+  // Missing workspace rows on 11-12 and 11-13 are inferred as zeros. Each is
+  // tested against the same reported baseline after 11-11's lower reply count.
   assert.deepEqual(
     result.data.anomalies?.map((each) => [
       each.date,
@@ -192,8 +192,15 @@ test("client_report composes totals, best and worst campaigns, bounce problems, 
       each.zScore,
       each.direction,
     ]),
-    [["2026-11-11", "replied", 2, 12.8, -4.5236, "below"]]
+    [
+      ["2026-11-13", "replied", 0, 12.8, -5.3613, "below"],
+      ["2026-11-13", "sent", 0, 303.3333, -3.3773, "below"],
+      ["2026-11-12", "replied", 0, 12.8, -5.3613, "below"],
+      ["2026-11-12", "sent", 0, 303.3333, -3.3773, "below"],
+      ["2026-11-11", "replied", 2, 12.8, -4.5236, "below"],
+    ]
   );
+  assert.match(result.meta.notes.join("\n"), /4 days of 7 checked days/u);
   // Leads contacted per day: Winner 70 / 7 = 10 with 100 leads (10 days, not
   // flagged), Middling 140 / 7 = 20 with 40, Bouncy 10 with 5.
   assert.deepEqual(result.data.runningOutOfLeads, [
@@ -242,7 +249,39 @@ test("client_report composes totals, best and worst campaigns, bounce problems, 
     },
     {
       action:
-        "Check what happened on 2026-11-11: replied was 2 on 2026-11-11, against an average of 12.8 over the 5 days with data before it (z = -4.5).",
+        "Check what happened on 2026-11-13: replied was 0 on 2026-11-13, against an average of 12.8 over the 5 earlier baseline points (z = -5.4).",
+      campaign: null,
+      campaignName: null,
+      kind: "check_anomaly",
+      number: 0,
+    },
+    {
+      action:
+        "Check what happened on 2026-11-13: sent was 0 on 2026-11-13, against an average of 303.3 over the 6 earlier baseline points (z = -3.4).",
+      campaign: null,
+      campaignName: null,
+      kind: "check_anomaly",
+      number: 0,
+    },
+    {
+      action:
+        "Check what happened on 2026-11-12: replied was 0 on 2026-11-12, against an average of 12.8 over the 5 earlier baseline points (z = -5.4).",
+      campaign: null,
+      campaignName: null,
+      kind: "check_anomaly",
+      number: 0,
+    },
+    {
+      action:
+        "Check what happened on 2026-11-12: sent was 0 on 2026-11-12, against an average of 303.3 over the 6 earlier baseline points (z = -3.4).",
+      campaign: null,
+      campaignName: null,
+      kind: "check_anomaly",
+      number: 0,
+    },
+    {
+      action:
+        "Check what happened on 2026-11-11: replied was 2 on 2026-11-11, against an average of 12.8 over the 5 earlier baseline points (z = -4.5).",
       campaign: null,
       campaignName: null,
       kind: "check_anomaly",
@@ -260,7 +299,11 @@ test("client_report composes totals, best and worst campaigns, bounce problems, 
   ]);
   assert.deepEqual(result.data.leftOut, []);
   assert.equal(result.meta.complete, true);
-  assert.deepEqual(result.meta.notes, [BOUNCE_NOTE, MEETINGS_NOTE]);
+  assert.deepEqual(result.meta.notes, [
+    "The vendor returned no daily row for 4 days of 7 checked days; these days are treated as zero only for metrics with at least 5 earlier data points. A missing count in a returned row stays unknown, matching the runway pace assumption.",
+    BOUNCE_NOTE,
+    MEETINGS_NOTE,
+  ]);
 });
 
 test("client_report moves with top, the bounce limit, min_sent and the runway", async () => {
@@ -345,6 +388,10 @@ test("client_report moves with the anomaly settings, alpha and the days", async 
       each.zScore,
     ]),
     [
+      ["replied", 0, 12.8, -5.3613],
+      ["sent", 0, 324, -3.9062],
+      ["replied", 0, 12.8, -5.3613],
+      ["sent", 0, 324, -3.9062],
       ["replied", 2, 12.8, -4.5236],
       ["sent", 200, 324, -1.495],
     ]
@@ -355,7 +402,17 @@ test("client_report moves with the anomaly settings, alpha and the days", async 
     { now: NOW }
   );
 
-  assert.deepEqual(demanding.data.anomalies, []);
+  assert.deepEqual(
+    demanding.data.anomalies?.map((each) => [
+      each.date,
+      each.metric,
+      each.value,
+    ]),
+    [
+      ["2026-11-13", "sent", 0],
+      ["2026-11-12", "sent", 0],
+    ]
+  );
 
   // Only 11-04 falls in a 5-day baseline before 11-07, so no day can be tested.
   const brief = await outbound.insights.clientReport(
@@ -433,7 +490,7 @@ test("client_report leaves out the sections the adapter cannot serve, and names 
   );
 
   assert.equal(noLeads.data.runningOutOfLeads, null);
-  assert.equal(noLeads.data.anomalies?.length, 1);
+  assert.equal(noLeads.data.anomalies?.length, 5);
   assert.deepEqual(noLeads.data.leftOut, [runway]);
 
   const noWorkspace = await single(DATA, {

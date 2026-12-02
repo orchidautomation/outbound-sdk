@@ -289,3 +289,37 @@ test("emailbison: a step id the sequence does not name has no place, so its row 
     [[0, 6]]
   );
 });
+
+test("emailbison: reports sends tied to a step removed from the current sequence", async () => {
+  const { outbound, settle } = harness(suite, (request) =>
+    request.url.endsWith("/sequence-steps")
+      ? json({
+          data: {
+            sequence_steps: [
+              { id: 760, order: "1", variant: false },
+              { id: 762, order: "2", variant: true },
+            ],
+          },
+        })
+      : undefined
+  );
+
+  const { rows, meta } = await settle(
+    outbound.campaign(CAMPAIGN).stats({ scope: "step" })
+  );
+
+  assert.deepEqual(
+    rows.map((row) => [row.stepIndex, row.sent]),
+    [
+      [0, 40],
+      [1, 12],
+    ]
+  );
+  assert.equal(
+    rows.reduce((sum, row) => sum + (row.sent ?? 0), 0),
+    52
+  );
+  assert.deepEqual(meta.notes, [
+    "EmailBison reported 18 sends tied to step 761, absent from the current sequence; these sends remain in campaign totals and are left out of step rows.",
+  ]);
+});
