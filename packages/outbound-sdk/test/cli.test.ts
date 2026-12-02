@@ -122,11 +122,11 @@ test("lists and reads through the SDK and prints JSON", async () => {
   );
 });
 
-test("a non-MCP CLI operation stops before a 55-second Retry-After wait", async () => {
+test("a non-MCP CLI operation does not sleep for a Retry-After above the cap", async () => {
   const clock = createClock();
 
   const http = createFetch(() =>
-    json({ message: "Too many", retry_after: 55 }, 429)
+    json({ message: "Too many", retry_after: 61 }, 429)
   );
 
   const errors: string[] = [];
@@ -145,7 +145,7 @@ test("a non-MCP CLI operation stops before a 55-second Retry-After wait", async 
 
   assert.equal(code, 1);
   assert.equal(http.requests.length, 1);
-  assert.equal(clock.elapsed(), 0, "the CLI did not sleep for 55 seconds");
+  assert.equal(clock.elapsed(), 0, "the CLI did not sleep for 61 seconds");
   assert.match(errors.join("\n"), /RateLimited/u);
 });
 

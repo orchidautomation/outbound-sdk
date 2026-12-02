@@ -129,21 +129,17 @@ interface Envelope {
 const WAITING =
   /^Waiting (?<seconds>\d+)s for Instantly's emails rate limit \(20 a minute; this process reads up to 10 a minute\)…$/u;
 
-test("a CLI reply walk stops when its default deadline cannot fit the lane wait", async () => {
-  const ran = await outbound(["replies", "--limit", "2000", "--compact"]);
+test("a CLI reply walk can wait through a lane window without a default deadline", async () => {
+  const ran = await outbound(["replies", "--limit", "2000", "--compact"], {
+    pages: 12,
+  });
 
-  assert.equal(ran.code, 1, ran.err.join("\n"));
+  assert.equal(ran.code, 0, ran.err.join("\n"));
   assert.equal(ran.out.length, 1);
   const answer = JSON.parse(ran.out[0] ?? "") as Envelope;
-  assert.equal(answer.ok, false);
-  assert.match(ran.err.join("\n"), /deadline would pass before it frees up/u);
-  assert.equal(
-    ran.elapsed,
-    0,
-    "the CLI does not sleep past its default budget"
-  );
-  assert.ok(answer.meta.requests < 40, String(answer.meta.requests));
-  assert.equal(answer.meta.throttledMs, 0);
+  assert.equal(answer.ok, true);
+  assert.ok(ran.elapsed >= 60_000, String(ran.elapsed));
+  assert.ok(answer.meta.throttledMs >= 60_000, String(answer.meta.throttledMs));
 });
 
 test("a read that never waits has throttledMs 0 in meta and prints nothing on stderr", async () => {
@@ -285,7 +281,7 @@ test("an MCP tool call that waits more than 5 s on the lane says so in meta.note
   );
 });
 
-test("a --config file's rateLimitStore holds the budget, so processes that share it share the lane", async () => {
+test("a legacy --config rateLimitStore without reserveMany still holds the budget", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "outbound-store-"));
   const file = path.join(directory, "outbound.config.mjs");
   const sdk = new URL("../../src/index.ts", import.meta.url).href;
@@ -302,7 +298,6 @@ test("a --config file's rateLimitStore holds the budget, so processes that share
       "  rateLimitStore: {",
       "    pause: (key, until) => memory.pause(key, until),",
       "    reserve: (key, windows, now) => { keys.push(key); return memory.reserve(key, windows, now); },",
-      "    reserveMany: (groupKey, reservations, now) => { keys.push(...reservations.map((reservation) => reservation.key)); return memory.reserveMany(groupKey, reservations, now); },",
       "    usage: (key, windows, now) => memory.usage(key, windows, now),",
       "  },",
       "};",
@@ -335,7 +330,7 @@ test("a --config file whose rateLimitStore is not a store is refused", async () 
   assert.equal(ran.code, 1);
   assert.match(
     ran.err.join("\n"),
-    /must export rateLimitStore with atomic reserveMany/u
+    /must export rateLimitStore with reserve, pause and usage methods/u
   );
 });
 

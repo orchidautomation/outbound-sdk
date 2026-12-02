@@ -12,11 +12,18 @@ export interface RateLimitStore {
    * wait without reserving anything; otherwise returns 0 and records every
    * key. A key may appear only once in a call.
    */
-  readonly reserveMany: (
-    groupKey: string,
-    reservations: readonly RateLimitReservation[],
-    now: number
-  ) => Promise<number>;
+  /**
+   * Optional, for compatibility with custom stores that predate multi-bucket
+   * reservations. Implement atomically to avoid counting a lane slot when the
+   * default bucket makes the request wait.
+   */
+  readonly reserveMany?:
+    | ((
+        groupKey: string,
+        reservations: readonly RateLimitReservation[],
+        now: number
+      ) => Promise<number>)
+    | undefined;
   /**
    * Reserves one request in every window for `key`. Returns 0 when the
    * request may go now, otherwise how many milliseconds to wait before

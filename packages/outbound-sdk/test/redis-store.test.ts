@@ -62,9 +62,11 @@ test("reserve sends the time, a unique member and each window, and returns the w
 test("reserveMany checks all keys in one Redis Cluster slot and returns a wait", async () => {
   const redis = recording([[[], 0], 250]);
   const store = redisRateLimitStore({ evaluate: redis.evaluate });
+  const { reserveMany } = store;
+  assert.ok(reserveMany);
 
   assert.equal(
-    await store.reserveMany(
+    await reserveMany(
       "instantly:abc",
       [
         { key: "instantly:abc#emails", windows: WINDOWS },
@@ -94,8 +96,10 @@ test("reserveMany migrates active legacy lane entries and pauses before reservin
   const redis = recording([[["old-member", "4500"], "7000"], 0, 0]);
   const store = redisRateLimitStore({ evaluate: redis.evaluate });
 
+  const { reserveMany } = store;
+  assert.ok(reserveMany);
   assert.equal(
-    await store.reserveMany(
+    await reserveMany(
       "instantly:abc",
       [
         {

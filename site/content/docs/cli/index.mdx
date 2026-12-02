@@ -102,8 +102,6 @@ Every command prints the same top-level keys, so a script or an agent parses one
 | `meta.throttledMs` | Milliseconds the command spent waiting on rate limits, its own budget and any 429 together; waits that overlap count once. A wait longer than 2 seconds also prints one line on standard error, such as `Waiting 60s for Instantly's emails rate limit (10 a minute)…`, and a 429 prints `Throttled by Instantly: it answered 429…`, so a slow read never looks hung. Standard output is unchanged, `--compact` included. |
 | `next` | What to ask next, from a tool. Left out by other commands. |
 
-Each non-MCP command gives its SDK call a default 50-second deadline across pages, retries and rate-limit waits. If the next wait would pass it, the command exits with `RateLimited` instead of sleeping. MCP commands keep their separate `--time-budget` behavior.
-
 The rest of a record's, a tool's or an insight's `meta`, such as `evidence` and `fetchedAt`, stays in `meta` beside these; an insight's name is `meta.insight`. `--card` and `--slack-text` print the card as text, and `--slack` the Slack message's JSON, instead of the envelope. The MCP server, `version` and `update` do not print JSON, so they print no envelope.
 
 <include meta='title="envelope.ts"'>

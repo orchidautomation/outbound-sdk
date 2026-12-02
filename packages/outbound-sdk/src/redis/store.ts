@@ -197,7 +197,7 @@ const createReserveMany =
     local,
     migrated,
     prefix,
-  }: ReserveManyOptions): RateLimitStore["reserveMany"] =>
+  }: ReserveManyOptions): NonNullable<RateLimitStore["reserveMany"]> =>
   async (groupKey, reservations, now) => {
     for (const { key } of reservations) {
       if (key !== groupKey && !key.startsWith(`${groupKey}#`)) {
