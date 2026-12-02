@@ -5,6 +5,7 @@ import path from "node:path";
 import type { Adapter } from "../internal/adapter.ts";
 import { readEnv } from "../internal/env.ts";
 import { OutboundError } from "../internal/errors.ts";
+import type { LeadFieldMap } from "../internal/lead-fields.ts";
 import { createOutbound } from "../internal/outbound/create.ts";
 import type { OutboundOptions } from "../internal/outbound/outbound.ts";
 import { fromEnv } from "../loader/index.ts";
@@ -78,6 +79,26 @@ const checkConfiguredAdapterSelection = (
   }
 };
 
+/** The adapter a run reads: a test's, then the config file's, then the environment's. */
+const chooseAdapter = async (
+  injected: Adapter | undefined,
+  configuredAdapter: Adapter | undefined,
+  flags: {
+    readonly config?: string | undefined;
+    readonly provider?: string | undefined;
+  },
+  leadFields: LeadFieldMap | undefined,
+  note: (text: string) => void
+): Promise<Adapter> => {
+  checkConfiguredAdapterSelection(configuredAdapter, flags, note);
+
+  return (
+    injected ??
+    configuredAdapter ??
+    (await fromEnv({ leadFields, provider: flags.provider }))
+  );
+};
+
 export interface CliIo {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
@@ -149,12 +170,13 @@ export const run = async (
       rateLimitStore,
     } = await setupFor(values, command === undefined, io.stderr);
 
-    checkConfiguredAdapterSelection(configuredAdapter, values, io.stderr);
-
-    const adapter =
-      io.adapter ??
-      configuredAdapter ??
-      (await fromEnv({ leadFields, provider: values.provider }));
+    const adapter = await chooseAdapter(
+      io.adapter,
+      configuredAdapter,
+      values,
+      leadFields,
+      io.stderr
+    );
 
     // Innermost, so it counts each request the engine sends, cache hits not.
     if (command !== undefined) {
