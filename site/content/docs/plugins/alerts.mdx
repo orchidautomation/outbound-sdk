@@ -10,7 +10,7 @@ related:
   - /docs/api/stats
 ---
 
-`alerts({ rules, notify })` from `outbound-sdk/alerts` checks every record a read returns against a list of rules and calls your `notify` function with the alerts that fired. A rule is arithmetic on one record the read returned: a rate against a threshold, a status against a value. No model is involved. The plugin fetches nothing, schedules nothing and remembers nothing: rules run only on the reads you make.
+`alerts({ rules, notify })` from `outbound-sdk/alerts` checks every record a read returns against a list of rules and calls your `notify` function with the alerts that fired. A rule is arithmetic on one record the read returned: a rate against a threshold, a status against a value. No model is involved. The plugin fetches and schedules nothing: rules run only on the reads you make. Any dedupe state stays in a store you supply.
 
 ## Sample
 
@@ -30,7 +30,10 @@ The bounce and reply alerts appear three times: once for the two-day total, and 
 | --- | --- | --- | --- |
 | `rules` | `AlertRule[]` | required | Checked against every record, in order. |
 | `notify` | `(alerts: Alert[]) => void \| Promise<void>` | required | Called once per operation that fired at least one alert, with all of that operation's alerts. The read does not wait for it; call [`flush()`](#what-it-adds) to wait. |
-| `dedupe` | `AlertDedupe` | none | A store of the alerts already notified: `has(key)` and `add(key)`, sync or async. With it, an alert is notified once, however many reads show it, and `notify` gets only the alerts not seen before. The key is in [what counts as a repeat](#what-counts-as-a-repeat). `memoryAlertDedupe()` keeps the keys in this process's memory, for one run. Supply your own to remember across runs: the SDK stores nothing itself. A key is stored only after `notify` resolves, so delivery is at least once (see [what counts as a repeat](#what-counts-as-a-repeat)). A store that fails is ignored and cannot fail the read; if its `has` fails, nothing is notified for that read. |
+| `dedupe` | `AlertDedupe` | none | A store of alerts already notified. Existing stores need only `has(key)` and `add(key)`, sync or async. For `ttl`, resolved alerts, `snooze()` or `reset()`, also implement optional `get(key)`, `set(key, state)` and `delete(key)`; the state is caller-owned and should be round-tripped unchanged. `delete(key)` must also remove a key added with `add`. `memoryAlertDedupe()` implements all methods in this process's memory. Supply your own store to remember across runs; the SDK stores nothing itself. A key is stored only after `notify` resolves, so delivery is at least once. |
+| `ttl` | `number` | none | Re-notify the same key after this many seconds from a successful `notify`. Needs a dedupe store with state methods. `0` allows it to fire on every read. |
+| `now` | `() => number` | `Date.now` | Clock in epoch milliseconds, used for TTL and snooze. Inject it to control time in tests. |
+| `resolved` | `boolean` | `false` | Send a resolved event when a previously delivered key stops firing on an observed record. Needs a dedupe store with state methods. |
 
 ## Built-in rules
 
@@ -58,6 +61,8 @@ An `Alert` is:
 | `value` | `number \| string \| null` | What was measured. |
 | `threshold` | `number \| string \| null` | What it was compared with. |
 | `day` | `string \| null` | The day of the stats row, `YYYY-MM-DD`, for an alert about one day's counts. `null` for a row that totals a range. Absent from an alert about another record. |
+| `client` | `string` (optional) | The client the record belongs to, as [`clients()`](/docs/plugins/clients#route-alerts-to-each-client) assigns it, `unassigned` included. Absent when no `clients()` plugin saw the record, and when the client cannot be looked up. It is not part of the repeat key. |
+| `event` | `"resolved"` (optional) | Present only on a resolved alert. A firing alert has no `event` field. |
 
 A rule can also be written as data, a JSON object that can be stored and edited: see [checks as data](/docs/plugins/checks), and `checkRule(check)` to run one here.
 
@@ -75,12 +80,26 @@ With `dedupe`, an alert is a repeat of one already notified when it has the same
 
 A key is stored in your `dedupe` store after `notify` resolves for it. If `notify` throws or rejects, the key is not stored and the next read that shows the alert, in this run or a later one, notifies again. That is at-least-once delivery: an outage cannot lose an alert, and a crash between a successful `notify` and the store write, or a store write that fails, sends it a second time. Make your notifier safe to repeat. A rate that changes on a day already notified is not a new alert.
 
+With `ttl`, that key is eligible again once the configured seconds have elapsed since the last successful `notify`. The clock is injectable through `now`; timestamps are milliseconds. A key from a legacy store has no saved timestamp, so the first read after opting into `ttl` re-notifies it and establishes one.
+
+## Snooze and reset
+
+With a stateful `dedupe` store, `await outbound.alerts.snooze(alert, seconds)` suppresses that alert until the duration ends. If both `ttl` and snooze are set, it stays suppressed until both windows have ended. `await outbound.alerts.reset(alert)` clears that alert's dedupe and snooze state; the next read that still shows it can notify again. These methods use the `Alert` passed to `notify` or returned by `evaluate`.
+
+`snooze()` and `reset()` require the optional state methods on `AlertDedupe`. Calling either with a legacy `has/add`-only store throws `Unsupported`. The `ttl` and `resolved` options also require state methods and are rejected when the plugin is created with a legacy store.
+
+## Resolved alerts
+
+Set `resolved: true` to get a copy of a previously delivered alert when its rule stops returning that key for the same observed source record. The copy has `event: "resolved"`; firing alerts remain unchanged, with no `event` field. In a notifier, check `alert.event === "resolved"` to identify a resolution; an absent field means the alert is firing. A record missing from a read does not resolve its alerts, because that read did not observe the condition clearing. The store keeps an alert snapshot to produce the resolved copy, including the same message and subject fields your notifier received.
+
 ## What it adds
 
 | Member | Returns |
 | --- | --- |
 | `outbound.alerts.evaluate(records)` | The alerts those records fire. It does not call `notify`. |
 | `outbound.alerts.flush()` | A promise that resolves when every `notify` started so far has settled, with its `dedupe` check and the storing of its keys. It never rejects. |
+| `outbound.alerts.snooze(alert, seconds)` | A promise that resolves after the key is snoozed in the supplied store. |
+| `outbound.alerts.reset(alert)` | A promise that resolves after the key and its state are cleared from the supplied store. |
 
 Use `evaluate` to check records you already hold, or to test a rule.
 
@@ -92,6 +111,7 @@ It changes no capability, no record and nothing in `meta`. Records pass through 
 
 ## With other plugins
 
+- With `clients()`, listed before or after, each alert carries its `client`. When `clients()` is listed first, rules see records that are not tagged yet, so `check` cannot read `client` from one; the alert still gets it. A rule on a campaign tag or name then reads an alert's campaign before `notify` is called, once per campaign. The record's client replaces one your rule set.
 - Inside `cache`, rules run once per real read. Before `cache`, they run on every read, cache hits included.
 - Listed after `redact`, rules see unmasked records. An alert `message` you build from a lead's fields carries them unmasked to your notifier.
 - A stats row served stale by `failover` fires the same alerts as a fresh one. The rule cannot see `meta`.
@@ -111,6 +131,8 @@ It changes no capability, no record and nothing in `meta`. Records pass through 
 | `notify` throws or rejects | Nothing. The read succeeds. With `dedupe`, the alerts are not marked as notified and are sent again on the next read. Without `dedupe`, they are lost. | Pass `dedupe` and a persistent store so a failed alert is retried. |
 | `notify` is slow | Nothing. The read does not wait for it. | An alert can arrive after the read returns. `await outbound.alerts.flush()` before a scheduled run exits. |
 | The `dedupe` store's `add` fails after a good `notify` | Nothing. The read succeeds. | The alert is sent again next time. Make the notifier safe to repeat. |
+| The `dedupe` store's `get`, `set` or `delete` fails | The read succeeds. The stateful operation is retried on a later read; a resolved notification may be delivered twice if clearing its saved state failed. | Keep the state methods reliable and make the notifier safe to repeat. |
+| With `clients()` listed first, the client cannot be looked up | The alert has no `client` and is still sent; the other alerts keep theirs. Alerting does not fail the read, but if the lookup still fails when `clients()` tags the records, [`clients()` fails it](/docs/plugins/clients#when-it-fails). With `dedupe`, the alert is not sent again with a client. | Send an alert with no `client` to a default channel. |
 | A rule's `check` throws | The read fails with that error | Guard a rule you write against records it does not expect. |
 | The read fails | No rules run | Nothing. A failed read is not an alert. Watch for errors with [hooks](/docs/api/hooks). |
 | A row is too small for a rate | No alert | Lower `minSent` if small rows matter to you. |

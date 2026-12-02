@@ -63,6 +63,8 @@ That is the script that printed the output above. Taking it in order:
 
 **`outbound.clients.stats()` adds up, per client.** It lists every campaign, reads each campaign's stats, and sums them by client. For `acme` that is the two email campaigns and the LinkedIn one. A count that only some campaigns report is the sum of those that do.
 
+Set `timezones` by client name in the `clients()` options, using an IANA name or a whole-minute UTC offset. `outbound.clients.timezoneOf(client)` returns that value, or `undefined` for UTC. If `clients.stats()` receives `from` without `to`, a configured client uses its local today for the end of the range; an explicit local `from`/`to` range can also be constructed from the value returned by `timezoneOf`. Period insights still use UTC.
+
 ## A lookup needs a ref
 
 Three members above have a campaign with the id `cmp_1`. On a combined instance a bare id cannot say which, so every lookup takes a ref: `outbound.campaigns.get("emailtool:globex:cmp_1")`, and the same for `outbound.campaign(ref)`, `outbound.lead(ref)`, `outbound.sender(ref)` and a `campaignId` filter. Every record a listing returns has its `ref`, so pass that along and never rebuild it.
@@ -148,12 +150,12 @@ To get a capability back, scope to one member. A label that is on one adapter do
 | A label no adapter carries | `NotFound`, from `workspace(id)` itself | Check the label against `outbound.workspaces`. |
 | Two adapters with the same provider and label | `Invalid`, when `combine` is called | Give each its own `workspaceId`. |
 | A capability one member lacks | `Unsupported`, before any request | Scope to a member that has it. |
-| One member's key is rejected | The whole combined read fails with that member's error. No partial answer is returned. | Read per workspace and catch per client, so one bad key costs one client. |
+| One member's key is rejected during a rollup | By default the rollup fails with that member's error. With `partial: true`, successful workspaces are returned and failures are listed. | Pass `partial: true` to `clients.stats()` or `compare_clients` when you can use an incomplete rollup. |
 
 ## Limits
 
 - A combined instance cannot be nested inside another.
 - Rows from different members are never merged. The same person in two tools is two leads; the `identity` plugin links them without merging.
 - `clients.stats()` reads every campaign's stats, a few campaigns at a time. On many clients it is the most expensive call on this page.
-- One failing member fails a combined read. There is no partial result.
+- By default, one failing member fails a combined rollup. Pass `partial: true` to `clients.stats()` or `compare_clients` to keep successful workspaces; the result lists failures and sets `meta.complete` to `false`.
 - The numbers are only as good as each vendor's. The combined instance's maturity is that of its least verified member.

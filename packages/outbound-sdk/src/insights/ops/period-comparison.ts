@@ -9,6 +9,7 @@ import { campaignsReadOf, either, readCampaignsIn } from "../capped.ts";
 import type { CampaignsRead, Capped } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
+import { timezoneField } from "../fields.ts";
 import {
   compareRates,
   overOneHundred,
@@ -43,8 +44,11 @@ import type {
   ToolLeftOut,
   Totals,
 } from "./shared.ts";
+import { readWorkspace } from "./workspace-rows.ts";
+import type { WorkspaceRows } from "./workspace-rows.ts";
 
 const input = z.object({
+  ...timezoneField,
   ...listFields("two stats requests"),
   alpha: z
     .number()
@@ -335,8 +339,10 @@ export const readPeriods = async (
   listed: Capped<Campaign>,
   days: number
 ): Promise<Periods> => {
-  const current = lastDays(context.now, days);
-  const previous = lastDays(context.now, days, 1);
+  const zone = await context.zone();
+  const current = lastDays(context.now, days, 0, zone);
+  const previous = lastDays(context.now, days, 1, zone);
+  await context.vendorDays(current);
 
   const campaigns = await context.each(
     listed.items,
@@ -452,29 +458,6 @@ export const notedTotal = (
   noteContactedBasis(context, [total]);
 
   return total;
-};
-
-interface WorkspaceRows {
-  readonly current: readonly MetricCounts[];
-  readonly previous: readonly MetricCounts[];
-}
-
-const readWorkspace = async (
-  context: InsightContext,
-  days: number
-): Promise<WorkspaceRows | null> => {
-  const { outbound } = context;
-
-  if (outbound.capabilities["stats.workspace"] === false) {
-    return null;
-  }
-
-  return {
-    current: context.rows(await outbound.stats(lastDays(context.now, days))),
-    previous: context.rows(
-      await outbound.stats(lastDays(context.now, days, 1))
-    ),
-  };
 };
 
 const workspaceOf = (

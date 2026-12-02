@@ -135,8 +135,9 @@ export const printAnswer = (
 };
 
 // Commands whose standard output is not JSON: the MCP server's protocol, and
-// version and update. A failure there goes to standard error only.
+// install, version and update. A failure there goes to standard error only.
 const TEXT_COMMANDS: ReadonlySet<string> = new Set([
+  "install",
   "mcp",
   "update",
   "version",

@@ -11,8 +11,10 @@ import {
 } from "../src/identity/index.ts";
 import { createOutbound, OutboundError } from "../src/index.ts";
 import type { Adapter, OutboundEvent } from "../src/index.ts";
+import { instantly } from "../src/instantly/index.ts";
 import { memory } from "../src/memory/index.ts";
 import { MASK, redact } from "../src/redact/index.ts";
+import { createFetch, json } from "./helpers/http.ts";
 
 const TOKEN = /^redacted:[0-9a-f]{16}$/u;
 
@@ -577,5 +579,118 @@ test("clients.stats adds up each client's campaigns", async () => {
       ["Globex", 1, 50, 1, null],
       [UNASSIGNED, 1, 10, 0, null],
     ]
+  );
+});
+
+test("clients.stats partial mode is complete for a single workspace", async () => {
+  const outbound = createOutbound({
+    adapter: emailTool(),
+    plugins: [
+      clients({
+        rules: [
+          { campaignTag: "acme", client: "Acme" },
+          { campaignTag: "globex", client: "Globex" },
+        ],
+      }),
+    ],
+  });
+
+  const result = await outbound.clients.stats({ partial: true });
+
+  assert.deepEqual(
+    result.clients.map((entry) => [entry.client, entry.campaigns]),
+    [
+      ["Acme", 1],
+      ["Globex", 1],
+      [UNASSIGNED, 1],
+    ]
+  );
+  assert.deepEqual(result.failed, []);
+  assert.deepEqual(result.meta, { complete: true, notes: [] });
+  assert.equal(result.requests, 0);
+});
+
+const rollupWithUnavailableMember = (fetch: typeof globalThis.fetch) =>
+  createOutbound({
+    adapter: combine([
+      memory({
+        data: {
+          campaigns: [{ id: "c1" }],
+          stats: [
+            {
+              campaignId: "c1",
+              counts: { replied: 2, sent: 40 },
+              date: "2026-10-05",
+            },
+          ],
+        },
+        name: "mailtool",
+        workspaceId: "acme",
+      }),
+      instantly({
+        apiKey: "inst_key_partial_rollup_test",
+        workspaceId: "globex",
+      }),
+    ]),
+    fetch,
+    plugins: [clients()],
+  });
+
+test("clients.stats stays fail-fast by default when a combined member fails", async () => {
+  const http = createFetch(() =>
+    json({ message: "account access revoked" }, 401)
+  );
+
+  const outbound = rollupWithUnavailableMember(http.fetch);
+
+  await assert.rejects(
+    outbound.clients.stats(),
+    (error) => OutboundError.is(error) && error.code === "Unauthorized"
+  );
+});
+
+test("clients.stats partial mode keeps successful members and identifies failures", async () => {
+  const http = createFetch((request) => {
+    const path = new URL(request.url).pathname;
+
+    if (path === "/api/v2/campaigns") {
+      return json({ items: [{ id: "cmp-1", name: "Campaign", status: 1 }] });
+    }
+
+    if (
+      path === "/api/v2/custom-tag-mappings" ||
+      path === "/api/v2/custom-tags"
+    ) {
+      return json({ items: [] });
+    }
+
+    return json({ message: "account access revoked" }, 401);
+  });
+
+  const outbound = rollupWithUnavailableMember(http.fetch);
+
+  const result = await outbound.clients.stats({ partial: true });
+
+  assert.deepEqual(
+    result.clients.map((entry) => [
+      entry.client,
+      entry.campaigns,
+      entry.counts.sent,
+    ]),
+    [["acme", 1, 40]],
+    "the failed workspace is left out instead of counted as zero"
+  );
+  assert.deepEqual(
+    result.failed.map(({ workspace, code }) => [workspace, code]),
+    [["instantly:globex", "Unauthorized"]]
+  );
+  assert.match(result.failed[0]?.message ?? "", /401.*account access revoked/u);
+  assert.equal(result.meta.complete, false);
+  assert.match(result.meta.notes[0] ?? "", /instantly:globex/u);
+  assert.equal(result.requests, 2);
+  assert.ok(
+    result.meta.notes.some((note) =>
+      /request count is a lower bound/u.test(note)
+    )
   );
 });

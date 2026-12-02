@@ -224,18 +224,24 @@ export const evaluateCheck = (
 
   const breaches = measured
     .filter((reading) => breaks(check.op, reading.value, check.value))
-    .map((reading): CheckBreach => ({
-      day: reading.day,
-      message: `${check.metric} is ${shown(metric, reading.value)}, ${OP_WORDS[check.op]} ${shown(metric, check.value)}`,
-      metric: check.metric,
-      numbers: reading.numbers,
-      op: check.op,
-      rule: name,
-      subject: reading.subject,
-      subjectName: reading.subjectName,
-      threshold: check.value,
-      value: reading.value,
-    }));
+    .map((reading): CheckBreach => {
+      const client = reading.client ?? options.client;
+
+      const breach: CheckBreach = {
+        day: reading.day,
+        message: `${check.metric} is ${shown(metric, reading.value)}, ${OP_WORDS[check.op]} ${shown(metric, check.value)}`,
+        metric: check.metric,
+        numbers: reading.numbers,
+        op: check.op,
+        rule: name,
+        subject: reading.subject,
+        subjectName: reading.subjectName,
+        threshold: check.value,
+        value: reading.value,
+      };
+
+      return client === undefined ? breach : { ...breach, client };
+    });
 
   // A breach on a partial read is real. A pass on one is not: what was not
   // read may have broken the check.

@@ -1,0 +1,7 @@
+#acme (Acme): Bounce rate is 1%, above 0.5%
+memory:agency:cmp_founders -> Acme
+#globex (Globex): Bounce rate is 1%, above 0.5%
+memory:agency:cmp_agencies -> Globex
+#agency (unassigned): Bounce rate is 9%, above 0.5%
+memory:agency:cmp_ecom -> unassigned
+#agency (unassigned): Sender is disconnected

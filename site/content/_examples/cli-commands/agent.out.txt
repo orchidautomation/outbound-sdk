@@ -263,7 +263,7 @@ $ outbound insight channel_mix --input '{"days":30}'
   "data": null,
   "error": {
     "code": "Invalid",
-    "message": "channel_mix: \"days\" is not an input. It takes: alpha, campaign_ids, campaign_name, from, max_campaigns, statuses, tag, to"
+    "message": "channel_mix: \"days\" is not an input. It takes: alpha, campaign_ids, campaign_name, from, max_campaigns, statuses, tag, timezone, to"
   },
   "meta": {
     "complete": false,
@@ -274,6 +274,6 @@ $ outbound insight channel_mix --input '{"days":30}'
   },
   "ok": false
 }
-Invalid: channel_mix: "days" is not an input. It takes: alpha, campaign_ids, campaign_name, from, max_campaigns, statuses, tag, to
+Invalid: channel_mix: "days" is not an input. It takes: alpha, campaign_ids, campaign_name, from, max_campaigns, statuses, tag, timezone, to
 (exit code 1)
 

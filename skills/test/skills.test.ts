@@ -295,6 +295,9 @@ for (const skill of skills) {
 
       try {
         const code = await run(command.argv, {
+          // `install` sets up the agents on the PATH. An empty PATH finds
+          // none, so a skill that shows it fails here and writes nothing.
+          install: { env: { PATH: "" } },
           stderr: (text) => {
             output.push(text);
           },

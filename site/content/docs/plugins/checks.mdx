@@ -103,7 +103,7 @@ A `CheckResult` is:
 | `skipped` | Subjects seen but not measured: too few sends, a missing count, an unknown status, a day before the window. |
 | `reason` | Why it was `not_checked`, naming what to pass instead, or the `meta.notes` of a partial read. Otherwise `null`. |
 
-A breach is an [`Alert`](/docs/plugins/alerts#alerts-and-your-own-rules) with three more fields: `metric`, `op`, and `numbers`, the counts behind the value, such as `{ "bounced": 9, "sent": 100 }`. `value` is what was measured and `threshold` is the check's `value`. A stats row's breach has `subjectName: null`; the `alerts` plugin fills it in with the campaign's name once it has read that campaign.
+A breach is an [`Alert`](/docs/plugins/alerts#alerts-and-your-own-rules) with three more fields: `metric`, `op`, and `numbers`, the counts behind the value, such as `{ "bounced": 9, "sent": 100 }`. Its `client` is the one on the row or sender it measured, when [`clients()`](/docs/plugins/clients) tagged it, and otherwise the `{ client }` you passed. `value` is what was measured and `threshold` is the check's `value`. A stats row's breach has `subjectName: null`; the `alerts` plugin fills it in with the campaign's name once it has read that campaign.
 
 ## When a check is wrong
 

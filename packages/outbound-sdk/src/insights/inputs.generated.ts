@@ -561,6 +561,13 @@ export interface InsightInputs {
   /** The input of `stepFunnel` (the `step_funnel` tool). */
   readonly stepFunnel: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * The campaign's ref, for example `instantly:acme:abc123`, or its name
      *
      * Not empty. Required.
@@ -618,6 +625,13 @@ export interface InsightInputs {
   };
   /** The input of `variantTest` (the `variant_test` tool). */
   readonly variantTest: {
+    /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
     /**
      * The chance of calling a winner that is not one. A difference with a p-value under this is a winner.
      *
@@ -867,6 +881,13 @@ export interface InsightInputs {
   /** The input of `replyTiming` (the `reply_timing` tool). */
   readonly replyTiming: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * A campaign's ref to look at one campaign; an unknown one is refused with NotFound. null looks at every campaign.
      *
      * Not empty. Defaults to `null`.
@@ -902,11 +923,11 @@ export interface InsightInputs {
     readonly since?: string | null | undefined;
 
     /**
-     * Minutes to add to UTC for the weekday and hour tables, for example -300 for New York in winter.
+     * Minutes to add to UTC for the weekday and hour tables, for example -300 for New York in winter. null uses the timezone input, then the client's timezone, then 0
      *
-     * A whole number from -720 to 840. Defaults to `0`.
+     * A whole number from -720 to 840. Defaults to `null`.
      */
-    readonly timezone_offset_minutes?: number | undefined;
+    readonly timezone_offset_minutes?: number | null | undefined;
 
     /**
      * Read only these campaigns, by ref or vendor id. With tag or campaign_name, a campaign must match every one given
@@ -969,6 +990,13 @@ export interface InsightInputs {
   /** The input of `senderCapacity` (the `sender_capacity` tool). */
   readonly senderCapacity: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * How many full days before today to average the sends over
      *
      * A whole number from 1 to 90. Defaults to `7`.
@@ -1019,6 +1047,13 @@ export interface InsightInputs {
   };
   /** The input of `bounceWatch` (the `bounce_watch` tool). */
   readonly bounceWatch: {
+    /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
     /**
      * First day counted, YYYY-MM-DD. null for the whole history.
      *
@@ -1100,6 +1135,13 @@ export interface InsightInputs {
   };
   /** The input of `bouncesByRecipientDomain` (the `bounces_by_recipient_domain` tool). */
   readonly bouncesByRecipientDomain: {
+    /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
     /**
      * First day counted, YYYY-MM-DD. null for the whole history.
      *
@@ -1256,6 +1298,13 @@ export interface InsightInputs {
   /** The input of `settingsAudit` (the `settings_audit` tool). */
   readonly settingsAudit: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * The most campaigns to audit. Each costs 1 request, or 2 when its senders can be listed.
      *
      * A whole number from 1 to 200. Defaults to `25`.
@@ -1329,6 +1378,13 @@ export interface InsightInputs {
   };
   /** The input of `campaignDiagnosis` (the `campaign_diagnosis` tool). */
   readonly campaignDiagnosis: {
+    /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
     /**
      * First day counted, YYYY-MM-DD. null for the whole history.
      *
@@ -1458,6 +1514,13 @@ export interface InsightInputs {
   /** The input of `pipelineForecast` (the `pipeline_forecast` tool). */
   readonly pipelineForecast: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * The campaign's ref or name
      *
      * At least 3 characters. Required.
@@ -1501,6 +1564,13 @@ export interface InsightInputs {
   };
   /** The input of `anomalies` (the `anomalies` tool). */
   readonly anomalies: {
+    /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
     /**
      * How many days before a day form the baseline it is held to
      *
@@ -1585,6 +1655,13 @@ export interface InsightInputs {
   /** The input of `periodComparison` (the `period_comparison` tool). */
   readonly periodComparison: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * The most campaigns to read. Each costs two stats requests.
      *
      * A whole number from 1 to 200. Defaults to `50`.
@@ -1644,6 +1721,13 @@ export interface InsightInputs {
   };
   /** The input of `campaignRanking` (the `campaign_ranking` tool). */
   readonly campaignRanking: {
+    /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
     /**
      * First day counted, YYYY-MM-DD. null for the whole history.
      *
@@ -1716,6 +1800,13 @@ export interface InsightInputs {
   /** The input of `channelMix` (the `channel_mix` tool). */
   readonly channelMix: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * First day counted, YYYY-MM-DD. null for the whole history.
      *
      * An ISO 8601 date, `YYYY-MM-DD`, or `null`. Defaults to `null`.
@@ -1776,6 +1867,13 @@ export interface InsightInputs {
   /** The input of `tagRollup` (the `tag_rollup` tool). */
   readonly tagRollup: {
     /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
+    /**
      * First day counted, YYYY-MM-DD. null for the whole history.
      *
      * An ISO 8601 date, `YYYY-MM-DD`, or `null`. Defaults to `null`.
@@ -1835,6 +1933,13 @@ export interface InsightInputs {
   };
   /** The input of `clientReport` (the `client_report` tool). */
   readonly clientReport: {
+    /**
+     * Timezone for days: IANA name or UTC offset minutes
+     *
+     * A whole number from -720 to 840. Defaults to `null`.
+     */
+    readonly timezone?: string | number | undefined;
+
     /**
      * The most campaigns to read. Each costs two stats requests, and three more plus its leads when active.
      *

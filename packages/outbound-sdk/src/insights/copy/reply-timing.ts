@@ -3,11 +3,15 @@
 import { z } from "zod";
 
 import type { Message } from "../../internal/entities.ts";
+import { OutboundError } from "../../internal/errors.ts";
+import { localTimezone } from "../../internal/local-day.ts";
+import type { LocalTimezone, TimezoneValue } from "../../internal/local-day.ts";
 import { plural } from "../../internal/numbers.ts";
 import { confirmCampaign } from "../campaign.ts";
 import { readCapped } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
+import { timezoneField } from "../fields.ts";
 import { inboxOf } from "../inbox.ts";
 import { refOf } from "../ref.ts";
 import { median, percent, percentile, rate, round } from "../stats.ts";
@@ -21,9 +25,9 @@ const DAY_MS = 86_400_000;
  */
 export const MAX_UNPAIRED_SHARE = 0.25;
 const HOUR_MS = 3_600_000;
-const MINUTE_MS = 60_000;
 
 const input = z.object({
+  ...timezoneField,
   campaign: z
     .string()
     .min(1)
@@ -65,9 +69,10 @@ const input = z.object({
     .int()
     .min(-720)
     .max(840)
-    .default(0)
+    .nullable()
+    .default(null)
     .describe(
-      "Minutes to add to UTC for the weekday and hour tables, for example -300 for New York in winter."
+      "Minutes to add to UTC for the weekday and hour tables, for example -300 for New York in winter. null uses the timezone input, then the client's timezone, then 0"
     ),
 });
 
@@ -107,7 +112,10 @@ export interface TimeTable {
 export interface ReplyTiming {
   readonly campaign: string | null;
   readonly since: string;
-  readonly timezoneOffsetMinutes: number;
+  /** The fixed offset the tables use. `null` when they follow a named timezone. */
+  readonly timezoneOffsetMinutes: number | null;
+  /** The timezone the tables follow, from the input or the client. Absent without one. */
+  readonly timezone?: TimezoneValue;
   readonly timeToReply: {
     /** Replies paired with the message they answer. Every figure below rests on this many. */
     readonly sample: number;
@@ -228,18 +236,15 @@ const topOf = <Entry extends { readonly count: number }>(
   return top;
 };
 
-const tableOf = (
-  times: readonly number[],
-  offsetMinutes: number
-): TimeTable => {
+const tableOf = (times: readonly number[], zone: LocalTimezone): TimeTable => {
   const days = Array.from({ length: 7 }, () => 0);
   const hours = Array.from({ length: 24 }, () => 0);
 
   for (const time of times) {
-    const local = new Date(time + offsetMinutes * MINUTE_MS);
-
-    days[local.getUTCDay()] = (days[local.getUTCDay()] ?? 0) + 1;
-    hours[local.getUTCHours()] = (hours[local.getUTCHours()] ?? 0) + 1;
+    const weekday = new Date(`${zone.dayAt(time)}T00:00:00.000Z`).getUTCDay();
+    const hour = zone.hourAt(time);
+    days[weekday] = (days[weekday] ?? 0) + 1;
+    hours[hour] = (hours[hour] ?? 0) + 1;
   }
 
   // Monday first: the working week reads left to right.
@@ -345,6 +350,19 @@ export const replyTiming = defineInsight({
   needs: ["messages.list"],
   next: "Use step_funnel to see which step the replies answer, then set follow-up delays near the median time to reply.",
   run: async (context, args) => {
+    const offset = args.timezone_offset_minutes;
+
+    if (offset !== null && args.timezone !== undefined) {
+      throw new OutboundError(
+        "Invalid",
+        "reply_timing: pass timezone or timezone_offset_minutes, not both"
+      );
+    }
+
+    // An offset the caller gave is explicit, so it beats the client's zone.
+    const zone = offset === null ? await context.zone() : null;
+    const clock = zone ?? localTimezone(offset ?? 0);
+
     const since =
       args.since === null
         ? new Date(context.now - 30 * DAY_MS).toISOString()
@@ -410,10 +428,10 @@ export const replyTiming = defineInsight({
         unpaired,
         unpairedShare: rate(unpaired, received.length),
       },
-      replies: tableOf(paired.replyTimes, args.timezone_offset_minutes),
+      replies: tableOf(paired.replyTimes, clock),
       sendsThatDrewReplies: tableOf(
         paired.pairs.map((each) => each.sentAt),
-        args.timezone_offset_minutes
+        clock
       ),
       since,
       timeToReply: {
@@ -425,9 +443,12 @@ export const replyTiming = defineInsight({
         within24Hours: within(24),
         within72Hours: within(72),
       },
-      timezoneOffsetMinutes: args.timezone_offset_minutes,
+      timezoneOffsetMinutes:
+        zone === null || Number.isInteger(zone.value)
+          ? Number(clock.value)
+          : null,
     };
 
-    return timing;
+    return zone === null ? timing : { ...timing, timezone: zone.value };
   },
 });

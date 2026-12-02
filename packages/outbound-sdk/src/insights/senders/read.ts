@@ -8,6 +8,7 @@ import type {
   Sender,
 } from "../../internal/entities.ts";
 import { OutboundError } from "../../internal/errors.ts";
+import type { LocalTimezone } from "../../internal/local-day.ts";
 import { readCampaignsIn, readCapped as readUpTo } from "../capped.ts";
 import type { Capped } from "../capped.ts";
 import type { InsightContext } from "../define.ts";
@@ -148,9 +149,17 @@ export const warmupSpam = (health: SenderHealth): WarmupSpam | null => {
   return sent === null ? null : { sent, spam: warmup.spam };
 };
 
-/** Today in UTC, plus or minus whole days, as `YYYY-MM-DD`. */
-export const dayFrom = (now: number, offsetDays: number): string =>
-  new Date(now + offsetDays * 86_400_000).toISOString().slice(0, 10);
+/** Today in `zone` or UTC, plus or minus whole days, as `YYYY-MM-DD`. */
+export const dayFrom = (
+  now: number,
+  offsetDays: number,
+  zone: LocalTimezone | null = null
+): string => {
+  const today =
+    zone === null ? now : Date.parse(`${zone.dayAt(now)}T00:00:00.000Z`);
+
+  return new Date(today + offsetDays * 86_400_000).toISOString().slice(0, 10);
+};
 
 /** A count for every key, in the keys' alphabetical order. */
 export const countEach = <Key extends string>(

@@ -1,7 +1,16 @@
 ---
 title: Installation
-description: Install outbound-sdk from npm, what it needs at run time, and how to build it from the repository instead.
+description: Set up outbound-sdk in your coding agent with one command, install it from npm for your own code, what it needs at run time, and how to build it from the repository instead.
 ---
+
+```sh
+npm i -g outbound-sdk && outbound install   # the CLI and the skills
+npx -y outbound-sdk install                 # or the same setup, with nothing installed globally
+```
+
+Either line gives every coding agent on your machine the outbound-sdk skills and the [`outbound mcp`](/docs/cli/mcp) server: the plugin in Claude Code, the skill folders and `codex mcp add` in Codex, and the steps to do it by hand for any other agent. It writes only your agents' local config, never anything at a vendor, and running it again changes nothing. Installing the package alone touches none of your agents: it has no install script, so `outbound install` is the step that does. See [`outbound install`](/docs/cli/install) for what it writes, the keys and the flags. `install` was added in 0.24.0.
+
+## In your own code
 
 ```sh
 npm install outbound-sdk
@@ -13,7 +22,7 @@ On 2026-11-15 `npm install outbound-sdk` installed 0.2.0 into an empty project, 
 
 ## The CLI on your PATH
 
-To run the [CLI](/docs/cli) from any folder without `npx`, install the package globally:
+To run the [CLI](/docs/cli) from any folder without `npx`, install the package globally, as the first line above does:
 
 ```sh
 npm install -g outbound-sdk

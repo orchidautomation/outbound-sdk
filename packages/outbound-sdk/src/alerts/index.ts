@@ -6,15 +6,17 @@
 export {
   alerts,
   bounceRateAbove,
-  memoryAlertDedupe,
   noSends,
   replyRateBelow,
   senderNotActive,
 } from "./plugin.ts";
 
+export { memoryAlertDedupe } from "./dedupe.ts";
+
 export type {
   Alert,
   AlertDedupe,
+  AlertDedupeState,
   AlertRule,
   AlertsExtension,
   AlertsOptions,

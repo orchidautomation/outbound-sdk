@@ -1,0 +1,14 @@
+your notifier is down for three rounds:
+  failed: Error: notifier is down
+  waiting 60.5s
+  failed: Error: notifier is down
+  waiting 61s
+  failed: Error: notifier is down
+  waiting 62s
+  sent: memory:default:reply_1
+  sent: memory:default:reply_2
+  sent: memory:default:reply_3
+  sent: memory:default:reply_4
+  sent: memory:default:reply_5
+an adapter that cannot list replies:
+  stopped: Unsupported

@@ -18,6 +18,7 @@ const session = [
 ].map((message) => JSON.stringify(message));
 
 interface Answer {
+  readonly id?: number;
   readonly result: {
     readonly instructions?: string;
     readonly tools?: readonly { readonly name: string }[];
@@ -30,10 +31,11 @@ interface Answer {
 
 const mcp = async (...flags: string[]): Promise<void> => {
   const lines: string[] = [];
+  const notes: string[] = [];
 
   await run(["mcp", ...flags], {
     stderr: (text) => {
-      lines.push(text);
+      notes.push(text);
     },
     stdin: () => session,
     stdout: (text) => {
@@ -41,8 +43,11 @@ const mcp = async (...flags: string[]): Promise<void> => {
     },
   });
 
-  // SAFETY: each line is the server's answer to one message above, in order.
-  const [init, list, call] = lines.map((line) => JSON.parse(line) as Answer);
+  // SAFETY: match each response to its request; the server may finish out of order.
+  const answers = lines.map((line) => JSON.parse(line) as Answer);
+  const init = answers.find((answer) => answer.id === 1);
+  const list = answers.find((answer) => answer.id === 2);
+  const call = answers.find((answer) => answer.id === 3);
   const reply = call?.result.structuredContent;
 
   // After the rule about reply text: the plugins, then any tools left out.
@@ -58,6 +63,11 @@ const mcp = async (...flags: string[]): Promise<void> => {
   console.log(
     `  reply text:   ${reply?.ok === true ? "returned" : `refused (${reply?.error?.message})`}`
   );
+
+  for (const note of notes) {
+    console.log(`  stderr:       ${note.trim()}`);
+  }
+
   console.log("");
 };
 

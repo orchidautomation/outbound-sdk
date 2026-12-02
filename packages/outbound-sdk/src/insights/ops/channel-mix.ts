@@ -7,7 +7,7 @@ import { sumMeasured } from "../../internal/metrics.ts";
 import { either } from "../capped.ts";
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
-import { rangeFields } from "../fields.ts";
+import { rangeFields, timezoneField } from "../fields.ts";
 import {
   compareRates,
   overOneHundred,
@@ -41,6 +41,7 @@ import type {
 } from "./shared.ts";
 
 const input = z.object({
+  ...timezoneField,
   ...rangeFields,
   ...listFields("one stats request", {
     maxCampaigns: 150,
@@ -248,6 +249,8 @@ export const channelMix = defineInsight({
   needs: ["stats.campaign"],
   next: "Use campaign_ranking to see which campaigns carry the better channel.",
   run: async (context, options) => {
+    await context.vendorDays(options);
+
     const { entries, read } = await readCampaignTotals(context, options);
 
     const basis = rangeBasisAcross(
