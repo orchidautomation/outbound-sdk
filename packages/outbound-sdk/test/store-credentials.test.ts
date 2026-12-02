@@ -19,8 +19,6 @@ import { fixture } from "./helpers/fixtures.ts";
 import { createFetch, json, testAdapter } from "./helpers/http.ts";
 import type { Handler } from "./helpers/http.ts";
 
-const systemNow = () => Date.now();
-
 const KEY_A = "sk_client_a_000000000000000001";
 const KEY_B = "sk_client_b_000000000000000002";
 
@@ -269,12 +267,11 @@ test("instances with different redact settings do not share cache entries", asyn
   assert.equal(lead?.firstName, "Alice", "narrow masks only the email");
 });
 
-test("an insight answered from the cache says how old its oldest read is", (context) => {
-  // The insight dates its run by the system clock, as the reads do in use.
-  context.mock.timers.enable({
-    apis: ["Date"],
-    now: Date.parse("2026-11-14T12:00:00.000Z"),
-  });
+test("an insight answered from the cache says how old its oldest read is", async () => {
+  // One injected clock for the reads, the cache and the insight, so the test
+  // needs no mock timers (the Workers runtime has none).
+  let now = Date.parse("2026-11-14T12:00:00.000Z");
+  const clock = () => now;
 
   const outbound = createOutbound({
     adapter: memory({
@@ -297,29 +294,28 @@ test("an insight answered from the cache says how old its oldest read is", (cont
         ],
       },
     }),
-    plugins: [insights(), cache({ now: systemNow, ttl: 86_400 })],
-    runtime: { now: systemNow },
+    plugins: [insights(), cache({ now: clock, ttl: 86_400 })],
+    runtime: { now: clock },
   });
 
-  return (async () => {
-    const first = await outbound.insights.campaignRanking({});
-    assert.equal(
-      first.meta.oldestFetchedAt,
-      undefined,
-      "fresh reads need no age"
-    );
+  const first = await outbound.insights.campaignRanking({}, { now });
 
-    const firstAt = new Date(systemNow()).toISOString();
-    context.mock.timers.tick(23 * 3_600_000);
-    const later = await outbound.insights.campaignRanking({});
+  assert.equal(
+    first.meta.oldestFetchedAt,
+    undefined,
+    "fresh reads need no age"
+  );
 
-    assert.equal(later.meta.oldestFetchedAt, firstAt);
+  const firstAt = new Date(now).toISOString();
+  now += 23 * 3_600_000;
+  const later = await outbound.insights.campaignRanking({}, { now });
 
-    assert.equal(
-      later.meta.notes.some((note) => note.includes("23 hours")),
-      true
-    );
-  })();
+  assert.equal(later.meta.oldestFetchedAt, firstAt);
+
+  assert.equal(
+    later.meta.notes.some((note) => note.includes("23 hours")),
+    true
+  );
 });
 
 // The key earlier versions wrote for instantly, default, campaigns.
