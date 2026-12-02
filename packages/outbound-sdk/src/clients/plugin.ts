@@ -22,10 +22,9 @@ import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
 import { parseRef } from "../internal/ref.ts";
 import { partialClientStats } from "./partial.ts";
 import type { PartialClientStatsRead } from "./partial.ts";
+import { resolveClientTimezones } from "./timezones.ts";
 
 export type { ClientStatsFailure } from "./partial.ts";
-
-import { resolveClientTimezones } from "./timezones.ts";
 
 export const UNASSIGNED = "unassigned";
 
@@ -340,7 +339,7 @@ const clientStats = async (
     const { client } = campaign as Campaign & { readonly client: string };
     const timezone = timezones.get(client);
 
-    const to =
+    const until =
       options.from !== undefined &&
       options.to === undefined &&
       timezone !== undefined &&
@@ -350,7 +349,7 @@ const clientStats = async (
 
     const stats = await outbound
       .campaign(campaign.ref)
-      .stats({ ...statsOptions, to });
+      .stats({ ...statsOptions, to: until });
 
     requests += stats.meta.requests;
     reportRequests?.(requests);
@@ -391,15 +390,16 @@ export const clients = (
 
   const assigner = new Assigner(rules);
 
+  // One member's read, for a partial rollup of a combined instance.
+  const readWhole = (
+    member: OutboundApi,
+    statsOptions: ClientStatsOptions,
+    reportRequests?: (requests: number) => void
+  ): Promise<ClientStatsRead> =>
+    clientStats(member, statsOptions, timezones, reportRequests);
+
   return {
     extend: (outbound) => {
-      const readWhole = (
-        member: OutboundApi,
-        statsOptions: ClientStatsOptions,
-        reportRequests?: (requests: number) => void
-      ): Promise<ClientStatsRead> =>
-        clientStats(member, statsOptions, timezones, reportRequests);
-
       function read(
         statsOptions: PartialClientStatsOptions
       ): Promise<ClientStatsPartialRead>;
