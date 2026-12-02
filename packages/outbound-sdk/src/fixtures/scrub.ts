@@ -247,7 +247,7 @@ export const createScrubber = (): Scrubber => {
       }
 
       if ("direction" in record) {
-        return {
+        const message = {
           ...base(record),
           bodyHtml: null,
           bodyText: record.bodyText === null ? null : "[body]",
@@ -255,6 +255,13 @@ export const createScrubber = (): Scrubber => {
           senderRef: scrubRef(record.senderRef),
           subject: record.subject === null ? null : "[subject]",
         };
+
+        if (record.leadEmail !== undefined) {
+          // Instantly names a message's lead by address: the lead's own placeholder.
+          message.leadEmail = placeholder("email", record.leadEmail);
+        }
+
+        return message;
       }
 
       if ("custom" in record) {

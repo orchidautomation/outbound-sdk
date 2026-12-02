@@ -48,6 +48,7 @@ A file holds the operation's `items`, its `next` continuation and its `evidence`
 | Lead | `email`, `company`, `linkedinUrl`, `lastName`, every `custom` value | `person1@example.com`, `Company 1`, `https://www.linkedin.com/in/example-person-1`, a number, `value-1` |
 | Lead | `firstName` | `Person` |
 | Message, reply | `subject`, `bodyText`, `bodyHtml` | `[subject]`, `[body]`, `null` |
+| Message, reply | `leadEmail`, when present (Instantly names a message's lead by address) | The placeholder the lead with that address gets, `personN@example.com` |
 | Sender | `address`, `linkedinUrl`, `name` | `person1@example.com`, a placeholder profile, `Person 1` |
 | Campaign, workspace | `name` | `Campaign 1`, `Workspace 1` |
 | Block list entry, saved list | `value`, `name` | `value-1` |

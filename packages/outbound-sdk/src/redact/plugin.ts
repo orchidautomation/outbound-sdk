@@ -25,7 +25,7 @@
 import type { Lead, OutboundEvent } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import type { Json, JsonObject } from "../internal/json.ts";
-import { isJsonArray, isJsonObject, isString } from "../internal/json.ts";
+import { isJsonObject, isString } from "../internal/json.ts";
 import type { ListAll } from "../internal/outbound/api.ts";
 import type {
   Operation,
@@ -33,34 +33,36 @@ import type {
   OutboundRecord,
 } from "../internal/outbound/operations.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
-import { makeRef, parseRef } from "../internal/ref.ts";
-import { stableId } from "../internal/sha256.ts";
-import { profileSlug } from "../internal/url.ts";
+import {
+  mapStrings,
+  maskEach,
+  maskId,
+  maskIdentifier,
+  maskIdentifiers,
+  maskIf,
+  MASK,
+  masksFor,
+} from "./masks.ts";
+import type { Fields, Masks, RedactField } from "./masks.ts";
 import {
   checkedKey,
   KEYLESS_NOTES,
-  keyedToken,
-  knownTokens,
   refuseUnknownTokens,
   TOKEN,
   warnUnkeyedHash,
 } from "./tokens.ts";
 import type { Identifier, Known } from "./tokens.ts";
 
+export type { RedactField };
+
 export { KNOWN_TOKENS, MIN_KEY_LENGTH, REDACT_KEY_ENV } from "./tokens.ts";
 
-export type RedactField =
-  | "body"
-  | "company"
-  | "custom"
-  | "email"
-  | "linkedin"
-  | "name"
-  | "phone"
-  | "subject";
-
 export interface RedactOptions {
-  /** What to mask. Defaults to everything. */
+  /**
+   * What to mask. Defaults to `ALL_FIELDS`: everything but `title` and
+   * `location`, which stay as they are unless named here. On LinkedIn the
+   * title is the headline the prospect writes.
+   */
   readonly fields?: readonly RedactField[] | undefined;
   /**
    * `mask` replaces a value with `[redacted]`, and an address or a profile
@@ -94,7 +96,7 @@ export const ALL_FIELDS: readonly RedactField[] = [
   "subject",
 ];
 
-export const MASK = "[redacted]";
+export { MASK };
 
 /** What `redact` adds to the instance, so other plugins and tools can see what is masked. */
 export interface RedactExtension {
@@ -129,102 +131,6 @@ export interface RedactExtension {
   };
 }
 
-type Replace = (value: string | null) => string | null;
-
-const replacer = (
-  strategy: "hash" | "mask",
-  secret: string | undefined
-): Replace => {
-  const hashed =
-    secret === undefined
-      ? (value: string) => `redacted:${stableId(value).slice(0, 16)}`
-      : keyedToken(secret);
-
-  return (value) => {
-    if (value === null) {
-      return null;
-    }
-
-    return strategy === "mask" ? MASK : hashed(value);
-  };
-};
-
-interface Masks {
-  readonly has: (field: RedactField) => boolean;
-  readonly replace: Replace;
-  readonly known: Known;
-  /** What an address or a profile in an id becomes: one token per person. */
-  readonly token: (
-    kind: Identifier,
-    value: string,
-    original?: string
-  ) => string;
-  /** What an `email` or `linkedinUrl` field becomes. */
-  readonly identifier: (
-    field: Identifier,
-    value: string | null
-  ) => string | null;
-}
-
-const maskIdentifier = (
-  masks: Masks,
-  field: Identifier,
-  value: string | null
-): string | null => (masks.has(field) ? masks.identifier(field, value) : value);
-
-const masksFor = (
-  fields: ReadonlySet<RedactField>,
-  strategy: "hash" | "mask",
-  secret: string | undefined
-): Masks => {
-  const replace = replacer(strategy, secret);
-  const has = (field: RedactField): boolean => fields.has(field);
-  const known = knownTokens();
-
-  if (strategy === "hash") {
-    return {
-      has,
-      identifier: (field, value) =>
-        value === null
-          ? null
-          : known.remember(replace(value) ?? MASK, field, value),
-      known,
-      replace,
-      token: (kind, value, original = value) =>
-        known.remember(replace(value) ?? MASK, kind, original),
-    };
-  }
-
-  const keyed = keyedToken(secret);
-
-  const token = (kind: Identifier, value: string, original = value): string =>
-    known.remember(keyed(value), kind, original);
-
-  // Normalized as in an id, so the field and the ref get the same token.
-  return {
-    has,
-    identifier: (field, value) =>
-      value === null
-        ? null
-        : token(
-            field,
-            field === "email"
-              ? value.toLowerCase()
-              : (profileSlug(value) ?? value),
-            value
-          ),
-    known,
-    replace,
-    token,
-  };
-};
-
-const maskIf = (
-  masks: Masks,
-  field: RedactField,
-  value: string | null
-): string | null => (masks.has(field) ? masks.replace(value) : value);
-
 const maskCustom = (
   masks: Masks,
   custom: Readonly<Record<string, string>>
@@ -237,79 +143,6 @@ const maskCustom = (
         ])
       )
     : { ...custom };
-
-const EMAIL_IN_ID = /[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+/gu;
-
-// A profile URL is replaced whole, by its slug's token; an address is replaced
-// where it stands. Both are lowercased first, so one person gives one token.
-const maskId = (masks: Masks, id: string): string => {
-  const slug = masks.has("linkedin") ? profileSlug(id) : null;
-
-  if (slug !== null) {
-    return masks.token("linkedin", slug, id);
-  }
-
-  return masks.has("email")
-    ? id.replaceAll(EMAIL_IN_ID, (address) =>
-        masks.token("email", address.toLowerCase(), address)
-      )
-    : id;
-};
-
-const maskRef = (masks: Masks, ref: string): string => {
-  const parts = parseRef(ref);
-
-  return parts === null
-    ? maskId(masks, ref)
-    : makeRef(parts.provider, parts.workspaceId, maskId(masks, parts.sourceId));
-};
-
-const KEY_FIELDS: readonly Identifier[] = ["email", "linkedin"];
-
-// The identity plugin's `email:` and `linkedin:` keys keep their prefix.
-const maskKey = (masks: Masks, key: string): string => {
-  const field = KEY_FIELDS.find((name) => key.startsWith(`${name}:`));
-
-  return field === undefined || !masks.has(field)
-    ? key
-    : `${field}:${masks.token(field, key.slice(field.length + 1))}`;
-};
-
-const maskEach = (
-  value: Json | undefined,
-  mask: (text: string) => string
-): Json | undefined => {
-  if (isString(value)) {
-    return mask(value);
-  }
-
-  return isJsonArray(value)
-    ? value.map((item) => (isString(item) ? mask(item) : item))
-    : value;
-};
-
-type Fields = Readonly<Record<string, Json | undefined>>;
-
-/** Masks the ids, the refs and the person keys a record or an event carries. */
-const maskIdentifiers = <Item extends Fields>(
-  masks: Masks,
-  item: Item
-): Item => {
-  const changed: Record<string, Json | undefined> = {};
-
-  for (const [key, value] of Object.entries(item)) {
-    if (key === "sourceId") {
-      changed[key] = maskEach(value, (id) => maskId(masks, id));
-    } else if (key === "ref" || key.endsWith("Ref") || key.endsWith("Refs")) {
-      changed[key] = maskEach(value, (ref) => maskRef(masks, ref));
-    } else if (key === "personKey" || key === "personKeys") {
-      changed[key] = maskEach(value, (personKey) => maskKey(masks, personKey));
-    }
-  }
-
-  // SAFETY: only strings were replaced, each by a string, so the shape is the same.
-  return { ...item, ...changed } as Item;
-};
 
 const BLOCK_FIELDS = new Map<string, Identifier>([
   ["email", "email"],
@@ -359,8 +192,10 @@ const redactFields = (masks: Masks, record: OutboundRecord): OutboundRecord => {
       firstName: maskIf(masks, "name", record.firstName),
       lastName: maskIf(masks, "name", record.lastName),
       linkedinUrl: maskIdentifier(masks, "linkedin", record.linkedinUrl),
+      location: maskIf(masks, "location", record.location),
       phone: maskIf(masks, "phone", record.phone),
       raw: null,
+      title: maskIf(masks, "title", record.title),
       website: maskIf(masks, "company", record.website),
     };
   }
@@ -435,8 +270,10 @@ const maskEventField = (
 
 const EVENT_FIELDS = new Map<string, RedactField>([
   ["leadEmail", "email"],
+  ["leadLinkedinId", "linkedin"],
   ["leadName", "name"],
   ["linkedinUrl", "linkedin"],
+  ["senderEmail", "email"],
   ["subject", "subject"],
   ["text", "body"],
 ]);
@@ -452,7 +289,11 @@ const redactEventData = (
 
     if (field === undefined) {
       // An object could hold anything, so only plain values are kept.
-      result[key] = isJsonObject(value) || Array.isArray(value) ? MASK : value;
+      // An address or a profile inside any other text (a CRM reference) goes too.
+      result[key] =
+        isJsonObject(value) || Array.isArray(value)
+          ? MASK
+          : mapStrings(value, (text) => maskId(masks, text));
     } else {
       result[key] = isString(value)
         ? maskEventField(masks, field, value)
@@ -497,7 +338,10 @@ const unmaskedQuery = (
   return Object.fromEntries(
     Object.entries(fields).map(([key, value]) => [
       key,
-      maskEach(value, (text) => known.unmask(text)),
+      // A cursor holds what the vendor gave, which can be an address.
+      key === "next" && value !== undefined
+        ? mapStrings(value, (text) => known.unmask(text))
+        : maskEach(value, (text) => known.unmask(text)),
     ])
   );
 };
@@ -588,10 +432,23 @@ export const redact = (
 
       const items = output.items.map((record) => redactRecord(masks, record));
 
+      // The cursor goes back to the caller, who can read it: a vendor can
+      // page by an address, so it gets the tokens the ids get.
+      const cursor =
+        output.next === undefined
+          ? undefined
+          : mapStrings(output.next, (text) => maskId(masks, text));
+
+      const masked =
+        cursor === undefined
+          ? { ...output, items }
+          : { ...output, items, next: cursor };
+
       // Said only where a token was written, which is where it matters.
-      return note === undefined || JSON.stringify(items).match(TOKEN) === null
-        ? { ...output, items }
-        : { ...output, items, notes: [...(output.notes ?? []), note] };
+      return note === undefined ||
+        JSON.stringify([items, cursor]).match(TOKEN) === null
+        ? masked
+        : { ...masked, notes: [...(output.notes ?? []), note] };
     },
   };
 };

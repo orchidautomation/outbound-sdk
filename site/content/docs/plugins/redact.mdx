@@ -23,7 +23,7 @@ related:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `fields` | `RedactField[]` | all eight | What to mask: `"email"`, `"name"`, `"phone"`, `"company"`, `"linkedin"`, `"custom"`, `"subject"`, `"body"`. |
+| `fields` | `RedactField[]` | all eight | What to mask: `"email"`, `"name"`, `"phone"`, `"company"`, `"linkedin"`, `"custom"`, `"subject"`, `"body"`. Two more are off unless you name them: `"title"` and `"location"`. On LinkedIn the title is the headline the prospect writes, so name it when a model reads the leads: `fields: [...ALL_FIELDS, "title", "location"]`. |
 | `strategy` | `"mask" \| "hash"` | `"mask"` | `mask` replaces a value with `[redacted]`, and an email address or a LinkedIn profile with a keyed token (see [Ids and refs](#ids-and-refs)). `hash` replaces every value with `redacted:` and 16 hex characters of an HMAC-SHA-256 under the key, so the same value always gives the same token wherever the key is used. Under both, people can still be counted and joined. `hash` with no key is deprecated (see [Unkeyed hash](#unkeyed-hash)). |
 | `key` | `string` | `OUTBOUND_REDACT_KEY`, else none | A secret of at least 32 characters (`MIN_KEY_LENGTH`) that keys the tokens, under `mask` and `hash` alike, so the same person gets the same token in every instance and process given the same key. When you leave it out, `redact` reads `OUTBOUND_REDACT_KEY`, as the CLI and `outbound mcp` do. With neither, `mask` makes a random key for this plugin and `hash` is unkeyed. See [A fixed key](#a-fixed-key). |
 
@@ -45,7 +45,7 @@ The token is keyed: without the key, nobody can compute it from a guessed addres
 
 | Record | Masked, by field | Left as it is |
 | --- | --- | --- |
-| Lead | `email` (`email`), `firstName` and `lastName` (`name`), `phone` (`phone`), `company`, `website` and `companyLinkedinUrl` (`company`), `linkedinUrl` (`linkedin`), every value in `custom` (`custom`). Custom field names are kept. | `title`, `location`, `status`, `progress`, `replied`, `bounced`, `unsubscribed`, `tags`, `interest`, `interestCategory`, `engagement`, dates |
+| Lead | `email` (`email`), `firstName` and `lastName` (`name`), `phone` (`phone`), `company`, `website` and `companyLinkedinUrl` (`company`), `linkedinUrl` (`linkedin`), every value in `custom` (`custom`). Custom field names are kept. `title` and `location`, only when named in `fields`. | `title` and `location` unless named, `status`, `progress`, `replied`, `bounced`, `unsubscribed`, `tags`, `interest`, `interestCategory`, `engagement`, dates |
 | Message, reply | `subject` (`subject`), `bodyText` and `bodyHtml` (`body`) | Dates, direction, category |
 | Sender | `address` (`email`), `linkedinUrl` (`linkedin`), `name` (`name`) | Status, limits, warmup, `mailProvider`, `tags` |
 | Block list entry | `value`, when the entry is an email address or a LinkedIn profile | A blocked domain, and any other kind |
@@ -54,6 +54,10 @@ The token is keyed: without the key, nobody can compute it from a guessed addres
 | Every record | An email address (`email`) or a LinkedIn profile URL (`linkedin`) inside `ref`, `sourceId` or any field whose name ends in `Ref` or `Refs` | An id the vendor made up, such as a number or a UUID |
 
 Every record except a stats row has `raw` set to `null`, whatever `fields` says. Sequence steps are template text and are not masked.
+
+### Page cursors
+
+A vendor can page by an address: Instantly's sender list continues from `timestamp&address`. The cursor on a page is that continuation, readable by anyone who decodes it, so an address or a profile URL inside it gets the same token as an id does, and the token is put back when the cursor comes in. A cursor is therefore good only in the process that wrote the token, or under the same `key`, as for any token.
 
 ### Ids and refs
 
@@ -111,8 +115,8 @@ It adds one note to `meta.notes` when it has no key and the answer holds a token
 
 The plugin also has an `event` hook, which runs when you pass the instance's plugins to `parse()` from `outbound-sdk/webhooks` (see [webhooks](/docs/webhooks)). It sets the event's `raw` to `null` and rewrites `data`:
 
-- `leadEmail`, `leadName`, `linkedinUrl`, `subject` and `text` are masked by their field, when they are strings. A value of another type becomes `null`.
-- Any other key keeps a plain value (string, number, boolean, `null`).
+- `leadEmail` and `senderEmail` (`email`), `leadLinkedinId` and `linkedinUrl` (`linkedin`), `leadName`, `subject` and `text` are masked by their field, when they are strings. A value of another type becomes `null`. A sender's `senderEmail` gets the token the sender's `address` gets on records, and `leadLinkedinId`, the member id HeyReach sends, is as good as a profile URL, so it becomes a profile token.
+- Any other key keeps a plain value (string, number, boolean, `null`), except that an email address or a LinkedIn profile URL inside a string is replaced where it stands, so `crm-contact:p@example.com` in `externalReference` becomes `crm-contact:redacted:` and the token.
 - Any other key holding an object or an array becomes `[redacted]`, because it could hold anything.
 
 ## With other plugins
