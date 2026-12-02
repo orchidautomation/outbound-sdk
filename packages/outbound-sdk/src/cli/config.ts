@@ -5,6 +5,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import type { Adapter } from "../internal/adapter.ts";
 import type { RateLimitStore } from "../internal/engine/rate-store.ts";
 import { OutboundError } from "../internal/errors.ts";
 import {
@@ -13,10 +14,15 @@ import {
 } from "../internal/lead-fields.ts";
 import type { LeadFieldMap } from "../internal/lead-fields.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
+import { adapterFromConfig } from "../loader/adapter-config.ts";
 import { didYouMean } from "./suggest.ts";
 
 /** What a file passed to `--config` exports as its default. */
 export interface CliConfig {
+  /** One adapter for every command, instead of choosing one from the environment. */
+  readonly adapter?: Adapter | undefined;
+  /** Adapters to combine for every command, instead of choosing from the environment. */
+  readonly adapters?: readonly Adapter[] | undefined;
   /** Plugins for the instance, outermost first, as in `createOutbound`. */
   readonly plugins?: readonly OutboundPlugin[] | undefined;
   /**
@@ -55,6 +61,8 @@ const isPlugin = (value: unknown): value is OutboundPlugin =>
 
 interface ConfigModule {
   readonly default: {
+    readonly adapter?: unknown;
+    readonly adapters?: unknown;
     readonly leadFields?: unknown;
     readonly plugins?: unknown;
     readonly rateLimitStore?: unknown;
@@ -63,6 +71,8 @@ interface ConfigModule {
 
 /** Every key a config file may export, as `CliConfig` lists them. */
 const CONFIG_KEYS: readonly string[] = [
+  "adapter",
+  "adapters",
   "leadFields",
   "plugins",
   "rateLimitStore",
@@ -101,6 +111,7 @@ const isStore = (value: unknown): value is RateLimitStore =>
   typeof value.usage === "function";
 
 interface LoadedConfig {
+  readonly adapter: Adapter | undefined;
   readonly leadFields: LeadFieldMap | undefined;
   readonly plugins: readonly OutboundPlugin[];
   readonly rateLimitStore: RateLimitStore | undefined;
@@ -147,6 +158,8 @@ const loadConfig = async (file: string): Promise<LoadedConfig> => {
     );
   }
 
+  const adapter = adapterFromConfig(file, loaded.default);
+
   const plugins = loaded.default.plugins ?? [];
 
   if (!isPluginList(plugins)) {
@@ -177,7 +190,7 @@ const loadConfig = async (file: string): Promise<LoadedConfig> => {
     );
   }
 
-  return { leadFields: leadFields?.data, plugins, rateLimitStore };
+  return { adapter, leadFields: leadFields?.data, plugins, rateLimitStore };
 };
 
 const positiveInteger = (flag: string, value: string): number => {
@@ -272,13 +285,19 @@ export const setupFor = async (
   mcp: boolean,
   note: (text: string) => void
 ): Promise<{
+  adapter: Adapter | undefined;
   leadFields: LeadFieldMap | undefined;
   plugins: OutboundPlugin[];
   rateLimitStore: RateLimitStore | undefined;
 }> => {
   const loaded =
     flags.config === undefined
-      ? { leadFields: undefined, plugins: [], rateLimitStore: undefined }
+      ? {
+          adapter: undefined,
+          leadFields: undefined,
+          plugins: [],
+          rateLimitStore: undefined,
+        }
       : await loadConfig(flags.config);
 
   const configured = loaded.plugins;
@@ -324,6 +343,7 @@ export const setupFor = async (
   }
 
   return {
+    adapter: loaded.adapter,
     leadFields: loaded.leadFields,
     plugins,
     rateLimitStore: loaded.rateLimitStore,

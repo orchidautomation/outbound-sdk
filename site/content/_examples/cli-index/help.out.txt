@@ -41,7 +41,7 @@ Options:
   --compact                print JSON on one line
   --fail-on-findings       exit 4 when an answer contains findings
   --raw                    keep each record's raw vendor payload (left out by default)
-  --config <file>          load plugins from a file whose default export is defineConfig({ plugins })
+  --config <file>          load plugins and adapter(s) from a file exported with defineConfig()
   --redact                 mask personal fields (on by default for mcp)
   --no-redact              do not mask personal fields, even for mcp
   --cache <seconds>        reuse an answer for this long, within this process (for mcp; use a config-file store to persist)
