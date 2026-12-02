@@ -1,0 +1,69 @@
+packages/outbound-sdk/src/tools/people-tools.ts
+  s_4ea7b2ee83147b::t_58711179e70874 228
+  s_4ea7b2ee83147b::t_fffa4e4b2002c6 121,162-167,173,185,187,191-193,226,230
+  s_4ea7b2ee83147b::t_4455e4de4d8178 123-134,138-153,155
+  s_4ea7b2ee83147b::t_d7fff58e086e12 197-211
+  s_4ea7b2ee83147b::t_a74e46b0d4b4d4 7,195-196,212-221,223
+  s_4ea7b2ee83147b::t_a5ae99aa03134d 154
+packages/outbound-sdk/src/cards/content.ts
+  s_4ea7b2ee83147b::t_2e09661a5ff580 170-176
+packages/outbound-sdk/src/clients/index.ts
+  s_4ea7b2ee83147b::t_0935082e7a43a1 13,16
+site/test/site-truth.test.ts
+  s_4ea7b2ee83147b::t_866d6b7173764f 233-246
+packages/outbound-sdk/src/clients/plugin.ts
+  s_4ea7b2ee83147b::t_578f37f80b2aeb 24,58-81
+  s_4ea7b2ee83147b::t_ede05e9be1800b 300,328
+  s_4ea7b2ee83147b::t_0935082e7a43a1 21,54,82-83,102,104
+  s_4ea7b2ee83147b::t_57fe25bbdabb15 299,301-309,359-367,372,374-404,406-407
+  s_4ea7b2ee83147b::t_f495af8fbabc8a 324-327,329-330
+  s_4ea7b2ee83147b::t_bf0cdafac8b1a4 22
+  s_f5cd58f2f1568a::t_0adca547de5ec9 368-371,373
+  s_4ea7b2ee83147b::t_bb288aaaad59cf 295-296,322
+packages/outbound-sdk/test/cards/render.test.ts
+  s_4ea7b2ee83147b::t_874c06a5186cff 126,140-147,155
+  s_4ea7b2ee83147b::t_e5f8858dba5a4e 139
+  s_4ea7b2ee83147b::t_b9639be8d4bd86 127-128,137-138,148-154,156-158
+  s_4ea7b2ee83147b::t_a5ae99aa03134d 133,135
+  s_4ea7b2ee83147b::t_4a39dcdea6ca46 129-131,134,136
+site/content/docs/guides/run-many-clients.mdx
+  s_4ea7b2ee83147b::t_866d6b7173764f 151,158
+site/content/docs/tools/index.mdx
+  s_4ea7b2ee83147b::t_84b232da5f329a 18
+  s_4ea7b2ee83147b::t_866d6b7173764f 56
+site/content/docs/plugins/clients.mdx
+  s_4ea7b2ee83147b::t_866d6b7173764f 52,57
+packages/outbound-sdk/test/plugins-people.test.ts
+  s_4ea7b2ee83147b::t_a5ae99aa03134d 691,695
+  s_4ea7b2ee83147b::t_86e4f2d88e7800 692-694
+  s_4ea7b2ee83147b::t_874c06a5186cff 653-656,658-668
+  s_4ea7b2ee83147b::t_d7fff58e086e12 643
+  s_4ea7b2ee83147b::t_252e2b0984d620 610,690
+  s_4ea7b2ee83147b::t_6e539437ffdfe7 14,17,584,613-642,644-652,670-689
+  s_4ea7b2ee83147b::t_9b26b5f6a41990 657
+  s_4ea7b2ee83147b::t_1cf38ca9b35a54 585-609,611-612
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c0e385213e8777ac3eecaaf539888c763274c01e",
+  "prompts": {},
+  "sessions": {
+    "s_4ea7b2ee83147b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a237b8-9ed6-74f1-b026-a1ea6e5713c2",
+        "model": "gpt-6-luna"
+      },
+      "human_author": null
+    },
+    "s_f5cd58f2f1568a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c52a456-b7be-4477-a33c-e4a7389e7067",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
