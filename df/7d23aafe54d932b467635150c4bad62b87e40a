@@ -1,0 +1,9 @@
+packages/outbound-sdk/test/cli-install.test.ts
+  ai_agent 11,36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "df7d23aafe54d932b467635150c4bad62b87e40a",
+  "prompts": {}
+}
