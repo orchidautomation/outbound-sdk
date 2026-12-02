@@ -1,0 +1,66 @@
+site/content/docs/cli/commands.mdx
+  s_148cb72ee119c4::t_e4ec208d715de9 166
+examples/motherduck-data-dive/sql/models.sql
+  s_148cb72ee119c4::t_9f539d7a5453d5 40-49,73-88,104,110-114,140-147
+  s_148cb72ee119c4::t_a30f4c9d078fde 2-3
+skills/test/skills.test.ts
+  s_148cb72ee119c4::t_aa5ac6d911ffb8 443-444,464
+  s_148cb72ee119c4::t_bd50cb0c385e09 452-455,474
+  s_148cb72ee119c4::t_63e65c239fc8ed 27,434-442,445-451,456-462,465-473,475-483
+  s_148cb72ee119c4::t_b9c033ee58a461 463
+examples/motherduck-data-dive/README.md
+  s_148cb72ee119c4::t_9f539d7a5453d5 51
+README.md
+  s_148cb72ee119c4::t_e4ec208d715de9 23
+site/content/docs/index.mdx
+  s_148cb72ee119c4::t_e4ec208d715de9 3,41
+site/content/docs/insights/index.mdx
+  s_148cb72ee119c4::t_e4ec208d715de9 3
+examples/eve-outbound-desk/README.md
+  s_148cb72ee119c4::t_ca5221f0f4a99a 122
+  s_148cb72ee119c4::t_7fdd63f7f4a03a 56
+packages/outbound-sdk/README.md
+  s_148cb72ee119c4::t_e4ec208d715de9 85
+site/test/motherduck-example.test.ts
+  s_148cb72ee119c4::t_63e65c239fc8ed 1-80,82-92,94-100,102-114,116-123
+  s_148cb72ee119c4::t_bd50cb0c385e09 81,93,101,115
+examples/eve-outbound-desk/agent/lib/outbound.ts
+  s_148cb72ee119c4::t_ca5221f0f4a99a 78
+.changeset/twenty-aliens-like.md
+  s_148cb72ee119c4::t_8bd66b3ce0c746 1-5
+site/content/_examples/agent-tools/outbound.ts
+  s_148cb72ee119c4::t_e4ec208d715de9 15
+site/test/site-truth.test.ts
+  s_148cb72ee119c4::t_4f5ac9cfba0fee 220,263
+  s_148cb72ee119c4::t_63e65c239fc8ed 9,19,41-51,182-184,186-194,196-204,210-219,221-234,236-241,243-254,256,258-262,273-280,282-296
+  s_148cb72ee119c4::t_abf5055831649b 205,209
+  s_148cb72ee119c4::t_24bd155a6e8050 264-272
+  s_148cb72ee119c4::t_cb39d86b88d853 185,195,206-208
+  s_148cb72ee119c4::t_bd50cb0c385e09 10-17,235,242,255,257,281
+skills/outbound-sdk-setup/SKILL.md
+  s_148cb72ee119c4::t_e4ec208d715de9 72
+site/content/docs/guides/mcp-server.mdx
+  s_148cb72ee119c4::t_e4ec208d715de9 42
+skills/outbound-sdk-answering/SKILL.md
+  s_148cb72ee119c4::t_57a7e06e8ca1f0 3,8,13,39,55
+examples/eve-outbound-desk/agent/instructions.md
+  s_148cb72ee119c4::t_ca5221f0f4a99a 26,28,34
+examples/eve-outbound-desk/agent/skills/weekly-client-report/SKILL.md
+  s_148cb72ee119c4::t_ca5221f0f4a99a 11,36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7fef11ab6d6f8dbfd5e1f10823c630f98b7b223f",
+  "prompts": {},
+  "sessions": {
+    "s_148cb72ee119c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2350b-a8f4-7280-97e1-64ca1fa371af",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
