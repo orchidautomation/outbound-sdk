@@ -148,12 +148,12 @@ To get a capability back, scope to one member. A label that is on one adapter do
 | A label no adapter carries | `NotFound`, from `workspace(id)` itself | Check the label against `outbound.workspaces`. |
 | Two adapters with the same provider and label | `Invalid`, when `combine` is called | Give each its own `workspaceId`. |
 | A capability one member lacks | `Unsupported`, before any request | Scope to a member that has it. |
-| One member's key is rejected | The whole combined read fails with that member's error. No partial answer is returned. | Read per workspace and catch per client, so one bad key costs one client. |
+| One member's key is rejected during a rollup | By default the rollup fails with that member's error. With `partial: true`, successful workspaces are returned and failures are listed. | Pass `partial: true` to `clients.stats()` or `compare_clients` when you can use an incomplete rollup. |
 
 ## Limits
 
 - A combined instance cannot be nested inside another.
 - Rows from different members are never merged. The same person in two tools is two leads; the `identity` plugin links them without merging.
 - `clients.stats()` reads every campaign's stats, a few campaigns at a time. On many clients it is the most expensive call on this page.
-- One failing member fails a combined read. There is no partial result.
+- By default, one failing member fails a combined rollup. Pass `partial: true` to `clients.stats()` or `compare_clients` to keep successful workspaces; the result lists failures and sets `meta.complete` to `false`.
 - The numbers are only as good as each vendor's. The combined instance's maturity is that of its least verified member.

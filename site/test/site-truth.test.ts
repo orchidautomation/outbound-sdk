@@ -230,6 +230,20 @@ test("MCP tool counts match the current recorded memory server list", () => {
   }
 });
 
+test("the run-many-clients guide explains the rollup default and opt-in", () => {
+  const guide = read("site/content/docs/guides/run-many-clients.mdx");
+
+  assert.match(
+    guide,
+    /By default, one failing member fails a combined rollup/u
+  );
+  assert.match(
+    guide,
+    /Pass `partial: true` to `clients\.stats\(\)` or `compare_clients`/u
+  );
+  assert.match(guide, /lists failures and sets `meta\.complete` to `false`/u);
+});
+
 test("Eve guidance matches the actual memory tool result fields", async () => {
   const outbound = createOutbound({ adapter: memory({ data: demoData() }) });
 

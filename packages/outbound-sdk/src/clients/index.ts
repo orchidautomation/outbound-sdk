@@ -10,8 +10,10 @@ export { UNASSIGNED, clients } from "./plugin.ts";
 
 export type {
   ClientRule,
+  ClientStatsFailure,
   ClientStats,
   ClientStatsOptions,
+  ClientStatsPartialRead,
   ClientStatsRead,
   ClientsExtension,
   ClientsOptions,
