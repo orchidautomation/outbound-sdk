@@ -1,10 +1,14 @@
 // outbound-sdk/cli: the `outbound` command and the local MCP server.
 
+import path from "node:path";
+
 import type { Adapter } from "../internal/adapter.ts";
+import { readEnv } from "../internal/env.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { createOutbound } from "../internal/outbound/create.ts";
 import type { OutboundOptions } from "../internal/outbound/outbound.ts";
 import { fromEnv } from "../loader/index.ts";
+import { PROVIDER_ENV } from "../providers/index.ts";
 import { parse } from "./args.ts";
 import { COMMANDS } from "./commands.ts";
 import { insightToolCaps, setupFor } from "./config.ts";
@@ -40,6 +44,34 @@ export type { ThrottleMonitor, ThrottleTotal } from "./progress.ts";
 export type { NpmRunner } from "./update.ts";
 
 export type { StdioOptions } from "./stdio.ts";
+
+const checkConfiguredAdapterSelection = (
+  configuredAdapter: Adapter | undefined,
+  flags: {
+    readonly config?: string | undefined;
+    readonly provider?: string | undefined;
+  },
+  note: (text: string) => void
+): void => {
+  if (configuredAdapter === undefined) {
+    return;
+  }
+
+  const file = path.basename(flags.config ?? "outbound.config");
+
+  if (flags.provider !== undefined) {
+    throw new OutboundError(
+      "Invalid",
+      `--provider cannot be combined with a config that sets adapter or adapters (${file}); remove one of them`
+    );
+  }
+
+  if (readEnv(PROVIDER_ENV) !== undefined) {
+    note(
+      `${PROVIDER_ENV} is ignored because the config file ${file} sets adapter or adapters.`
+    );
+  }
+};
 
 export interface CliIo {
   readonly stdout: (text: string) => void;
@@ -105,6 +137,8 @@ export const run = async (
       plugins,
       rateLimitStore,
     } = await setupFor(values, command === undefined, io.stderr);
+
+    checkConfiguredAdapterSelection(configuredAdapter, values, io.stderr);
 
     const adapter =
       io.adapter ??

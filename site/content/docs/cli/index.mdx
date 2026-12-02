@@ -72,7 +72,7 @@ A command runs with one [plugin](/docs/plugins) by default, [identity](/docs/plu
 
 [The MCP server page](/docs/cli/mcp#plugins) has a run of each, the order the plugins are placed in, and what a config file may hold. How far each real adapter has been checked is on [what is verified](/docs/status).
 
-A config file may choose one `adapter` or an `adapters` list instead of the environment. The list is read as one combined instance: every record keeps its provider and workspace ref, and a command or MCP server can read across all of them. Set a distinct `workspaceId` for each account on the same provider. `--provider` applies when the CLI builds adapters from the environment.
+A config file may choose one `adapter` or an `adapters` list instead of the environment. The list is read as one combined instance: every record keeps its provider and workspace ref, and a command or MCP server can read across all of them. Set a distinct `workspaceId` for each account on the same provider. `--provider` cannot be combined with a configured adapter and is refused with `Invalid`. If `OUTBOUND_SDK_PROVIDER` is set, it is ignored and one note is printed to stderr.
 
 `help` and `providers` need no adapter and work with nothing set.
 

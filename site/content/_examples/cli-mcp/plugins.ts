@@ -31,10 +31,11 @@ interface Answer {
 
 const mcp = async (...flags: string[]): Promise<void> => {
   const lines: string[] = [];
+  const notes: string[] = [];
 
   await run(["mcp", ...flags], {
     stderr: (text) => {
-      lines.push(text);
+      notes.push(text);
     },
     stdin: () => session,
     stdout: (text) => {
@@ -62,6 +63,11 @@ const mcp = async (...flags: string[]): Promise<void> => {
   console.log(
     `  reply text:   ${reply?.ok === true ? "returned" : `refused (${reply?.error?.message})`}`
   );
+
+  for (const note of notes) {
+    console.log(`  stderr:       ${note.trim()}`);
+  }
+
   console.log("");
 };
 

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import process from "node:process";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
@@ -145,7 +147,7 @@ test("the CLI and MCP runner read every configured adapter", async () => {
   const file = await configFile(MULTIPLE);
   const expected = ["instantly:acme:c1", "heyreach:globex:c2"];
 
-  const cli = await campaignsCommand(file, ["--provider", "emailbison"]);
+  const cli = await campaignsCommand(file);
   assert.equal(cli.code, 0);
   assert.deepEqual(refsFrom(cli.out), expected);
 
@@ -201,6 +203,106 @@ test("the CLI and MCP runner read every configured adapter", async () => {
     expected,
     JSON.stringify(out)
   );
+});
+
+test("--provider is refused with configured adapters for CLI and MCP", async () => {
+  for (const selection of [SINGLE, MULTIPLE]) {
+    const file = await configFile(selection);
+    const cli = await campaignsCommand(file, ["--provider", "emailbison"]);
+
+    const cliFailure = JSON.parse(cli.out) as {
+      error: { code: string; message: string };
+    };
+
+    assert.equal(cli.code, 1);
+    assert.equal(cliFailure.error.code, "Invalid");
+    assert.match(
+      cliFailure.error.message,
+      /--provider cannot be combined with a config that sets adapter or adapters \(outbound\.config\.mjs\); remove one of them/u
+    );
+
+    const out: string[] = [];
+    const err: string[] = [];
+    let stdinOpened = false;
+
+    const code = await run(
+      ["mcp", "--config", file, "--provider", "emailbison", "--compact"],
+      {
+        stderr: (text) => err.push(text),
+        stdin: () => {
+          stdinOpened = true;
+
+          return [];
+        },
+        stdout: (text) => out.push(text),
+      }
+    );
+
+    assert.equal(code, 1);
+    assert.equal(stdinOpened, false);
+    assert.deepEqual(out, []);
+    assert.match(err.join(""), /Invalid: --provider cannot be combined/u);
+    assert.match(
+      err.join(""),
+      /\(outbound\.config\.mjs\); remove one of them/u
+    );
+  }
+});
+
+test("configured adapters ignore OUTBOUND_SDK_PROVIDER with one stderr note", async () => {
+  const file = await configFile(MULTIPLE);
+
+  const source = `
+    import { run } from ${JSON.stringify(CLI_SOURCE)};
+
+    const answers = [];
+    const commands = JSON.parse(process.env.OUTBOUND_TEST_COMMANDS ?? "[]");
+    for (const argv of commands) {
+      const out = [];
+      const err = [];
+      const code = await run(argv, {
+        stderr: (text) => err.push(text),
+        stdin: () => [JSON.stringify({ id: 1, jsonrpc: "2.0", method: "initialize" })],
+        stdout: (text) => out.push(text),
+      });
+      answers.push({ code, err: err.join(""), out });
+    }
+
+    process.stdout.write(JSON.stringify(answers));
+  `;
+
+  const child = spawnSync(
+    process.execPath,
+    ["--input-type=module", "-e", source],
+    {
+      encoding: "utf-8",
+      env: {
+        ...process.env,
+        OUTBOUND_SDK_PROVIDER: "emailbison",
+        OUTBOUND_TEST_COMMANDS: JSON.stringify([
+          ["campaigns", "--config", file, "--compact"],
+          ["mcp", "--config", file],
+        ]),
+      },
+    }
+  );
+
+  const results = JSON.parse(child.stdout) as {
+    code: number;
+    err: string;
+    out: string[];
+  }[];
+
+  assert.equal(child.status, 0, child.stderr);
+  assert.equal(results.length, 2);
+
+  for (const result of results) {
+    assert.equal(result.code, 0);
+    assert.equal(
+      result.err.match(/OUTBOUND_SDK_PROVIDER is ignored/gu)?.length,
+      1
+    );
+  }
 });
 
 test("a config that exports both adapter keys is refused as Invalid", async () => {

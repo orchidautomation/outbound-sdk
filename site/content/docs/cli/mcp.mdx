@@ -81,7 +81,7 @@ The server's `instructions` end with the plugins that are on, so a model can tel
 
 ### A config file
 
-For any other plugin, or for a plugin's options, pass `--config` with the path to a file exported with `defineConfig` from `outbound-sdk/cli`. It returns what it is given, so an editor can check the shape. The file may select one `adapter` or an `adapters` list as well; when it does, that selection replaces environment-based adapter discovery. Do not set both keys.
+For any other plugin, or for a plugin's options, pass `--config` with the path to a file exported with `defineConfig` from `outbound-sdk/cli`. It returns what it is given, so an editor can check the shape. The file may select one `adapter` or an `adapters` list as well; when it does, that selection replaces environment-based adapter discovery. `--provider` cannot be combined with that selection and is refused with `Invalid`. If `OUTBOUND_SDK_PROVIDER` is set, it is ignored and one note is printed to stderr. Do not set both config keys.
 
 <include meta='title="outbound.config.ts"'>
   ../../_examples/cli-mcp/outbound.config.ts
