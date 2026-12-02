@@ -160,6 +160,31 @@ const noteHeaders = async (
   }
 };
 
+// Errors of calls that stopped retrying because the next try would pass the deadline.
+const PASSED_DEADLINE = new WeakSet<OutboundError>();
+
+/**
+ * `true` for an error of a call its deadline stopped: a wait for the rate
+ * budget, or a retry, that would have passed it.
+ */
+export const stoppedByDeadline = (error: unknown): error is OutboundError =>
+  OutboundError.is(error) &&
+  (PASSED_DEADLINE.has(error) ||
+    (error.code === "RateLimited" && error.limit === "deadline"));
+
+const exhausted = (error: OutboundError, timedOut: boolean): OutboundError =>
+  timedOut
+    ? new OutboundError(error.code, error.message, {
+        cause: error.cause,
+        limit: error.limit,
+        permanent: error.permanent,
+        provider: error.provider,
+        retryAfterMs: error.retryAfterMs,
+        status: error.status,
+        timedOut: true,
+      })
+    : error;
+
 const failureFor = async (
   response: Response,
   body: Json,
@@ -183,17 +208,10 @@ const failureFor = async (
       deadlineAt !== undefined && now + retryAfterMs > deadlineAt;
 
     if (waitPassesDeadline) {
-      if (response.status === 429) {
-        await budget.rateLimited(
-          spec.lane ?? DEFAULT_LANE,
-          MAX_RETRY_AFTER_MS,
-          now
-        );
+      const stopped = exhausted(error, true);
+      PASSED_DEADLINE.add(stopped);
 
-        return { error, kind: "retry", vendorWaitMs: retryAfterMs };
-      }
-
-      return { error, kind: "retry", retryAfterMs };
+      throw stopped;
     }
 
     throw new OutboundError(
@@ -322,31 +340,6 @@ const assertRequestBudget = (environment: RequestEnvironment): void => {
     );
   }
 };
-
-// Errors of calls that stopped retrying because the next try would pass the deadline.
-const PASSED_DEADLINE = new WeakSet<OutboundError>();
-
-/**
- * `true` for an error of a call its deadline stopped: a wait for the rate
- * budget, or a retry, that would have passed it.
- */
-export const stoppedByDeadline = (error: unknown): error is OutboundError =>
-  OutboundError.is(error) &&
-  (PASSED_DEADLINE.has(error) ||
-    (error.code === "RateLimited" && error.limit === "deadline"));
-
-const exhausted = (error: OutboundError, timedOut: boolean): OutboundError =>
-  timedOut
-    ? new OutboundError(error.code, error.message, {
-        cause: error.cause,
-        limit: error.limit,
-        permanent: error.permanent,
-        provider: error.provider,
-        retryAfterMs: error.retryAfterMs,
-        status: error.status,
-        timedOut: true,
-      })
-    : error;
 
 /** Sends one request, retrying what is safe to retry. */
 export const execute = async (

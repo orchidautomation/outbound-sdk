@@ -77,7 +77,7 @@ The wait before retry number _n_ is a random time between 0 and the smaller of 6
 
 So four retries add at most 15 seconds of waiting, and half that on average.
 
-When the vendor says how long to wait, with a `Retry-After` header or a field in its response body, the SDK honors waits up to 60 seconds. A longer value fails immediately with `RateLimited`, `retryAfterMs` set to the vendor's full wait, and a message that names it; it is not slept and does not pause a shared lane. The 429 in the output above asked for 20 seconds and got it each time. A 429 also slows the instance down for a while afterwards: see [rate limits](/docs/rate-limits).
+When the vendor says how long to wait, with a `Retry-After` header or a field in its response body, the SDK honors waits up to 60 seconds. A longer value is never slept: if no earlier deadline stops the call, it fails immediately with `RateLimited`, `retryAfterMs` set to the vendor's full wait, and a message that names it; it does not pause a shared lane. If the call's deadline is sooner, the deadline takes precedence and paginated reads can return what they already read. The long wait is not written into a shared lane pause in either case. The 429 in the output above asked for 20 seconds and got it each time. A 429 also slows the instance down for a while afterwards: see [rate limits](/docs/rate-limits).
 
 ## The five options
 
