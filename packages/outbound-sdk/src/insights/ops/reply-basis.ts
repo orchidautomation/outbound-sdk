@@ -28,14 +28,6 @@ export const replyBasisAcross = (rows: readonly BasisCounts[]): ReplyBasis =>
     ? "sent"
     : "contacted";
 
-/**
- * What a rate over several rows divides replies by when the range is bounded
- * by `from` or `to`: messages sent when every row reports them, the rule
- * `periodBasis` uses. Replies in a window also answer leads first contacted
- * before it, so the window's leads contacted can be far fewer than its
- * replies and a rate per lead can pass 100%. Without a range, or when a row
- * reports no sends, it is `replyBasisAcross`.
- */
 /** Whether `from` or `to` bounds the range. */
 export const isRanged = (range: {
   readonly from?: string | null;
@@ -44,6 +36,14 @@ export const isRanged = (range: {
   (range.from !== undefined && range.from !== null) ||
   (range.to !== undefined && range.to !== null);
 
+/**
+ * What a rate over several rows divides replies by when the range is bounded
+ * by `from` or `to`: messages sent when every row reports them, the rule
+ * `periodBasis` uses. Replies in a window also answer leads first contacted
+ * before it, so the window's leads contacted can be far fewer than its
+ * replies and a rate per lead can pass 100%. Without a range, or when a row
+ * reports no sends, it is `replyBasisAcross`.
+ */
 export const rangeBasisAcross = (
   rows: readonly BasisCounts[],
   range: {
