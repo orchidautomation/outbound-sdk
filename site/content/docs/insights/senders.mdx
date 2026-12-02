@@ -221,7 +221,7 @@ The built-in rules name Mimecast, Proofpoint, Microsoft 365, Google, Barracuda, 
 
 `classify(data)` returns:
 
-- `gateways`: one row per gateway, worst bounce rate first, each with `gateway`, `domains`, `leads`, `bounced`, `rate`, and `low` and `high`, the 95% Wilson interval. It covers every domain in the answer, `tooFew` included, so a row with few leads has a wide interval.
+- `gateways`: one row per gateway, worst first, each with `gateway`, `domains`, `leads`, `bounced`, `rate`, and `low` and `high`, the 95% Wilson interval. It covers every domain in the answer, `tooFew` included. Gateways with at least the answer's `minLeads` leads (20 if it has none) come first, sorted by `low`, then `rate`, then `leads`; smaller gateways follow in the same order, and a gateway with no rate is last. So 1 of 1 bounced does not outrank 40 of 200.
 - `domains`: each domain with its `gateway`, its raw `mxHosts` and its counts, so you can reclassify `other` by hand.
 - `notes`: how many lookups failed.
 

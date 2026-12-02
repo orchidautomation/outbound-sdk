@@ -1,4 +1,4 @@
 Mimecast: 80 of 100 bounced (0.8), 95% interval 0.7112 to 0.8666, 1 domain(s)
-other: 3 of 6 bounced (0.5), 95% interval 0.1876 to 0.8124, 1 domain(s)
 Microsoft 365: 1 of 100 bounced (0.01), 95% interval 0.0018 to 0.0545, 1 domain(s)
+other: 3 of 6 bounced (0.5), 95% interval 0.1876 to 0.8124, 1 domain(s)
 other: tiny.example.com -> mail.tiny.example.com

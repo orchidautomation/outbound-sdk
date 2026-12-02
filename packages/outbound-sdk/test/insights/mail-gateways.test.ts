@@ -14,7 +14,7 @@ const row = (domain: string, leads = 1, bounced = 0): RecipientDomain => ({
   high: null,
   leads,
   low: null,
-  rate: bounced / leads,
+  rate: leads === 0 ? null : bounced / leads,
 });
 
 const report = (...domains: RecipientDomain[]) => ({ domains, tooFew: [] });
@@ -270,4 +270,53 @@ test("a stored entry that is not a list of MX records is looked up again and ove
     // The first run and the one that found the bad entry; the third was served.
     assert.equal(fake.asked.length, 2, note);
   }
+});
+
+test("gateways with enough leads rank by interval low, ahead of smaller ones", async () => {
+  const fake = dns({
+    "one.example": [mx("aspmx.l.google.com")],
+    "some.example": [mx("us-smtp-inbound-1.mimecast.com")],
+  });
+
+  const input = [row("one.example", 1, 1), row("some.example", 200, 40)];
+
+  const order = async (minLeads?: number) => {
+    const { gateways } = await mailGateways(fake).classify({
+      domains: input,
+      minLeads,
+      tooFew: [],
+    });
+
+    return gateways.map((each) => each.gateway);
+  };
+
+  // 20 leads is the insight's default.
+  assert.deepEqual(await order(), ["Mimecast", "Google"]);
+  // With both large enough, `low` decides: 0.2065 for 1 of 1, 0.1505 for 40 of 200.
+  assert.deepEqual(await order(1), ["Google", "Mimecast"]);
+});
+
+test("among large gateways the higher low wins over the higher rate, and no rate is last", async () => {
+  const fake = dns({
+    "few.example": [mx("aspmx.l.google.com")],
+    "many.example": [mx("us-smtp-inbound-1.mimecast.com")],
+    "none.example": [mx("mx1.acme.iphmx.com")],
+    "small.example": [mx("mail.small.example")],
+  });
+
+  const { gateways } = await mailGateways(fake).classify({
+    domains: [
+      row("none.example", 0, 0),
+      row("small.example", 19, 19),
+      // 0.6 with low 0.3866, against 0.55 with low 0.4808.
+      row("few.example", 20, 12),
+      row("many.example", 200, 110),
+    ],
+    tooFew: [],
+  });
+
+  assert.deepEqual(
+    gateways.map((each) => each.gateway),
+    ["Mimecast", "Google", "other", "Cisco IronPort"]
+  );
 });

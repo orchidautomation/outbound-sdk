@@ -9,6 +9,7 @@ import { memoryCacheStore } from "../../internal/cache-store.ts";
 import type { CacheEntry, CacheStore } from "../../internal/cache-store.ts";
 import { plural } from "../../internal/numbers.ts";
 import { stableId } from "../../internal/sha256.ts";
+import { DEFAULT_MIN_LEADS } from "../senders/bounces-by-recipient-domain.ts";
 import type {
   RecipientBounces,
   RecipientDomain,
@@ -64,7 +65,11 @@ export interface GatewayRollup {
 }
 
 export interface MailGatewayReport {
-  /** One row per gateway, worst bounce rate first. */
+  /**
+   * One row per gateway, worst first. Gateways with at least `minLeads` leads
+   * come first, ordered by `low`, then `rate`, then `leads`; smaller ones
+   * follow in the same order; those with no rate are last.
+   */
   readonly gateways: readonly GatewayRollup[];
   /** Every domain of the report that was given, in its order: judged domains, then those with too few leads. */
   readonly domains: readonly GatewayDomain[];
@@ -74,7 +79,9 @@ export interface MailGatewayReport {
 export interface MailGateways {
   /** Looks up each recipient domain of a `bouncesByRecipientDomain` answer and rolls the results up per gateway. */
   readonly classify: (
-    report: Pick<RecipientBounces, "domains" | "tooFew">
+    report: Pick<RecipientBounces, "domains" | "tooFew"> & {
+      readonly minLeads?: number | undefined;
+    }
   ) => Promise<MailGatewayReport>;
 }
 
@@ -208,7 +215,19 @@ const classifyDomain = async (
   };
 };
 
-const rollUp = (domains: readonly GatewayDomain[]): GatewayRollup[] => {
+/** 0: enough leads to judge. 1: too few. 2: no rate at all. */
+const standing = (row: GatewayRollup, minLeads: number): number => {
+  if (row.rate === null) {
+    return 2;
+  }
+
+  return row.leads >= minLeads ? 0 : 1;
+};
+
+const rollUp = (
+  domains: readonly GatewayDomain[],
+  minLeads: number
+): GatewayRollup[] => {
   const behind = new Map<string, GatewayDomain[]>();
 
   for (const row of domains) {
@@ -233,6 +252,8 @@ const rollUp = (domains: readonly GatewayDomain[]): GatewayRollup[] => {
     })
     .toSorted(
       (left, right) =>
+        standing(left, minLeads) - standing(right, minLeads) ||
+        (right.low ?? -1) - (left.low ?? -1) ||
         (right.rate ?? -1) - (left.rate ?? -1) ||
         right.leads - left.leads ||
         left.gateway.localeCompare(right.gateway)
@@ -271,7 +292,7 @@ export const mailGateways = (options: MailGatewayOptions): MailGateways => {
 
       return {
         domains,
-        gateways: rollUp(domains),
+        gateways: rollUp(domains, report.minLeads ?? DEFAULT_MIN_LEADS),
         notes:
           failed === 0
             ? []
