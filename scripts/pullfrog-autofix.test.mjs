@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import {
   boundaryFiles,
+  builtInBoundary,
   checkedWorkflows,
   decide,
   dispatchPayload,
@@ -12,6 +13,7 @@ import {
   labels,
   maxAutofixRuns,
   pullNumberFromTitle,
+  securityBoundary,
   summarizeRuns,
   uncheckedWorkflows,
 } from "./pullfrog-autofix.mjs";
@@ -31,7 +33,10 @@ const ready = {
   boundary: [],
 };
 
-test("finds trust-boundary files and ignores look-alikes", () => {
+// This repository's agent.yaml, as the decide job reads it from main.
+const boundary = securityBoundary(readFileSync("agent.yaml", "utf-8"));
+
+test("finds trust-boundary files from agent.yaml and ignores look-alikes", () => {
   const files = [
     "packages/outbound-sdk/src/internal/engine/request.ts",
     "packages/outbound-sdk/src/internal/redact.ts",
@@ -55,7 +60,24 @@ test("finds trust-boundary files and ignores look-alikes", () => {
     "scripts/check-changed.mjs",
   ];
 
-  assert.deepEqual(boundaryFiles(files), files.slice(0, 12));
+  assert.deepEqual(boundaryFiles(files, boundary), files.slice(0, 12));
+});
+
+test("keeps the built-in boundary without risk.security and rejects a bad list", () => {
+  const files = [".github/workflows/ci.yml", "AGENTS.md", "package.json"];
+
+  assert.deepEqual(
+    builtInBoundary,
+    securityBoundary("schema: orchid.agent/v2\n")
+  );
+  assert.deepEqual(
+    boundaryFiles(files, securityBoundary("schema: orchid.agent/v2\n")),
+    [".github/workflows/ci.yml", "AGENTS.md"]
+  );
+  assert.throws(
+    () => securityBoundary("risk:\n  security: auth/**\n"),
+    /risk\.security/u
+  );
 });
 
 test("reads the pull request number from a Pullfrog run title", () => {

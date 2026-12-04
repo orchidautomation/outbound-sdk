@@ -7,37 +7,36 @@ import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Paths whose change needs a dedicated security review: where vendor API keys
-// travel (the request engine, credentials, redaction), webhook signature
-// checks, what the CLI writes into a user's agent configuration or serves over
-// HTTP, the published package's manifest, the gate scripts, and the
-// instructions and CI that grant agents their permissions. agent.yaml has no
-// risk.security field yet, so this list is that field (ORCHID-388).
-export const securityBoundary = [
-  "packages/outbound-sdk/src/internal/engine/**",
-  "packages/outbound-sdk/src/internal/credential.ts",
-  "packages/outbound-sdk/src/internal/env.ts",
-  "packages/outbound-sdk/src/internal/redact*.ts",
-  "packages/outbound-sdk/src/redact/**",
-  "packages/outbound-sdk/src/webhooks/**",
-  "packages/outbound-sdk/src/*/webhooks.ts",
-  "packages/outbound-sdk/src/*/hmac.ts",
-  "packages/outbound-sdk/src/cli/install*.ts",
-  "packages/outbound-sdk/src/cli/serve.ts",
-  "packages/outbound-sdk/package.json",
-  "package.json",
-  "scripts/check-drift-scope.mjs",
-  "scripts/main-current.mjs",
-  "scripts/pullfrog-autofix.mjs",
-  "scripts/update-branch.mjs",
-  ".github/**",
-  ".claude-plugin/**",
+import { parseAgentYaml } from "./agent-yaml.mjs";
+
+// Paths whose change needs a dedicated security review: agent.yaml's
+// `risk.security` (where vendor API keys travel, webhook signature checks,
+// what the CLI writes or serves, the package manifests, the gate scripts),
+// plus the instructions and CI that grant agents their permissions, which every
+// repository shares. The decide job reads agent.yaml from the default branch,
+// so a pull request cannot shrink its own boundary.
+export const builtInBoundary = [
+  ".github/workflows/**",
   "**/AGENTS.md",
   "**/CLAUDE.md",
   ".claude/**",
   ".agents/**",
   "agent.yaml",
 ];
+
+export const securityBoundary = (agentYaml) => {
+  const security = parseAgentYaml(agentYaml)?.risk?.security ?? [];
+
+  if (
+    !Array.isArray(security) ||
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- this parses agent.yaml, the I/O boundary
+    security.some((glob) => typeof glob !== "string" || !glob.trim())
+  ) {
+    throw new Error("agent.yaml risk.security: expected a list of globs");
+  }
+
+  return [...builtInBoundary, ...security];
+};
 
 // After this many autofix runs on one pull request (a security review and up to
 // three fixes), stop and ask a person. Each
@@ -162,12 +161,11 @@ const globToRegExp = (glob) => {
   return new RegExp(`^${source}$`, "u");
 };
 
-const boundaryPatterns = securityBoundary.map(globToRegExp);
+export const boundaryFiles = (files, boundary) => {
+  const patterns = boundary.map(globToRegExp);
 
-export const boundaryFiles = (files) =>
-  files.filter((file) =>
-    boundaryPatterns.some((pattern) => pattern.test(file))
-  );
+  return files.filter((file) => patterns.some((pattern) => pattern.test(file)));
+};
 
 // Pullfrog names its runs "Review #656 [x]", "Fix CI on #649 [y]" and so on.
 export const pullNumberFromTitle = (title) => {
@@ -386,7 +384,10 @@ const gatherState = (repo, number, trigger) => {
         isPullfrog(thread.comments.nodes[0]?.author?.login)
     ).length,
     autofixRuns,
-    boundary: boundaryFiles(files),
+    boundary: boundaryFiles(
+      files,
+      securityBoundary(readFileSync("agent.yaml", "utf-8"))
+    ),
   };
 };
 
