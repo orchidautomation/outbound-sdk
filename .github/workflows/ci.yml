@@ -1,7 +1,21 @@
 name: CI
 
-# pull_request: every check, on ready pull requests only. Drafts run nothing.
-# push (main), schedule and workflow_dispatch: every check.
+# What runs, by event:
+#   pull_request (ready) - every check below, then `validate`, the one required
+#                          check (agent.yaml merge.requiredChecks and branch
+#                          protection). Drafts run nothing, so GitHub allocates
+#                          no runner for them.
+#   push (main), schedule and workflow_dispatch: every check and `validate`.
+#   workflow_call        - draft-checks.yml runs these jobs for a draft that
+#                          has the `ci:affected` label, under its own check
+#                          names, so a draft never reports `validate`.
+#
+# This workflow does not trigger on `labeled`: GitHub counts a skipped job as
+# passing, so a label event that skipped `validate` would hide a red result.
+#
+# Runner: every job runs on the VERIFY_RUNNER repository variable, or on `jog`
+# when it is unset. Set the variable to another label (for example
+# ubuntu-latest) to move all verification at once.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -10,18 +24,20 @@ on:
   schedule:
     - cron: "0 8 * * *"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  # Every push to main runs on its own, so each merge gets its own verdict.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,8 +61,8 @@ jobs:
   # The core and adapter tests run inside Cloudflare's Workers runtime too.
   # scripts/workers-tests.mjs works out which tests can run there.
   workers:
-    if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,8 +78,8 @@ jobs:
   # subpath. `npm test` in the check job runs these too; this job names the
   # failure, and it needs no build.
   docs-sync:
-    if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,8 +92,8 @@ jobs:
 
   # The documentation site builds, and every link in it resolves.
   site:
-    if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
     timeout-minutes: 15
     defaults:
       run:
@@ -95,8 +111,8 @@ jobs:
 
   # A pull request from the vendor-drift agent may only touch its vendor's files.
   drift-scope:
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'drift/')
-    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && startsWith(github.head_ref, 'drift/')
+    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -115,3 +131,29 @@ jobs:
           vendor=$(printf '%s' "$HEAD_REF" | sed -E 's#^drift/([a-z0-9]+).*#\1#')
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename' \
             | node scripts/check-drift-scope.mjs "$vendor"
+
+  # The one required check. It passes only when every check above passed (the
+  # drift scope check counts only on drift/ branches, where it runs). Drafts
+  # report nothing, so the required check only ever comes from a ready pull
+  # request or a push to main.
+  validate:
+    needs: [check, workers, docs-sync, site, drift-scope]
+    if: ${{ always() && github.event.pull_request.draft != true }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    timeout-minutes: 5
+    steps:
+      - name: Require every check to pass
+        env:
+          CHECK: ${{ needs.check.result }}
+          WORKERS: ${{ needs.workers.result }}
+          DOCS_SYNC: ${{ needs.docs-sync.result }}
+          SITE: ${{ needs.site.result }}
+          DRIFT_SCOPE: ${{ needs.drift-scope.result }}
+          DRIFT_BRANCH: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drift/') }}
+        run: |
+          echo "check=$CHECK workers=$WORKERS docs-sync=$DOCS_SYNC site=$SITE drift-scope=$DRIFT_SCOPE"
+          test "$CHECK" = success
+          test "$WORKERS" = success
+          test "$DOCS_SYNC" = success
+          test "$SITE" = success
+          if [ "$DRIFT_BRANCH" = true ]; then test "$DRIFT_SCOPE" = success; fi

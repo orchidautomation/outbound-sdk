@@ -1,0 +1,21 @@
+name: Draft checks
+
+# Opt-in CI for a draft pull request. Adding the `ci:affected` label to a draft
+# runs every CI check once on that commit, through ci.yml, under this
+# workflow's own check names ("affected / check" and so on), so it can never
+# stand in for the required `validate`. Re-adding the label runs it again;
+# later pushes to the draft do not, so the label never becomes a standing paid
+# run. A label on a ready pull request runs nothing. Draft CI is diagnostics,
+# never merge evidence: marking the pull request ready runs the real check.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  affected:
+    if: github.event.label.name == 'ci:affected' && github.event.pull_request.draft == true
+    uses: ./.github/workflows/ci.yml

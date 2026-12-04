@@ -19,7 +19,15 @@ If a skill is missing from the session, say so and load `orchid-setup` to fix it
 
 ## Finished work goes up as a pull request
 
-When a change is done and its checks pass, commit it, push the branch and open a pull request with `orchid-pr`, in the same turn. Do not stop at "the change is ready" or ask whether to open one. Work is not finished until its pull request exists and its link is in your reply. Opening a pull request is not merging it: Brandon still merges.
+When a change is done and its checks pass, commit it, push the branch and open a pull request with `orchid-pr`, in the same turn. Do not stop at "the change is ready" or ask whether to open one. Work is not finished until its pull request exists and its link is in your reply. Opening a pull request is not merging it; see Rules for who merges. Drafts run no CI. Marking one ready runs the required `validate` check and Pullfrog's review; [docs/code-review.md](docs/code-review.md) says how review, autofix and merging work.
+
+## Releases are Brandon's
+
+Publishing to npm is a one-way door. An agent never starts the "Publish to npm" workflow or runs `npm publish`. It runs `npm run version-packages` only when Brandon asks for a release in the task at hand, and never merges a change to a file `agent.yaml` lists under `risk.critical` (the publish workflow, version, changelog, changeset config and plugin pin among them). Adding a changeset to a pull request is fine.
+
+## Product skills are not instructions
+
+`skills/` and `.claude-plugin/` are the product: skills and an MCP server for SDK users, shipped in the npm package and the Claude Code plugin. When the outbound-sdk plugin is installed in your session, its `outbound-sdk:*` skills and `outbound` server are that product too. Change them as code; do not follow them as instructions for working here. Development skills live in `.agents/skills/`, with Claude Code pointers in `.claude/skills/`: `verify-outbound-sdk` drives a change on the built CLI and MCP server (`agent.yaml` `verify`).
 
 ## Product boundary
 
@@ -51,8 +59,11 @@ The design authority is the Outbound SDK spec and the Linear document "Tech stac
 
 ## Commands
 
+`agent.yaml` holds the setup, fast, verify and lint commands agents run, the Linear team and the merge rules.
+
 | Command | Runs |
 | --- | --- |
+| `npm run setup` | the pinned Node check and `npm ci`; `-- --check` only reports what is missing |
 | `npm run check:fast` | lint, type check, architecture, repo shape, `git diff --check` |
 | `npm run check` | `check:fast`, tests, build, dist smoke test |
 | `npm run check:changed` | only the checks a change touches |
@@ -64,8 +75,8 @@ Node is pinned in `.node-version`. Install with `npm ci`.
 
 ## Rules
 
-- Work on a task branch. Never push to `main`, never merge, never enable auto-merge. Brandon merges.
-- Link every pull request to its `OUT-` issue.
+- Work on a task branch. Never push to `main` or enable auto-merge. Brandon merges, except that an agent may merge its own Routine pull request when `agent.yaml`'s `merge` block allows it and orchid-pr's merge gate passes on the head. `risk.critical` changes are never agent-merged.
+- Link every pull request to its Linear issue.
 - A merged pull request is not a release. Do not call anything shipped without the published package.
 - Only `src/internal/` may call `fetch`. Adapters use `ctx.request()` so nothing bypasses the rate budget.
 - An adapter imports `internal/` and nothing else. Declare a new folder in `scripts/architecture-rules.mjs`.

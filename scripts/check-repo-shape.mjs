@@ -211,6 +211,46 @@ const checkLines = (root, file, allowlist, report) => {
   }
 };
 
+// Factory runners (ORCHID-388). Verification and Pullfrog run on Jog through
+// their own repository variables, so either can move without the other.
+// Pullfrog's console rewrites its workflow with `runs-on: ubuntu-latest` when a
+// repository is set up again; this catches that. Publishing stays on GitHub's
+// runners, which npm provenance requires.
+const runnerRules = [
+  [/^\.github\/workflows\/pullfrog(?:-[\w-]+)?\.ya?ml$/u, "PULLFROG_RUNNER"],
+  [/^\.github\/workflows\/(?:ci|main-current)\.ya?ml$/u, "VERIFY_RUNNER"],
+];
+
+const runnerPattern = (variable) =>
+  new RegExp(
+    `^runs-on:\\s*\\$\\{\\{\\s*vars\\.${variable}\\s*\\|\\|\\s*(["'])jog(?:-\\d+vcpu)?\\1\\s*\\}\\}\\s*(?:#.*)?$`,
+    "u"
+  );
+
+const checkRunners = (root, file, report) => {
+  const rule = runnerRules.find(([pattern]) => pattern.test(file));
+
+  if (!rule) {
+    return;
+  }
+
+  const [, variable] = rule;
+
+  const runsOn = readFileSync(path.join(root, file), "utf-8")
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("runs-on:"));
+
+  if (
+    runsOn.length === 0 ||
+    runsOn.some((line) => !runnerPattern(variable).test(line))
+  ) {
+    report.errors.push(
+      `${file}: every job must use runs-on: \${{ vars.${variable} || 'jog' }}, not ${runsOn.join(", ") || "no runs-on"}`
+    );
+  }
+};
+
 export const checkRepository = (root) => {
   const trackedFiles = execFileSync("git", ["ls-files", "-z"], {
     cwd: root,
@@ -234,6 +274,7 @@ export const checkRepository = (root) => {
   for (const file of trackedFiles) {
     checkHygiene(file, statSync(path.join(root, file)).size, report);
     checkLines(root, file, allowlist, report);
+    checkRunners(root, file, report);
   }
 
   for (const file of allowlist.keys()) {
