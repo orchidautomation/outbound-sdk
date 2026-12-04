@@ -1,0 +1,32 @@
+agent.yaml
+  s_80f64bcb90538a::t_5d94bf99e707e0 7-10,13,15,36,38-62,71-93
+scripts/agent-yaml.mjs
+  s_80f64bcb90538a::t_5d94bf99e707e0 1-201
+oxfmt.config.ts
+  s_80f64bcb90538a::t_5d94bf99e707e0 6-12
+docs/code-review.md
+  s_80f64bcb90538a::t_9f2b78d3a0cc23 9
+scripts/pullfrog-autofix.test.mjs
+  s_80f64bcb90538a::t_431440e1bbb905 7,16,36-39,63-80
+oxlint.config.ts
+  s_80f64bcb90538a::t_5d94bf99e707e0 14-16
+scripts/pullfrog-autofix.mjs
+  s_80f64bcb90538a::t_9acfa49dce4373 32
+  s_80f64bcb90538a::t_431440e1bbb905 10-19,27-31,33-40,164-165,167-168,387-390
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4b0185715d0e13ad7efb192114111a400b80b7fe",
+  "prompts": {},
+  "sessions": {
+    "s_80f64bcb90538a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "87384add-cc48-4ab2-8762-9446e0a894cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
