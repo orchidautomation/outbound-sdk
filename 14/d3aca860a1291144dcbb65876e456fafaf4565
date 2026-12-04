@@ -1,0 +1,30 @@
+.github/workflows/ci.yml
+  s_80f64bcb90538a::t_7d800d27940adf 42,67,84,98,117,144
+  s_80f64bcb90538a::t_3d6152031ea8ae 16-20
+.github/workflows/pullfrog-autofix.yml
+  s_80f64bcb90538a::t_3d6152031ea8ae 45-46,48
+scripts/check-repo-shape.mjs
+  s_80f64bcb90538a::t_3d6152031ea8ae 214-220,222-233,236,238,243,256,259
+scripts/check-repo-shape.test.mjs
+  s_80f64bcb90538a::t_3d6152031ea8ae 215,217-219,245-248
+docs/code-review.md
+  s_80f64bcb90538a::t_4290c6856610b7 36
+.github/workflows/main-current.yml
+  s_80f64bcb90538a::t_7d800d27940adf 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "14d3aca860a1291144dcbb65876e456fafaf4565",
+  "prompts": {},
+  "sessions": {
+    "s_80f64bcb90538a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "87384add-cc48-4ab2-8762-9446e0a894cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Brandon Guerrero <brandon@orchidautomation.com>"
+    }
+  }
+}
