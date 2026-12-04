@@ -11,6 +11,9 @@ export default defineConfig({
     ...(core.ignorePatterns ?? []),
     "fixtures/**",
     "**/CHANGELOG.md",
+    // A verbatim copy of orchid-setup's agent.yaml reader (the merge gate's).
+    // Copy it again when the template changes; never edit it here.
+    "scripts/agent-yaml.mjs",
   ],
   jsPlugins: ["oxlint-plugin-complexity"],
   overrides: [
