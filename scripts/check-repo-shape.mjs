@@ -211,30 +211,40 @@ const checkLines = (root, file, allowlist, report) => {
   }
 };
 
-// Factory runners (ORCHID-388). Verification and Pullfrog run on Jog through
-// their own repository variables, so either can move without the other.
-// Pullfrog's console rewrites its workflow with `runs-on: ubuntu-latest` when a
-// repository is set up again; this catches that. Publishing stays on GitHub's
-// runners, which npm provenance requires.
+// Factory runners (ORCHID-388). Pullfrog runs on Jog and verification on
+// GitHub's runners, each through its own repository variable, so either can
+// move without the other. This repository is public: outside contributors'
+// pull requests run CI, so CI defaults off Jog, where Pullfrog keeps its API
+// keys. Pullfrog's console rewrites its workflow with `runs-on: ubuntu-latest`
+// when a repository is set up again; this catches that. Publishing stays on
+// GitHub's runners, which npm provenance requires.
 const runnerRules = [
-  [/^\.github\/workflows\/pullfrog(?:-[\w-]+)?\.ya?ml$/u, "PULLFROG_RUNNER"],
-  [/^\.github\/workflows\/(?:ci|main-current)\.ya?ml$/u, "VERIFY_RUNNER"],
+  {
+    file: /^\.github\/workflows\/pullfrog(?:-[\w-]+)?\.ya?ml$/u,
+    variable: "PULLFROG_RUNNER",
+    fallback: "jog",
+    fallbackPattern: "jog(?:-\\d+vcpu)?",
+  },
+  {
+    file: /^\.github\/workflows\/(?:ci|main-current)\.ya?ml$/u,
+    variable: "VERIFY_RUNNER",
+    fallback: "ubuntu-latest",
+    fallbackPattern: "ubuntu-latest",
+  },
 ];
 
-const runnerPattern = (variable) =>
+const runnerPattern = ({ variable, fallbackPattern }) =>
   new RegExp(
-    `^runs-on:\\s*\\$\\{\\{\\s*vars\\.${variable}\\s*\\|\\|\\s*(["'])jog(?:-\\d+vcpu)?\\1\\s*\\}\\}\\s*(?:#.*)?$`,
+    `^runs-on:\\s*\\$\\{\\{\\s*vars\\.${variable}\\s*\\|\\|\\s*(["'])${fallbackPattern}\\1\\s*\\}\\}\\s*(?:#.*)?$`,
     "u"
   );
 
 const checkRunners = (root, file, report) => {
-  const rule = runnerRules.find(([pattern]) => pattern.test(file));
+  const rule = runnerRules.find(({ file: pattern }) => pattern.test(file));
 
   if (!rule) {
     return;
   }
-
-  const [, variable] = rule;
 
   const runsOn = readFileSync(path.join(root, file), "utf-8")
     .split(/\r?\n/u)
@@ -243,10 +253,10 @@ const checkRunners = (root, file, report) => {
 
   if (
     runsOn.length === 0 ||
-    runsOn.some((line) => !runnerPattern(variable).test(line))
+    runsOn.some((line) => !runnerPattern(rule).test(line))
   ) {
     report.errors.push(
-      `${file}: every job must use runs-on: \${{ vars.${variable} || 'jog' }}, not ${runsOn.join(", ") || "no runs-on"}`
+      `${file}: every job must use runs-on: \${{ vars.${rule.variable} || '${rule.fallback}' }}, not ${runsOn.join(", ") || "no runs-on"}`
     );
   }
 };

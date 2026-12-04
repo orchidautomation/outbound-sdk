@@ -50,7 +50,7 @@ jobs:
     # Drafts get a fresh run when marked ready. Forks get a read-only token and
     # are never agent-merged.
     if: github.event_name == 'push' || (github.event.pull_request.draft != true && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

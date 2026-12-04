@@ -13,9 +13,11 @@ name: CI
 # This workflow does not trigger on `labeled`: GitHub counts a skipped job as
 # passing, so a label event that skipped `validate` would hide a red result.
 #
-# Runner: every job runs on the VERIFY_RUNNER repository variable, or on `jog`
-# when it is unset. Set the variable to another label (for example
-# ubuntu-latest) to move all verification at once.
+# Runner: every job runs on the VERIFY_RUNNER repository variable, or on
+# GitHub's ubuntu-latest when it is unset. This repository is public, so
+# outside contributors' pull requests run these jobs too; keep them off Jog,
+# which also runs Pullfrog with its API keys. Pullfrog stays on Jog through its
+# own variable (PULLFROG_RUNNER) and runs for this repository's branches only.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -37,7 +39,7 @@ concurrency:
 jobs:
   check:
     if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
-    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,7 +64,7 @@ jobs:
   # scripts/workers-tests.mjs works out which tests can run there.
   workers:
     if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
-    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +81,7 @@ jobs:
   # failure, and it needs no build.
   docs-sync:
     if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
-    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,7 +95,7 @@ jobs:
   # The documentation site builds, and every link in it resolves.
   site:
     if: ${{ github.event.pull_request.draft != true || github.event.action == 'labeled' }}
-    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
       run:
@@ -112,7 +114,7 @@ jobs:
   # A pull request from the vendor-drift agent may only touch its vendor's files.
   drift-scope:
     if: github.event_name == 'pull_request' && github.event.action != 'labeled' && startsWith(github.head_ref, 'drift/')
-    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -139,7 +141,7 @@ jobs:
   validate:
     needs: [check, workers, docs-sync, site, drift-scope]
     if: ${{ always() && github.event.pull_request.draft != true }}
-    runs-on: ${{ vars.VERIFY_RUNNER || 'jog' }}
+    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Require every check to pass
