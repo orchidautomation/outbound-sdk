@@ -209,3 +209,43 @@ test("rejects tracked files over 1 MiB", () => {
     /1 MiB tracked-file limit/u
   );
 });
+
+const job = (runsOn) => `jobs:\n  one:\n    runs-on: ${runsOn}\n`;
+
+test("keeps Pullfrog on Jog and verification on GitHub's runners", () => {
+  accepts({
+    ".github/workflows/ci.yml": job(
+      `\${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}`
+    ),
+    ".github/workflows/pullfrog.yml": job(
+      `\${{ vars.PULLFROG_RUNNER || 'jog' }}`
+    ),
+    ".github/workflows/pullfrog-autofix.yml": job(
+      `\${{ vars.PULLFROG_RUNNER || "jog-4vcpu" }} # sized`
+    ),
+    ".github/workflows/publish.yml": job("ubuntu-latest"),
+  });
+  rejects(
+    { ".github/workflows/pullfrog.yml": job("ubuntu-latest") },
+    /pullfrog\.yml: every job must use runs-on: \$\{\{ vars\.PULLFROG_RUNNER/u
+  );
+  // Pullfrog on the verification variable would move with it.
+  rejects(
+    {
+      ".github/workflows/pullfrog-autofix.yml": job(
+        `\${{ vars.VERIFY_RUNNER || 'jog' }}`
+      ),
+    },
+    /PULLFROG_RUNNER/u
+  );
+  rejects(
+    { ".github/workflows/main-current.yml": job("ubuntu-latest") },
+    /main-current\.yml: every job must use runs-on: \$\{\{ vars\.VERIFY_RUNNER/u
+  );
+  // Outside contributors' pull requests run CI; Jog must not be its default.
+  rejects(
+    { ".github/workflows/ci.yml": job(`\${{ vars.VERIFY_RUNNER || 'jog' }}`) },
+    /ci\.yml: every job must use runs-on: \$\{\{ vars\.VERIFY_RUNNER \|\| 'ubuntu-latest' \}\}/u
+  );
+  rejects({ ".github/workflows/ci.yml": "jobs: {}\n" }, /no runs-on/u);
+});

@@ -8,6 +8,7 @@
   ],
   "type": "module",
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "lint": "ultracite check",
     "fix": "ultracite fix",
     "typecheck": "tsc --noEmit -p tsconfig.json",

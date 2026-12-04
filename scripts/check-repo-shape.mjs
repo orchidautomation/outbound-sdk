@@ -211,6 +211,56 @@ const checkLines = (root, file, allowlist, report) => {
   }
 };
 
+// Factory runners (ORCHID-388). Pullfrog runs on Jog and verification on
+// GitHub's runners, each through its own repository variable, so either can
+// move without the other. This repository is public: outside contributors'
+// pull requests run CI, so CI defaults off Jog, where Pullfrog keeps its API
+// keys. Pullfrog's console rewrites its workflow with `runs-on: ubuntu-latest`
+// when a repository is set up again; this catches that. Publishing stays on
+// GitHub's runners, which npm provenance requires.
+const runnerRules = [
+  {
+    file: /^\.github\/workflows\/pullfrog(?:-[\w-]+)?\.ya?ml$/u,
+    variable: "PULLFROG_RUNNER",
+    fallback: "jog",
+    fallbackPattern: "jog(?:-\\d+vcpu)?",
+  },
+  {
+    file: /^\.github\/workflows\/(?:ci|main-current)\.ya?ml$/u,
+    variable: "VERIFY_RUNNER",
+    fallback: "ubuntu-latest",
+    fallbackPattern: "ubuntu-latest",
+  },
+];
+
+const runnerPattern = ({ variable, fallbackPattern }) =>
+  new RegExp(
+    `^runs-on:\\s*\\$\\{\\{\\s*vars\\.${variable}\\s*\\|\\|\\s*(["'])${fallbackPattern}\\1\\s*\\}\\}\\s*(?:#.*)?$`,
+    "u"
+  );
+
+const checkRunners = (root, file, report) => {
+  const rule = runnerRules.find(({ file: pattern }) => pattern.test(file));
+
+  if (!rule) {
+    return;
+  }
+
+  const runsOn = readFileSync(path.join(root, file), "utf-8")
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("runs-on:"));
+
+  if (
+    runsOn.length === 0 ||
+    runsOn.some((line) => !runnerPattern(rule).test(line))
+  ) {
+    report.errors.push(
+      `${file}: every job must use runs-on: \${{ vars.${rule.variable} || '${rule.fallback}' }}, not ${runsOn.join(", ") || "no runs-on"}`
+    );
+  }
+};
+
 export const checkRepository = (root) => {
   const trackedFiles = execFileSync("git", ["ls-files", "-z"], {
     cwd: root,
@@ -234,6 +284,7 @@ export const checkRepository = (root) => {
   for (const file of trackedFiles) {
     checkHygiene(file, statSync(path.join(root, file)).size, report);
     checkLines(root, file, allowlist, report);
+    checkRunners(root, file, report);
   }
 
   for (const file of allowlist.keys()) {

@@ -4,17 +4,41 @@ linear:
   githubIssues:
     repository: orchidautomation/outbound-sdk
     mode: disabled
+# Commands are argv arrays, run from the repository root. `fast` is affected
+# only (scripts/check-changed.mjs); `verify` is the whole gate CI runs.
+# `npm run setup -- --check` changes nothing and says whether setup is needed.
 quality:
-  setup: [npm, ci]
-  fast: [npm, run, "check:fast"]
+  setup: [npm, run, setup]
+  fast: [npm, run, "check:changed"]
   verify: [npm, run, check]
   lint: [npm, run, lint]
+verify: .agents/skills/verify-outbound-sdk
 risk:
+  # Critical changes are never agent-merged (merge.sizes below). Releases are
+  # one-way doors: the publish workflow, the package version and changelog,
+  # the changeset config and the plugin's pinned version. Also the CI that
+  # defines the required checks, the merge-gate scripts, the drift agent's
+  # scope check, and key redaction.
   critical:
-    [
-      ".github/workflows/publish.yml",
-      "packages/outbound-sdk/src/internal/redact*.ts",
-    ]
+    - ".github/workflows/**"
+    - ".changeset/config.json"
+    - "packages/outbound-sdk/package.json"
+    - "packages/outbound-sdk/CHANGELOG.md"
+    - ".claude-plugin/marketplace.json"
+    - "scripts/sync-plugin-version.mjs"
+    - "scripts/main-current.mjs"
+    - "scripts/pullfrog-autofix.mjs"
+    - "scripts/update-branch.mjs"
+    - "scripts/check-drift-scope.mjs"
+    - "packages/outbound-sdk/src/internal/redact*.ts"
+# Agents may merge their own Routine pull requests once every required check
+# passes on the head (orchid-pr's merge gate). Brandon merges everything else,
+# and every release.
+merge:
+  agents: true
+  sizes: [Routine]
+  requiredChecks: [validate, pullfrog-approval, main-current]
+  method: merge
 sharedFiles:
   - AGENTS.md
   - agent.yaml
@@ -24,3 +48,5 @@ sharedFiles:
   - scripts/architecture-rules.mjs
   - packages/outbound-sdk/package.json
   - packages/outbound-sdk/src/providers/index.ts
+  - .github/workflows/ci.yml
+  - .claude-plugin/marketplace.json
