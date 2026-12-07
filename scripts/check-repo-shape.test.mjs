@@ -239,8 +239,8 @@ test("keeps Pullfrog on Jog and verification on GitHub's runners", () => {
     /PULLFROG_RUNNER/u
   );
   rejects(
-    { ".github/workflows/main-current.yml": job("ubuntu-latest") },
-    /main-current\.yml: every job must use runs-on: \$\{\{ vars\.VERIFY_RUNNER/u
+    { ".github/workflows/ci.yml": job("ubuntu-latest") },
+    /ci\.yml: every job must use runs-on: \$\{\{ vars\.VERIFY_RUNNER/u
   );
   // Outside contributors' pull requests run CI; Jog must not be its default.
   rejects(

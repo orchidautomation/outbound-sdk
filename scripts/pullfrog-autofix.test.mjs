@@ -257,7 +257,7 @@ const summarize = (runs) => summarizeRuns(runs, sample);
 test("judges this repository's CI workflow", () => {
   const ci = summarizeRuns([
     workflowRun(1, "ci.yml", "completed", "failure"),
-    workflowRun(2, "main-current.yml", "completed", "success"),
+    workflowRun(2, "draft-checks.yml", "completed", "success"),
   ]);
 
   assert.deepEqual(ci, {
