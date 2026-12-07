@@ -56,6 +56,11 @@ risk:
     - "scripts/agent-yaml.mjs"
     - ".github/**"
     - ".claude-plugin/**"
+# Pullfrog reviews every ready pull request here (pullfrog.yml and
+# pullfrog-autofix.yml), and merge.requiredChecks names pullfrog-approval, so
+# the merge gate demands it even where branch protection doesn't.
+review:
+  pullfrog: required
 # Agents may merge their own Routine pull requests once every required check
 # passes on the head (orchid-pr's merge gate). Brandon merges everything else,
 # and every release.
