@@ -30,7 +30,7 @@ Brandon merges, except that an agent may merge its own pull request once orchid-
 
 ## Runners
 
-This repository is public, so outside contributors' pull requests run CI too. CI therefore runs on GitHub's runners, and only Pullfrog runs on Jog, where it keeps its API keys. Two repository variables move them: `VERIFY_RUNNER` for CI (unset means `ubuntu-latest`), `PULLFROG_RUNNER` for both Pullfrog workflows (unset means `jog`). Don't point `VERIFY_RUNNER` at Jog. Pullfrog's workflows act only on this repository's own branches: `pullfrog-autofix.yml` ignores runs from forks. `scripts/check-repo-shape.mjs` fails if a workflow names any other runner, which catches the Pullfrog console rewriting `pullfrog.yml` with `ubuntu-latest`. Publishing and the vendor-drift agent stay on GitHub's runners; npm provenance needs one.
+This repository is public, so outside contributors' pull requests run CI too. CI therefore runs on GitHub's runners. Pullfrog does too: Jog doesn't serve this repository, so `PULLFROG_RUNNER` is set to `ubuntu-latest` (with Jog's label, Pullfrog's reviews queue forever). Two repository variables move them: `VERIFY_RUNNER` for CI (unset means `ubuntu-latest`), `PULLFROG_RUNNER` for both Pullfrog workflows (unset means `jog`, the factory default, so keep it set here). Don't point `VERIFY_RUNNER` at Jog. Pullfrog's workflows act only on this repository's own branches: `pullfrog-autofix.yml` ignores runs from forks. `scripts/check-repo-shape.mjs` fails if a workflow names any other runner, which catches the Pullfrog console rewriting `pullfrog.yml` with `ubuntu-latest`. Publishing and the vendor-drift agent stay on GitHub's runners; npm provenance needs one.
 
 ## Pullfrog console settings
 
@@ -41,7 +41,7 @@ These live in Pullfrog's console, not in this repository, so they are written do
 | Review pull requests automatically | On, for ready pull requests |
 | Include draft PRs | Off |
 | Fix CI failures on non-Pullfrog PRs | Off (`pullfrog-autofix.yml` fixes agent pull requests) |
-| Runner | The repository's workflows (`PULLFROG_RUNNER`, Jog) |
+| Runner | The repository's workflows (`PULLFROG_RUNNER`, set to `ubuntu-latest`) |
 
 Standing instructions, for every run:
 
