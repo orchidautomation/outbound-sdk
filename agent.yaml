@@ -29,9 +29,7 @@ risk:
     - "packages/outbound-sdk/CHANGELOG.md"
     - ".claude-plugin/marketplace.json"
     - "scripts/sync-plugin-version.mjs"
-    - "scripts/main-current.mjs"
     - "scripts/pullfrog-autofix.mjs"
-    - "scripts/update-branch.mjs"
     - "scripts/check-drift-scope.mjs"
     - "scripts/agent-yaml.mjs"
     - "packages/outbound-sdk/src/internal/redact*.ts"
@@ -54,9 +52,7 @@ risk:
     - "packages/outbound-sdk/package.json"
     - "package.json"
     - "scripts/check-drift-scope.mjs"
-    - "scripts/main-current.mjs"
     - "scripts/pullfrog-autofix.mjs"
-    - "scripts/update-branch.mjs"
     - "scripts/agent-yaml.mjs"
     - ".github/**"
     - ".claude-plugin/**"
@@ -66,7 +62,7 @@ risk:
 merge:
   agents: true
   sizes: [Routine]
-  requiredChecks: [validate, pullfrog-approval, main-current]
+  requiredChecks: [validate, pullfrog-approval]
   method: merge
   # Changes a revert cannot undo (ORCHID-341); the merge gate refuses them on
   # top of its own list. This repository has no database and sends nothing to
@@ -84,8 +80,6 @@ merge:
     - ".claude-plugin/marketplace.json"
     - "scripts/sync-plugin-version.mjs"
     - ".github/workflows/**"
-    - "scripts/main-current.mjs"
-    - "scripts/update-branch.mjs"
     - "scripts/pullfrog-autofix.mjs"
     - "scripts/agent-yaml.mjs"
 # Vendor skills factory VMs need for this repository: none. It needs only the

@@ -226,7 +226,7 @@ const runnerRules = [
     fallbackPattern: "jog(?:-\\d+vcpu)?",
   },
   {
-    file: /^\.github\/workflows\/(?:ci|main-current)\.ya?ml$/u,
+    file: /^\.github\/workflows\/ci\.ya?ml$/u,
     variable: "VERIFY_RUNNER",
     fallback: "ubuntu-latest",
     fallbackPattern: "ubuntu-latest",

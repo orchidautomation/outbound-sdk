@@ -66,8 +66,6 @@ export const checkedWorkflows = [
 export const uncheckedWorkflows = {
   ".github/workflows/draft-checks.yml":
     "opt-in CI for drafts, which autofix skips",
-  ".github/workflows/main-current.yml":
-    "posts the main-current status and itself passes; a stale base is fixed by updating the branch, not by a code fix",
 };
 
 const failedConclusions = new Set(["failure", "timed_out", "startup_failure"]);
