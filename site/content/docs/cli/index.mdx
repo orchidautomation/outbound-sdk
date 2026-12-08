@@ -78,7 +78,7 @@ A config file may choose one `adapter` or an `adapters` list instead of the envi
 
 ## Output
 
-A command prints one JSON value on standard output, always in the same shape, the envelope: indented by default, on one line with `--compact`. Records in it are the SDK's [records](/docs/api/records), less `raw`, the vendor's own payload; `--raw` keeps it. List commands stop at `--limit`, which defaults to 50; `leads --since` and `replies --since` read the whole window instead, up to 2,000 records. With `--jsonl`, a list prints one record per line as it is read, then the envelope without its data on the last line; see [loading a warehouse](/docs/cli/commands#loading-a-warehouse). `--card`, `--slack-text` and `--slack` print the card, not the envelope.
+A command prints one JSON value on standard output, always in the same shape, the envelope: indented by default, on one line with `--compact`. Records in it are the SDK's [records](/docs/api/records), less `raw`, the vendor's own payload; `--raw` keeps it. List commands stop at `--limit`, which defaults to 50; `leads --since` and `replies --since` read the whole window instead, up to 2,000 records. With `--jsonl`, a list prints one record per line as it is read, on standard output, and the envelope without its data as the last line on standard error; see [loading a warehouse](/docs/cli/commands#loading-a-warehouse). `--card`, `--slack-text` and `--slack` print the card, not the envelope.
 
 <include meta='title="output.ts"'>../../_examples/cli-index/output.ts</include>
 

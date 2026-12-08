@@ -51,6 +51,15 @@ export const printJson = (
   );
 };
 
+/**
+ * Where the CLI writes: records and answers to stdout, notes and the
+ * `--jsonl` summary to stderr.
+ */
+export interface PrintIo {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+}
+
 /** One record as one JSON line, as `--jsonl` writes it. */
 export const printLine = (
   write: (text: string) => void,
@@ -61,13 +70,14 @@ export const printLine = (
 };
 
 /**
- * With `--jsonl`: each record of a list on its own line, unless the listing
- * already wrote them as they arrived, then the envelope without its data as
- * the last line, `{ meta, ok }`, with `meta.records` counting the lines
- * before it. An answer that is not a list is its envelope on one line.
+ * With `--jsonl`: stdout holds only records, each of a list on its own line,
+ * unless the listing already wrote them as they arrived. The envelope without
+ * its data, `{ meta, ok }`, is the last line on stderr, with `meta.records`
+ * counting the lines on stdout. An answer that is not a list is its envelope
+ * on one stdout line.
  */
 const printLines = (
-  write: (text: string) => void,
+  io: PrintIo,
   printed: Printed,
   options: PrintOptions,
   facts: RunFacts
@@ -75,7 +85,7 @@ const printLines = (
   const whole = envelope(printed, facts);
 
   if (!(printed instanceof Answer && printed.list)) {
-    printLine(write, whole, options);
+    printLine(io.stdout, whole, options);
 
     return;
   }
@@ -88,13 +98,13 @@ const printLines = (
       : [];
 
   for (const record of records) {
-    printLine(write, record, options);
+    printLine(io.stdout, record, options);
   }
 
   const meta = isJsonObject(rest.meta) ? rest.meta : {};
 
   printLine(
-    write,
+    io.stderr,
     {
       ...rest,
       meta: {
@@ -114,24 +124,24 @@ const printLines = (
  * lines with `--jsonl`, or as text when the answer is text (`--card`).
  */
 export const printAnswer = (
-  write: (text: string) => void,
+  io: PrintIo,
   printed: Printed,
   options: PrintOptions,
   facts: RunFacts
 ): void => {
   if (printed instanceof Answer && printed.text !== undefined) {
-    write(printed.text);
+    io.stdout(printed.text);
 
     return;
   }
 
   if (options.jsonl === true) {
-    printLines(write, printed, options, facts);
+    printLines(io, printed, options, facts);
 
     return;
   }
 
-  printJson(write, envelope(printed, facts), options);
+  printJson(io.stdout, envelope(printed, facts), options);
 };
 
 // Commands whose standard output is not JSON: the MCP server's protocol, and
@@ -144,18 +154,36 @@ const TEXT_COMMANDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Prints a command that failed in the envelope, so stdout keeps its shape.
- * Parsing may have failed first, so `--compact` is read from the arguments.
+ * Prints a command that failed. Without `--jsonl` the envelope goes to stdout,
+ * so stdout keeps its shape, then `<code>: <message>` to stderr. With `--jsonl`
+ * stdout stays records only: the reason and then the envelope, as the last
+ * line, go to stderr. A text command prints the reason only. Parsing may have
+ * failed first, so `--compact` and `--jsonl` are read from the arguments.
  */
 export const printFailure = (
-  write: (text: string) => void,
+  io: PrintIo,
   run: { readonly argv: readonly string[]; readonly name: string | undefined },
   failure: Failure,
   facts: RunFacts
 ): void => {
-  if (!TEXT_COMMANDS.has(run.name ?? "")) {
-    printJson(write, failedEnvelope(failure, facts), {
-      compact: run.argv.includes("--compact") || run.argv.includes("--jsonl"),
-    });
+  const reason = `${failure.code}: ${failure.message}`;
+
+  if (TEXT_COMMANDS.has(run.name ?? "")) {
+    io.stderr(reason);
+
+    return;
   }
+
+  const jsonl = run.argv.includes("--jsonl");
+  const compact = jsonl || run.argv.includes("--compact");
+
+  if (jsonl) {
+    io.stderr(reason);
+    printJson(io.stderr, failedEnvelope(failure, facts), { compact });
+
+    return;
+  }
+
+  printJson(io.stdout, failedEnvelope(failure, facts), { compact });
+  io.stderr(reason);
 };

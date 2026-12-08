@@ -1,6 +1,7 @@
 // A listing as a command prints it: its records, and whether `--limit`
-// stopped the walk while more exist. People read that on stderr; stdout has
-// it in the envelope's `meta.complete`, `meta.cursor` and `meta.notes`.
+// stopped the walk while more exist. People read that on stderr; the envelope
+// has it in `meta.complete`, `meta.cursor` and `meta.notes`: on stdout, or with
+// `--jsonl` as the last line on stderr.
 // With `--jsonl` each record is written as one line as its page arrives,
 // so a walk of any size never sits in memory.
 

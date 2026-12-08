@@ -1,5 +1,6 @@
 // OUT-161: the CLI as a loader. `--jsonl` writes a record per line as pages
-// arrive and ends on one `{ meta, ok }` line; `--cursor` resumes where
+// arrive, stdout holds only records and the last stderr line is the
+// `{ meta, ok }` summary; `--cursor` resumes where
 // `meta.cursor` says; `leads --since` filters by creation time; a list
 // `--limit` cut off exits 3, so a script cannot take it for a whole load.
 // OUT-163: `stats --scope sender` reads every sender in batches.
@@ -11,7 +12,7 @@ import { test } from "node:test";
 import { run } from "../src/cli/index.ts";
 import type { CliIo } from "../src/cli/index.ts";
 import { instantly } from "../src/instantly/index.ts";
-import { memory } from "../src/memory/index.ts";
+import { demoData, memory } from "../src/memory/index.ts";
 import type { MemoryData } from "../src/memory/index.ts";
 import { createClock } from "./helpers/clock.ts";
 import { createFetch, json } from "./helpers/http.ts";
@@ -70,15 +71,15 @@ const lines = (out: readonly string[]): Line[] =>
     return JSON.parse(line) as Line;
   });
 
-test("--jsonl writes a record per line, then one meta line that counts them", async () => {
-  const { code, out } = await cli(["leads", "--jsonl", "--limit", "100"]);
+test("--jsonl writes a record per line on stdout, and the summary that counts them last on stderr", async () => {
+  const { code, err, out } = await cli(["leads", "--jsonl", "--limit", "100"]);
   const parsed = lines(out);
-  const last = parsed.at(-1);
+  const last = lines(err.slice(-1)).at(-1);
 
   assert.equal(code, 0);
-  assert.equal(parsed.length, 13);
+  assert.equal(parsed.length, 12);
   assert.deepEqual(
-    parsed.slice(0, -1).map((line) => line.ref),
+    parsed.map((line) => line.ref),
     leads(12).map((lead) => `memory:acme:${lead.id}`)
   );
   assert.equal(last?.ok, true);
@@ -90,7 +91,7 @@ test("--jsonl writes a record per line, then one meta line that counts them", as
 test("--limit cut off exits 3 with a cursor, and --cursor reads the rest with no repeat", async () => {
   const first = await cli(["leads", "--jsonl", "--limit", "5"]);
   const head = lines(first.out);
-  const meta = head.at(-1)?.meta;
+  const meta = lines(first.err.slice(-1)).at(-1)?.meta;
 
   assert.equal(first.code, 3, "a cut-off load is not a whole one");
   assert.equal(meta?.complete, false);
@@ -111,8 +112,10 @@ test("--limit cut off exits 3 with a cursor, and --cursor reads the rest with no
   const tail = lines(rest.out);
 
   assert.equal(rest.code, 0);
+  assert.equal(head.length, 5);
+  assert.equal(tail.length, 7);
   assert.deepEqual(
-    [...head.slice(0, -1), ...tail.slice(0, -1)].map((line) => line.ref),
+    [...head, ...tail].map((line) => line.ref),
     leads(12).map((lead) => `memory:acme:${lead.id}`),
     "every lead once, in order"
   );
@@ -130,7 +133,7 @@ test("--limit cut off exits 3 with a cursor, and --cursor reads the rest with no
 
 test("a cut inside a page says how many records the cursor reads again", async () => {
   // --since keeps the vendor's page size where the SDK filters by date.
-  const { code, err, out } = await cli(
+  const { code, err } = await cli(
     ["leads", "--jsonl", "--since", "2026-11-01", "--limit", "3"],
     {
       adapter: memory({
@@ -141,7 +144,7 @@ test("a cut inside a page says how many records the cursor reads again", async (
     }
   );
 
-  const meta = lines(out).at(-1)?.meta;
+  const meta = lines(err.slice(-1)).at(-1)?.meta;
 
   assert.equal(code, 3);
   assert.equal(meta?.repeats, 3);
@@ -217,7 +220,7 @@ test("a failure part way gives the cursor to resume from, on one line under --js
 
   const clock = createClock();
 
-  const { code, out } = await clock.settle(
+  const { code, err, out } = await clock.settle(
     cli(["senders", "--jsonl", "--limit", "10"], {
       adapter: instantly({ apiKey: "inst_key_for_client_a_0001" }),
       fetch: http.fetch,
@@ -226,10 +229,14 @@ test("a failure part way gives the cursor to resume from, on one line under --js
   );
 
   const parsed = lines(out);
-  const last = parsed.at(-1);
+  const last = lines(err.slice(-1)).at(-1);
 
   assert.equal(code, 1);
-  assert.equal(parsed.length, 3, "the two senders read, then the failure");
+  assert.equal(parsed.length, 2, "the two senders read, and nothing else");
+  assert.ok(
+    parsed.every((line) => line.ok === undefined && line.error === undefined)
+  );
+  assert.match(err.at(-2) ?? "", /^Unauthorized: /u);
   assert.equal(last?.ok, false);
   assert.equal(last?.error?.code, "Unauthorized");
   assert.equal(typeof last?.meta?.cursor, "string", "where page 2 starts");
@@ -256,26 +263,29 @@ test("a failure part way gives the cursor to resume from, on one line under --js
 });
 
 test("campaigns --search --jsonl prints the matches as lines", async () => {
-  const { code, out } = await cli(["campaigns", "--search", "c", "--jsonl"], {
-    adapter: memory({
-      data: {
-        campaigns: [
-          { id: "c1", name: "Alpha" },
-          { id: "c2", name: "Charlie" },
-        ],
-      },
-      workspaceId: "acme",
-    }),
-  });
+  const { code, err, out } = await cli(
+    ["campaigns", "--search", "c", "--jsonl"],
+    {
+      adapter: memory({
+        data: {
+          campaigns: [
+            { id: "c1", name: "Alpha" },
+            { id: "c2", name: "Charlie" },
+          ],
+        },
+        workspaceId: "acme",
+      }),
+    }
+  );
 
   const parsed = lines(out);
 
   assert.equal(code, 0);
   assert.deepEqual(
-    parsed.slice(0, -1).map((line) => line.ref),
+    parsed.map((line) => line.ref),
     ["memory:acme:c2"]
   );
-  assert.equal(parsed.at(-1)?.meta?.records, 1);
+  assert.equal(lines(err.slice(-1)).at(-1)?.meta?.records, 1);
 });
 
 test("stats --scope sender reads every sender in batches, a row per line with --jsonl", async () => {
@@ -318,7 +328,7 @@ test("stats --scope sender reads every sender in batches, a row per line with --
 
   const clock = createClock();
 
-  const { code, out } = await clock.settle(
+  const { code, err, out } = await clock.settle(
     cli(
       [
         "stats",
@@ -343,7 +353,7 @@ test("stats --scope sender reads every sender in batches, a row per line with --
   const parsed = lines(out);
 
   assert.equal(code, 0);
-  assert.equal(parsed.length, 4, "three sender rows, then the meta line");
+  assert.equal(parsed.length, 3, "three sender rows");
   assert.equal(
     http.requests.filter(
       (request) =>
@@ -352,8 +362,121 @@ test("stats --scope sender reads every sender in batches, a row per line with --
     1,
     "the three senders in one daily read"
   );
-  assert.equal(parsed.at(-1)?.meta?.records, 3);
+  assert.equal(lines(err.slice(-1)).at(-1)?.meta?.records, 3);
 
   const refused = await cli(["stats", "--scope", "campaign", "--sender", "x"]);
   assert.equal(refused.code, 1);
+});
+
+test("--jsonl stdout holds only records; the summary is the last stderr line", async () => {
+  const senders = Array.from({ length: 4 }, (_, index) => ({
+    address: address(index),
+    id: `s${index + 1}`,
+  }));
+
+  const { code, err, out } = await cli(
+    ["senders", "--jsonl", "--limit", "1000"],
+    {
+      adapter: memory({ data: { senders }, workspaceId: "acme" }),
+    }
+  );
+
+  const rows = out.map((line) => JSON.parse(line) as { address: string });
+
+  assert.equal(code, 0);
+  assert.deepEqual(
+    rows.map((row) => row.address),
+    senders.map((sender) => sender.address),
+    "every stdout line is a sender, read as row.address"
+  );
+
+  const summary = JSON.parse(err.at(-1) ?? "") as Line;
+
+  assert.equal(summary.ok, true);
+  assert.equal(summary.meta?.complete, true);
+  assert.equal(summary.meta?.records, senders.length);
+});
+
+// The commands that take --jsonl, with what each needs to answer on the demo data.
+const demo = () =>
+  memory({
+    data: demoData({ now: "2026-10-08T12:00:00.000Z" }),
+    workspaceId: "acme",
+  });
+
+const JSONL_COMMANDS: Readonly<Record<string, string[]>> = {
+  blocklist: [],
+  campaigns: [],
+  leads: [],
+  lists: [],
+  replies: [],
+  senders: [],
+  stats: ["--scope", "campaign"],
+  tags: [],
+  thread: ["thr_1"],
+  webhooks: [],
+};
+
+test("every command that takes --jsonl prints its records on stdout and its summary on stderr", async () => {
+  // The usage text lists a command's options, so it says which take --jsonl.
+  const usage = await cli(["help"]);
+
+  const taking = usage.out
+    .join("\n")
+    .split("\n")
+    .flatMap((line) => {
+      const [name] = line.trim().split(" ");
+
+      return name !== undefined && line.includes("[--jsonl]") ? [name] : [];
+    })
+    .toSorted();
+
+  assert.deepEqual(
+    taking,
+    Object.keys(JSONL_COMMANDS).toSorted(),
+    "a command that takes --jsonl is added here with its arguments"
+  );
+
+  for (const [name, args] of Object.entries(JSONL_COMMANDS)) {
+    const plain = await cli([name, ...args, "--compact"], { adapter: demo() });
+    const streamed = await cli([name, ...args, "--jsonl"], { adapter: demo() });
+
+    const whole = JSON.parse(plain.out.join("\n")) as {
+      data: { items?: unknown[]; rows?: unknown[] };
+      meta: { records?: number };
+      ok: boolean;
+    };
+
+    const items = whole.data.items ?? whole.data.rows;
+
+    assert.ok(Array.isArray(items), `${name}: a list answer`);
+    assert.equal(streamed.code, plain.code, `${name}: same exit code`);
+    assert.deepEqual(
+      streamed.out.map((line) => JSON.parse(line) as unknown),
+      items,
+      `${name}: stdout is the records, and only them`
+    );
+
+    const summary = JSON.parse(streamed.err.at(-1) ?? "") as {
+      data?: unknown;
+      meta: { records: number };
+      ok: boolean;
+    };
+
+    assert.equal(summary.ok, true, `${name}: summary is the last stderr line`);
+    assert.equal(summary.data, undefined, `${name}: summary carries no data`);
+    assert.equal(summary.meta.records, items.length, `${name}: records`);
+  }
+});
+
+test("a refused flag under --jsonl leaves stdout empty and the failure last on stderr", async () => {
+  const { code, err, out } = await cli(["senders", "--jsonl", "--limit", "0"]);
+
+  const failure = JSON.parse(err.at(-1) ?? "") as Line;
+
+  assert.equal(code, 1);
+  assert.deepEqual(out, []);
+  assert.equal(failure.ok, false);
+  assert.equal(failure.error?.code, "Invalid");
+  assert.match(err.at(-2) ?? "", /^Invalid: /u);
 });
