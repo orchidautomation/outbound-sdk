@@ -2,7 +2,7 @@
 // Each entry is one read Instantly documents; site/content/docs/coverage/instantly.mdx lists them all.
 
 import { defineNative, inPath, inQuery } from "../internal/native.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, docs, PAGE } from "./native-params.ts";
 
 export const AGENT_READS = defineNative({
   deliverabilityAgent: {
@@ -26,6 +26,7 @@ export const AGENT_READS = defineNative({
       "A Deliverability Agent's findings and recommendations, newest first.",
     docs: docs("aideliverabilityagent/list-ai-deliverability-agent-feed-items"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       feed_filter: inQuery("string", "all, todo or done."),
@@ -73,6 +74,7 @@ export const AGENT_READS = defineNative({
       "An Inbox Manager's replies, follow-ups and no-show recoveries, newest first.",
     docs: docs("aiinboxmanager/list-ai-inbox-manager-activity"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       action_pending: inQuery(
@@ -102,6 +104,7 @@ export const AGENT_READS = defineNative({
     description: "The guidance an Inbox Manager follows.",
     docs: docs("aiinboxmanager/list-ai-inbox-manager-guidances"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       id: inPath("The inbox manager."),
@@ -114,6 +117,7 @@ export const AGENT_READS = defineNative({
       "The replies and follow-ups an Inbox Manager wrote, newest first.",
     docs: docs("aiinboxmanager/list-ai-inbox-manager-replies"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       action_pending: inQuery(
@@ -168,6 +172,7 @@ export const AGENT_READS = defineNative({
     description: "The workspace's AI Inbox Managers, newest first.",
     docs: docs("aiinboxmanager/list-ai-inbox-managers"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       search: inQuery("string", "Text to find in the name."),

@@ -54,6 +54,47 @@ const resumable = (
     timedOut: error.timedOut,
   });
 
+interface Names {
+  readonly one: string;
+  readonly many?: string | undefined;
+  /** The field a caller dedupes on when records repeat. Defaults to `ref`. */
+  readonly key?: string | undefined;
+}
+
+interface Stopped {
+  /** What stopped the walk, after "Stopped at 4 items". */
+  readonly stop?: string | undefined;
+  /** The same, from how many records were read: for caps that differ by count. */
+  readonly stopFor?: ((records: number) => string) | undefined;
+}
+
+/** The two notes of a walk that stopped while more exist: where, and how to resume. */
+const stoppedNotes = (
+  names: Names,
+  options: Stopped,
+  where: { readonly records: number; readonly repeats: number },
+  cursor: string | undefined
+): string[] => {
+  const { records, repeats } = where;
+
+  const resume =
+    cursor === undefined
+      ? "To resume, run it again without --cursor"
+      : `To resume, pass --cursor ${cursor}`;
+
+  const stop =
+    options.stopFor?.(records) ??
+    options.stop ??
+    "; more exist. Pass --limit to read more.";
+
+  return [
+    `Stopped at ${plural(records, names.one, names.many)}${stop}`,
+    repeats === 0
+      ? `${resume}.`
+      : `${resume}; the first ${plural(repeats, "record")} it reads ${repeats === 1 ? "was" : "were"} printed already, so dedupe on ${names.key ?? "ref"}.`,
+  ];
+};
+
 /**
  * Every record of a walk, or with `stream` each one written as it arrives.
  * When `--limit` stopped it while more exist, a note on stderr says so and
@@ -63,8 +104,8 @@ const resumable = (
 const listed = async <Item>(
   walk: ListAll<Item>,
   input: ListingInput,
-  names: { readonly one: string; readonly many?: string | undefined },
-  options: { readonly stop?: string | undefined; readonly stream: boolean }
+  names: Names,
+  options: Stopped & { readonly stream: boolean }
 ): Promise<{
   readonly items: Item[];
   readonly coverage: Coverage;
@@ -119,19 +160,7 @@ const listed = async <Item>(
 
   const repeats = walk.cursor === cursor ? pending : 0;
 
-  const resume =
-    walk.cursor === undefined
-      ? "To resume, run it again without --cursor"
-      : `To resume, pass --cursor ${walk.cursor}`;
-
-  const notes = [
-    `Stopped at ${plural(records, names.one, names.many)}${
-      options.stop ?? "; more exist. Pass --limit to read more."
-    }`,
-    repeats === 0
-      ? `${resume}.`
-      : `${resume}; the first ${plural(repeats, "record")} it reads ${repeats === 1 ? "was" : "were"} printed already, so dedupe on ref.`,
-  ];
+  const notes = stoppedNotes(names, options, { records, repeats }, walk.cursor);
 
   for (const note of notes) {
     input.note(note);
@@ -152,19 +181,25 @@ const listed = async <Item>(
 
 const streams = (input: ListingInput): boolean => input.flags.jsonl === true;
 
-export const listing = async <Item>(
+export const listing = <Item>(
   walk: ListAll<Item>,
   input: ListingInput,
   one: string,
   many?: string,
   stop?: string
+): Promise<Answer> => listingOf(walk, input, { many, one }, { stop });
+
+/** A listing with the full say: what to call a record, how to dedupe, and what stopped it. */
+export const listingOf = async <Item>(
+  walk: ListAll<Item>,
+  input: ListingInput,
+  names: Names,
+  stopped: Stopped
 ): Promise<Answer> => {
-  const { coverage, items, walked } = await listed(
-    walk,
-    input,
-    { many, one },
-    { stop, stream: streams(input) }
-  );
+  const { coverage, items, walked } = await listed(walk, input, names, {
+    ...stopped,
+    stream: streams(input),
+  });
 
   return new Answer(toJson(items), coverage, true, walked);
 };

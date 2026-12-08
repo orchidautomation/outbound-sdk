@@ -37,7 +37,7 @@ The output shows what the CLI does with the demo data. It does not show what a v
 | `tool <name>` | Runs one of them. Without `--input`, a tool that has a required input fails with `InputRequired` and exit code 2, with its `name`, `description` and `parameters` in `data` | `tool.call` |
 | `insight [name]` | Lists the [insights](/docs/insights), or runs one | `listInsights`, `runInsightByName` |
 | `person <email, URL or lead ref>` | Every campaign one person is in, across every tool | `runInsightByName("person_summary")` |
-| `native [name]` | Lists the vendor's [own reads](/docs/native), or runs one | `outbound.native` |
+| `native [name]` | Lists the vendor's [own reads](/docs/native), runs one, or with `--all` reads a cursor-paged one to its last page | `outbound.native`, `outbound.native.readAll` |
 | `mcp` | Starts the [MCP server](/docs/cli/mcp) on stdio | `createMcpServer` |
 | `install` | Sets up the skills and the MCP server in each coding agent on the `PATH`. Needs no adapter, and writes only local agent config. See [`outbound install`](/docs/cli/install). | the `claude` and `codex` CLIs |
 | `help` | The usage text. Also `--help`, `-h`, or no command. |  |
@@ -56,8 +56,8 @@ A command takes only the arguments its usage line shows. `stats <campaign>`, `le
 | `--help`, `-h` | all | Print the usage text and exit 0. After a command, `outbound leads --help`, print that command's options and the ones every command takes. |
 | `--limit <n>` | `campaigns`, `senders`, `leads`, `lists`, `replies`, `tags`, `blocklist`, `webhooks`, `person` | Stop after this many records. A positive whole number. Defaults to 50, except `person` defaults to 20 and `leads` and `replies` with `--since` default to the whole window, up to 2,000 records (or people with `replies --by person`). `replies --by person` counts people, and includes their messages. `person` accepts a maximum of 50. When a listing stops there and more records exist, the command exits **3**, `meta.complete` is `false`, `meta.cursor` says where to resume and `meta.notes` says so, for example "Stopped at 50 leads; more exist. Pass --limit to read more." and "To resume, pass --cursor …", and standard error gets the same sentences. `replies --by person` cannot resume with a cursor. See [the envelope](/docs/cli#the-envelope). |
 | `--fail-on-findings` | all commands | Exit **4** when structured output contains a non-empty `findings`, `over` or `dropped` collection, or a positive `droppedFound` count. Use it on an insight or check to fail a scheduled run when it finds something. |
-| `--cursor <cursor>` | `campaigns`, `senders`, `leads`, `lists`, `replies`, `tags`, `blocklist`, `webhooks` | Resume a listing from the `meta.cursor` an earlier run printed, with the same filters. A cursor is bound to the filters it was made with (`--campaign`, `--list`, `--since`, `--status`, `--category` and the rest), and any other is refused as `Invalid`. Pages are read at `--limit`'s size, so a run `--limit` stopped ends on a page and the next one repeats no record. Where a page is cut, `meta.repeats` says how many of the first records the next run reads again, so dedupe on `ref`. `meta.cursor` is `null` when the next run starts from the beginning. `replies --by person` refuses `--cursor` because its cursor is a message position. |
-| `--jsonl` | `campaigns`, `senders`, `leads`, `lists`, `replies`, `tags`, `blocklist`, `webhooks`, `thread`, `stats` | Print one record per line as each page arrives, instead of one JSON document, so a load of any size never sits in memory. Standard output holds records and nothing else. The envelope without its data, `{ "meta": ..., "ok": true }`, is the last line on standard error, with `meta.records` counting the lines on standard output. A failure part way leaves standard output with the records already printed, and prints `<code>: <message>` then `{ "ok": false, "error": ..., "meta": ... }` as the last line on standard error, with `meta.cursor` where to resume. For `stats`, each line is a row. `replies --by person` needs every reply first, so its rows are printed at the end. |
+| `--cursor <cursor>` | `campaigns`, `senders`, `leads`, `lists`, `replies`, `tags`, `blocklist`, `webhooks`, `native --all` | Resume a listing from the `meta.cursor` an earlier run printed, with the same filters. A cursor is bound to the filters it was made with (`--campaign`, `--list`, `--since`, `--status`, `--category` and the rest), and any other is refused as `Invalid`. Pages are read at `--limit`'s size, so a run `--limit` stopped ends on a page and the next one repeats no record. Where a page is cut, `meta.repeats` says how many of the first records the next run reads again, so dedupe on `ref`. `meta.cursor` is `null` when the next run starts from the beginning. `replies --by person` refuses `--cursor` because its cursor is a message position. |
+| `--jsonl` | `campaigns`, `senders`, `leads`, `lists`, `replies`, `tags`, `blocklist`, `webhooks`, `thread`, `stats`, `native --all` | Print one record per line as each page arrives, instead of one JSON document, so a load of any size never sits in memory. Standard output holds records and nothing else. The envelope without its data, `{ "meta": ..., "ok": true }`, is the last line on standard error, with `meta.records` counting the lines on standard output. A failure part way leaves standard output with the records already printed, and prints `<code>: <message>` then `{ "ok": false, "error": ..., "meta": ... }` as the last line on standard error, with `meta.cursor` where to resume. For `stats`, each line is a row. `replies --by person` needs every reply first, so its rows are printed at the end. |
 | `--status <status>` | `campaigns` | Only campaigns with this status: `active`, `paused`, `draft`, `completed`, `archived` or `unknown`. |
 | `--search <text>` | `campaigns` | Only campaigns whose name contains this text, after NFKC normalization and case folding. Every campaign is read to find them. |
 | `--stats` | `campaign` | The campaign's counts. |
@@ -67,6 +67,9 @@ A command takes only the arguments its usage line shows. `stats <campaign>`, `le
 | `--from <date>`, `--to <date>` | `campaign --stats`, `stats` | First and last day counted. A day, `YYYY-MM-DD`, or an ISO 8601 date and time with its offset, such as `2026-11-10T09:00:00Z`, which counts the UTC day it falls on. |
 | `--scope <scope>` | `stats` | `workspace`, the default, for the account's totals; `campaign` for a row per campaign; `sender` for a row per sender. Every sender is read in batches where the vendor allows it (`stats.bySenders`, Instantly: 200 mailboxes a request); elsewhere `--scope sender` is refused as `Unsupported` before any request, and `--sender` reads one. |
 | `--sender <id>` | `stats` | One sender's rows. |
+| `--all` | `native` | Follow a cursor-paged native read to its last page and print the merged records as one list (`data.items`). Refused as `Invalid`, before any request, for a read that is not paged by cursor. |
+| `--max-pages <n>` | `native --all` | Stop after this many pages. A positive whole number. |
+| `--max-records <n>` | `native --all` | Stop after this many records, and ask for pages of at most that size. A positive whole number. |
 | `--by <grouping>` | `campaign --stats`, `stats`, `replies` | For stats, `day` gives one row per day and `total`, the default, one total row. For `replies`, `person` gives one row per person instead of one per message. Any other value is refused as `Invalid`. |
 | `--campaign <id or name>` | `leads`, `replies`, `webhooks` | Only records for this campaign. Campaign names are compared after NFKC normalization and case folding. A name that is not the campaign's whole name but matches one campaign by a word of it, or by part of it, reads that campaign, and `meta.notes` and stderr say which. |
 | `--list <id or name>` | `leads` | Only leads in this saved list. |
@@ -233,6 +236,23 @@ A `mailto:` link is read as the address in it. A company domain such as `acme.co
 </include>
 
 The last command constructed the Instantly adapter with a placeholder key and listed its catalog. No request was made. A native read on a real adapter was not run by this sample.
+
+### native --all
+
+A native read answers one page. `outbound native <name> --all` follows a read that pages by cursor (the catalog shows `paging` on it) to its last page, and prints every record in `data.items`, so the caller writes no loop over `next_starting_after`. It costs one request per page, counted against the rate budget and `--max-requests` like any other walk.
+
+```sh
+outbound native senderCampaigns --input '{"email":"a@example.com"}' --all
+outbound native auditLogs --all --max-pages 2          # exit 3, meta.cursor set
+outbound native auditLogs --all --cursor <meta.cursor> # the rest
+outbound native dfyAccounts --all --jsonl > accounts.jsonl
+```
+
+- **`--max-pages` and `--max-records` stop it early.** The answer then has `meta.complete: false`, a note that names the cap, `meta.cursor` to pass back with `--all --cursor` and the same `--input`, and exit code 3. A run stopped on a page boundary resumes with no record twice; one stopped inside a page says in a note how many records the next run reads again, so dedupe on `id`. A walk stopped exactly at the vendor's last page can still say it stopped, because Instantly sends a next cursor on a last page too: the resumed run then reads an empty page.
+- **`--jsonl` writes one record per line** as each page arrives, with the summary as the last line on stderr, as on the other listings.
+- **`--max-pages`, `--max-records`, `--cursor` and `--jsonl` need `--all`** on `native`; without it they are refused as `Invalid`. So is `--cursor` together with the vendor's own `starting_after` in `--input`, and `--all` on a read with no cursor paging, which is every read of Smartlead, EmailBison and HeyReach today.
+- **Pages are 100 records**, or `--max-records` when that is smaller, unless `--input` sets the read's own `limit`.
+- **No cap without a flag.** `--all` alone reads every page: set `--max-pages`, `--max-records` or `--max-requests` when the data may be large. Tests walk fixture pages; no walk was run against a live account.
 
 ## version and update
 

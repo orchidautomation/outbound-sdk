@@ -18,7 +18,7 @@ Usage: outbound <command> [options]
   leads [--campaign ID|NAME | --list ID|NAME] [--since DATE] [--limit N] [--cursor C] [--jsonl]  --since keeps the leads created since then (a lead updated later is not); with --since, --limit defaults to the whole window up to 2000
   lists [--limit N] [--cursor C] [--jsonl]
   limits
-  native [name] [--input JSON]   the vendor's own reads; no name lists them
+  native [name] [--input JSON] [--all [--max-pages N] [--max-records N] [--cursor C] [--jsonl]]   the vendor's own reads; no name lists them; --all follows a cursor-paged read to its last page
   person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; --limit defaults to 20 (max 50); a lead ref is taken as another command printed it
   replies [--campaign ID|NAME] [--category positive|negative|neutral|ooo|...] [--since DATE] [--limit N] [--cursor C] [--jsonl] [--bodies] [--by person] [--include-inbox]  one record per message; --by person gives one row per person and --limit counts people. --since keeps replies received since then; --limit defaults to 50, or with --since to the whole window up to 2000. --cursor cannot be used with --by person. --include-inbox adds conversations outside every campaign (HeyReach)
   senders [--limit N] [--cursor C] [--jsonl]

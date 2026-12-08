@@ -42,7 +42,7 @@ Three reads: a typed native read, a native read by name, and a raw `GET`. The la
 
 - **`data` is the vendor's payload**, with the vendor's field names: `leadFullName`, `totalCount`, `campaignStatus`.
 - **`meta` is the SDK's**, the same as on any read: `provider`, `requests`, `evidence`.
-- **One call is one request.** The first answer says `totalCount: 3` and holds two items. Nothing follows pages for you: pass the vendor's own paging parameters, here `offset`, and call again. `meta.complete` is `true` because the one request succeeded. It does not know about the vendor's paging.
+- **One call is one request.** The first answer says `totalCount: 3` and holds two items. `read` does not follow pages: pass the vendor's own paging parameters, here `offset`, and call again. `meta.complete` is `true` because the one request succeeded. It does not know about the vendor's paging. A read that pages by cursor (Instantly's) can be followed with [`readAll`](/docs/native#read-every-page).
 - **`raw.get` returns the payload alone**, with no `meta`.
 
 ## List the catalog
@@ -107,7 +107,7 @@ All three adapters declare a catalog. The last line is the in-memory stand-in th
 
 ## What it costs in vendor requests
 
-One native or raw call is one vendor request, counted against the same rate budget as normalized reads. A read can name its own rate lane where the vendor limits an endpoint separately. Listing the catalog costs nothing. To read every page of a vendor list you make one call per page, so set `maxRequests` on the instance or on the call when a loop drives it.
+One native or raw call is one vendor request, counted against the same rate budget as normalized reads. A read can name its own rate lane where the vendor limits an endpoint separately. Listing the catalog costs nothing. To read every page of a vendor list you make one call per page, or one `readAll` that makes them for you; set `maxRequests` on the instance or on the call when a loop or a walk drives it.
 
 ## When it cannot answer
 

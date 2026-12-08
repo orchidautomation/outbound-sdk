@@ -3,6 +3,7 @@
 
 export const OPTIONS = {
   agent: { type: "string" },
+  all: { type: "boolean" },
   bodies: { type: "boolean" },
   by: { type: "string" },
   cache: { type: "string" },
@@ -25,6 +26,8 @@ export const OPTIONS = {
   jsonl: { type: "boolean" },
   limit: { type: "string" },
   list: { type: "string" },
+  "max-pages": { type: "string" },
+  "max-records": { type: "string" },
   "max-requests": { type: "string" },
   "no-redact": { type: "boolean" },
   project: { type: "boolean" },

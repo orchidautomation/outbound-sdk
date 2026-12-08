@@ -7,7 +7,7 @@ import {
   inQuery,
   inQueryRequired,
 } from "../internal/native.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, docs, PAGE } from "./native-params.ts";
 
 export const CAMPAIGN_READS = defineNative({
   campaignAnalytics: {
@@ -72,6 +72,7 @@ export const CAMPAIGN_READS = defineNative({
     description: "The campaigns one mailbox sends for.",
     docs: docs("accountcampaignmapping/get-campaigns-associated-with-an-email"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       email: inPath("The mailbox address."),

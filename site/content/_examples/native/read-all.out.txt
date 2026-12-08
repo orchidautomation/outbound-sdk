@@ -1,0 +1,4 @@
+every page: 5 records
+two pages: 4 records, truncated: true
+the rest: [{"id":"log-5"}]
+OutboundError: launchedCampaignCount is not paged by cursor on instantly, so --all has nothing to follow. Run it without --all (outbound.native.read in code).

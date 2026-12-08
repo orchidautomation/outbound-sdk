@@ -27,6 +27,7 @@ export type {
   MessageFilters,
   NativeClient,
   NativeParams,
+  NativeReadAllOptions,
   NativeReads,
   NativeResult,
   OutboundApi,
@@ -79,6 +80,7 @@ export { defineNative } from "./internal/native.ts";
 export type {
   NativeCatalog,
   NativeParam,
+  NativePaging,
   NativeParamsOf,
   NativeRead,
   NoNative,
