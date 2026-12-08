@@ -295,6 +295,17 @@ export interface Adapter<Native extends NativeCatalog = NoNative> {
    * as one.
    */
   readonly fieldCoverage?: FieldCoverage | undefined;
+  /**
+   * The most days one analytics read can cover, by stats scope, for a scope
+   * the vendor limits. `stats()` over a longer range reads in windows of at
+   * most this many days and merges them. Omitted, or a scope not listed: one
+   * read for any range. The adapter splits the range itself; this lets the
+   * shared `stats()` refuse before the first request when the call's request
+   * cap can't cover every window, and say in `meta.notes` that it split.
+   */
+  readonly statsWindowDays?:
+    | Readonly<Partial<Record<MetricScope, number>>>
+    | undefined;
   /** Request costs by operation kind, for `outbound.estimate()`. */
   readonly costs?: Readonly<Record<string, OperationCost>> | undefined;
   /**

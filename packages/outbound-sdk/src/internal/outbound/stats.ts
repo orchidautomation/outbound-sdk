@@ -1,5 +1,6 @@
 import { requireCapability } from "../capabilities.ts";
 import type { CapabilityKey } from "../capabilities.ts";
+import { dayWindows } from "../day-windows.ts";
 import type { CallState } from "../engine/request.ts";
 import { metricRowSchema, senderSchema } from "../entities.ts";
 import type { MetricScope } from "../entities.ts";
@@ -83,6 +84,67 @@ const requireDays = (core: Core, scope: MetricScope): void => {
   }
 };
 
+/** A day, `YYYY-MM-DD`, of an epoch-millisecond instant, in UTC. */
+const utcDay = (instant: number): string =>
+  new Date(instant).toISOString().slice(0, 10);
+
+interface Split {
+  readonly maxDays: number;
+  readonly to: string;
+  readonly windows: number;
+}
+
+/**
+ * The windows an adapter will read a range in, for a scope it limits, and the
+ * range's end. A range with a `from` and no `to` runs to today in UTC, so the
+ * adapter and this check split the same days. `undefined` when the scope has
+ * no limit, or the range has no start.
+ */
+const splitOf = (
+  core: Core,
+  scope: MetricScope,
+  from: string | undefined,
+  to: string | undefined
+): Split | undefined => {
+  const maxDays = core.adapter.statsWindowDays?.[scope];
+  const end = to ?? utcDay(core.engine.now());
+
+  if (maxDays === undefined || from === undefined || from > end) {
+    return undefined;
+  }
+
+  return { maxDays, to: end, windows: dayWindows(from, end, maxDays).length };
+};
+
+/**
+ * Refuses a read whose windows the call's request cap can't cover, before any
+ * request: a window is at least one request, and listing every sender is one
+ * more. A cap that lasts a whole run, or the tracking and 200-sender batches
+ * on top, still stop the call partway with the engine's own error.
+ */
+const assertWindowsFit = (
+  core: Core,
+  state: CallState,
+  split: Split,
+  listing: boolean
+): void => {
+  if (state.maxRequests === undefined) {
+    return;
+  }
+
+  const { maxDays, windows } = split;
+  const needed = windows + (listing ? 1 : 0);
+  const left = state.maxRequests - state.requests;
+
+  if (needed > left) {
+    throw new OutboundError(
+      "RateLimited",
+      `Reading this range takes at least ${plural(needed, "request")} to ${core.adapter.name}: ${plural(windows, "window")} of ${plural(maxDays, "day")} at most${listing ? ", and one to list the senders" : ""}. The call's budget is ${plural(left, "request")}. Raise ${state.maxRequestsSetBy ?? "maxRequests"} or ask for a shorter range.`,
+      { limit: "call", provider: core.adapter.name }
+    );
+  }
+};
+
 /**
  * Counts for a scope, as totals or one row per day. Async, so a refused
  * input or capability rejects like every other failure of the call.
@@ -146,12 +208,26 @@ export const readStats = async (
     requireDays(core, scope);
   }
 
+  const split = splitOf(core, scope, from, to);
+
   return await perform(core, "stats", options, async (state) => {
+    if (split !== undefined) {
+      assertWindowsFit(core, state, split, everySender);
+    }
+
     const senders = everySender ? await everySenderId(core, state) : scopeIds;
 
     const listed = everySender
       ? [`Read every sender: ${plural(senders?.length ?? 0, "sender")} listed.`]
       : [];
+
+    // `windows` is 1 when the range fits one read: nothing to say.
+    const splitNote =
+      split !== undefined && split.windows > 1 && from !== undefined
+        ? [
+            `${core.adapter.name} reads at most ${plural(split.maxDays, "day")} of ${scope} stats at a time, so ${from} to ${split.to} was read in ${split.windows} windows and merged.`,
+          ]
+        : [];
 
     if (senders !== undefined && senders.length === 0) {
       return {
@@ -173,7 +249,7 @@ export const readStats = async (
           scope,
           scopeId: options.scopeId,
           scopeIds: senders,
-          to,
+          to: split?.to ?? to,
         },
       },
       infoFor(core, state)
@@ -184,7 +260,7 @@ export const readStats = async (
         complete: true,
         evidence: output.evidence,
         fetchedAt: output.fetchedAt,
-        notes: [...listed, ...(output.notes ?? [])],
+        notes: [...listed, ...splitNote, ...(output.notes ?? [])],
         stale: output.stale,
       }),
       rows: checked(core, metricRowSchema, output.items, "stats"),

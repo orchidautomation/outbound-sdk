@@ -15,6 +15,7 @@ import {
   costs,
   fields,
   limits,
+  STATS_WINDOW_DAYS,
   WORKSPACE_ENV,
 } from "./capabilities.ts";
 import { createClient } from "./client.ts";
@@ -95,6 +96,7 @@ export const instantly = (
     native: NATIVE,
     raw: client.raw,
     secrets: [apiKey],
+    statsWindowDays: STATS_WINDOW_DAYS,
     workspaceId,
   };
 };

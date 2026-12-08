@@ -188,6 +188,34 @@ export const sumCounts = (rows: readonly MetricCounts[]): MetricCounts => {
   return total;
 };
 
+/**
+ * The total of a range read in several windows, one list of rows each. A
+ * count is `null` when any window that has rows left it `null`, since that
+ * window did not measure it and adding the others would understate it
+ * without saying so. A window with no rows adds nothing and nulls nothing.
+ * One window gives what `sumCounts` gives. Unique counts are summed across
+ * windows, as across days.
+ */
+export const sumWindows = (
+  windows: readonly (readonly MetricCounts[])[]
+): MetricCounts => {
+  const sums = windows.flatMap((rows) =>
+    rows.length > 0 ? [sumCounts(rows)] : []
+  );
+
+  const total = emptyCounts();
+
+  for (const key of COUNT_KEYS) {
+    const values = sums.map((sum) => sum[key] ?? null);
+
+    if (values.length > 0 && !values.includes(null)) {
+      total[key] = values.reduce<number>((all, value) => all + (value ?? 0), 0);
+    }
+  }
+
+  return total;
+};
+
 const TRACKED_KEYS = [
   "clicked",
   "clickedTotal",

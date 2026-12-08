@@ -262,6 +262,13 @@ export const costs = {
   "workspaces.list": { perPage: 1 },
 } satisfies Record<string, OperationCost>;
 
+/**
+ * `GET /accounts/analytics/daily`: "The maximum range is 31 days" (OpenAPI,
+ * fetched 2026-12-08), both ends counted. No other analytics endpoint states
+ * a limit. A longer sender range is read in windows of at most this long.
+ */
+export const STATS_WINDOW_DAYS = { sender: 31 } as const;
+
 export const caveats: readonly string[] = [
   "The reads were run once, read-only, against one live workspace on 2026-11-14. Fixtures are still built from the API V2 documentation, and subsequences, a campaign's own webhooks and a second page of most lists were not exercised because that workspace had none or too few.",
   "Added from the API reference after that live run and not run against a live workspace: stats for every campaign (GET /campaigns/analytics with no id, where open_count is leads and no interested count exists), a mailbox's campaigns (GET /account-campaign-mappings), the unread filter (is_unread), lists.get with its size from verification-stats, webhooks.get, and a sender's tags and mailProvider.",
@@ -297,4 +304,5 @@ export const caveats: readonly string[] = [
   "Messages of a thread are found with the documented search value thread:<id>.",
   "Instantly's email list does not hold every email a campaign sent (seen live: a lead on its sixth step had one sent email and two replies). A timeline or a thread can therefore be shorter than the sequence; a lead's engagement.stepIndex says how far it got. A received email carries the step it replies to.",
   "A message's or reply's url opens its thread in the Unibox: https://app.instantly.ai/app/unibox?thread_search=thread:<thread_id>&selected_wks=<organization_id>. Instantly documents unibox_url on reply webhooks (\"URL to view the conversation in Unibox\") but not how it is built; on 2026-11-17 the unibox_url of four live reply_received deliveries, all naming one email, was exactly this, from that email's thread_id and organization_id. The link needs a signed-in Instantly session, and was not opened in a browser. An email without a thread_id or organization_id has a null url.",
+  "A sender's stats over more than 31 days are read in windows of at most 31 days and merged (GET /accounts/analytics/daily refuses a longer range). That both ends of a window are included is read from the API reference's example, and a long range was not run against a live workspace.",
 ];
