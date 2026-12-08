@@ -114,6 +114,6 @@ test("under a campaign scope each read answers for the scope's campaigns, or is 
     "sender s1 campaigns walk": "c1,c3,c5",
     "senders, at most 2": "s1,s2",
     "stats of c2, outside": "Invalid",
-    "stats of the scope's senders": "Unsupported",
+    "stats of the scope's senders": "rows",
   });
 });

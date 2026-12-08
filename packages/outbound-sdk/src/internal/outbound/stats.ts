@@ -2,10 +2,12 @@ import { requireCapability } from "../capabilities.ts";
 import type { CapabilityKey } from "../capabilities.ts";
 import type { CallState } from "../engine/request.ts";
 import { metricRowSchema, senderSchema } from "../entities.ts";
-import type { MetricScope } from "../entities.ts";
+import type { Evidence, MetricRow, MetricScope } from "../entities.ts";
 import { OutboundError } from "../errors.ts";
 import type { Json } from "../json.ts";
+import { emptyCounts, metricRow } from "../metrics.ts";
 import { plural } from "../numbers.ts";
+import { makeRef, parseRef, sourceIdFor } from "../ref.ts";
 import type { StatsResult, TopLevelStatsOptions } from "./api.ts";
 import { checked, infoFor, metaFor, perform } from "./core.ts";
 import type { Core } from "./core.ts";
@@ -68,6 +70,59 @@ const everySenderId = async (
   } while (next !== undefined);
 
   return [...ids];
+};
+
+/**
+ * A row of unknowns for each sender asked about that the read gave no row
+ * for: its adapter could not read it, so its counts are `null`, never 0. An
+ * adapter that read a sender and found nothing returns a row of zeros, so a
+ * missing row is always "could not read".
+ */
+const unreadRows = (
+  core: Core,
+  asked: readonly string[],
+  rows: readonly MetricRow[],
+  evidence: Evidence
+): MetricRow[] => {
+  const { adapter } = core;
+  const read = new Set(rows.map((row) => row.scopeRef));
+  const unread = new Map<string, MetricRow>();
+
+  for (const id of asked) {
+    // A combined adapter routes by ref, so the ref says which member it is.
+    const parts =
+      adapter.members === undefined
+        ? {
+            provider: adapter.name,
+            sourceId: sourceIdFor(id, adapter.name, adapter.workspaceId),
+            workspaceId: adapter.workspaceId,
+          }
+        : parseRef(id);
+
+    if (parts === null) {
+      continue;
+    }
+
+    const scopeRef = makeRef(parts.provider, parts.workspaceId, parts.sourceId);
+
+    if (!read.has(scopeRef) && !unread.has(scopeRef)) {
+      unread.set(
+        scopeRef,
+        metricRow(
+          {
+            provider: parts.provider,
+            scope: "sender",
+            scopeId: parts.sourceId,
+            workspaceId: parts.workspaceId,
+          },
+          emptyCounts(),
+          { evidence }
+        )
+      );
+    }
+  }
+
+  return [...unread.values()];
 };
 
 /** Rows by day need `stats.byDay`, and a step's need `stats.byStepDay` as well. */
@@ -179,15 +234,30 @@ export const readStats = async (
       infoFor(core, state)
     );
 
+    const rows = checked(core, metricRowSchema, output.items, "stats");
+
+    // A sender asked about with no row was not read: say so, with unknowns.
+    const unread =
+      senders === undefined
+        ? []
+        : unreadRows(core, senders, rows, output.evidence);
+
+    const unreadNote =
+      unread.length === 0
+        ? []
+        : [
+            `Could not read stats for ${unread.length} of ${plural(new Set(senders).size, "sender")}; their rows have null counts.`,
+          ];
+
     return {
       meta: metaFor(core, state, {
-        complete: true,
+        complete: unread.length === 0,
         evidence: output.evidence,
         fetchedAt: output.fetchedAt,
-        notes: [...listed, ...(output.notes ?? [])],
+        notes: [...listed, ...(output.notes ?? []), ...unreadNote],
         stale: output.stale,
       }),
-      rows: checked(core, metricRowSchema, output.items, "stats"),
+      rows: [...rows, ...unread],
     };
   });
 };

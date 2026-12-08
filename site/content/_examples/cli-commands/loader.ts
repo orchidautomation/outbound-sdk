@@ -31,6 +31,6 @@ await outbound("leads", "--jsonl", "--cursor", meta.cursor);
 // Leads created since a time.
 await outbound("leads", "--since", "2026-10-01", "--compact");
 
-// Every sender's rows in one read needs stats.bySenders, which the demo
-// adapter does not have: refused before any request.
+// A row for every sender the demo lists. The demo seeds no per-sender stats,
+// so each shows 0 counts, the way a sender that sent nothing does.
 await outbound("stats", "--scope", "sender");

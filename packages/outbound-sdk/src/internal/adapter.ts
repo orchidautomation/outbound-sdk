@@ -178,7 +178,12 @@ export interface StatsQuery {
   readonly scopeId?: string | undefined;
   /**
    * Several senders, for the sender scope in place of `scopeId`, where the
-   * adapter declares `stats.bySenders`. Each row's `scopeRef` is its sender.
+   * adapter declares `stats.bySenders`. Each row's `scopeRef` is its sender. Return a row
+   * for each sender the adapter read, with 0 counts for one that had no
+   * activity (and, by day, a row for each day of the range). Leave out one it
+   * could not read and say so with `ctx.note`: the caller gives it a row of
+   * `null` counts and marks the answer partial. Never fill in 0 for a count
+   * the vendor does not report.
    */
   readonly scopeIds?: readonly string[] | undefined;
   /** Inclusive `YYYY-MM-DD`. */

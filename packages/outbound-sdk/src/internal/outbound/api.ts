@@ -228,8 +228,11 @@ export interface TopLevelStatsOptions extends StatsOptions {
   readonly scopeId?: string | undefined;
   /**
    * Several senders in one read, for the `sender` scope in place of
-   * `scopeId`. Each row's `scopeRef` says which sender it is; a sender the
-   * vendor has no rows for has none. Needs `stats.bySenders`.
+   * `scopeId`. Each row's `scopeRef` says which sender it is, and every sender
+   * asked about has at least one row. A sender with no activity has 0 counts
+   * (a row for each day of the range with `by: "day"`). A sender the adapter
+   * could not read has `null` counts, and `meta.complete` is `false` with a
+   * note. Needs `stats.bySenders`.
    */
   readonly scopeIds?: readonly string[] | undefined;
 }

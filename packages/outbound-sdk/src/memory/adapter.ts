@@ -91,6 +91,7 @@ const FULL_CAPABILITIES: CapabilityDeclaration = {
   "sequence.subsequences": true,
   "stats.byDay": "exact",
   "stats.bySender": "exact",
+  "stats.bySenders": "exact",
   "stats.byStep": "exact",
   "stats.byStepDay": "exact",
   "stats.allCampaigns": "full",
