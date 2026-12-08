@@ -1,8 +1,11 @@
 import type { AdapterContext, StatsQuery } from "../internal/adapter.ts";
+import { dayWindows } from "../internal/day-windows.ts";
 import type { MetricRow } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { text } from "../internal/json.ts";
+import type { JsonObject } from "../internal/json.ts";
 import { applyTracking, ownTracking } from "../internal/tracking.ts";
+import { STATS_WINDOW_DAYS } from "./capabilities.ts";
 import type { InstantlyClient } from "./client.ts";
 import {
   campaignRow,
@@ -24,20 +27,54 @@ const range = (query: StatsQuery) => ({
   start_date: query.from,
 });
 
+/**
+ * `GET /accounts/analytics/daily` for these mailboxes (200 at most each read),
+ * one list of days for each window of the range. Instantly refuses a range of
+ * more than 31 days, so a longer one is read in windows that cover it once.
+ * With no start or end the range is the caller's, as is.
+ */
+const dailyWindows = async (
+  client: InstantlyClient,
+  ctx: AdapterContext,
+  query: StatsQuery,
+  chunks: readonly (string | readonly string[])[]
+): Promise<JsonObject[][]> => {
+  const windows =
+    query.from !== undefined && query.to !== undefined
+      ? dayWindows(query.from, query.to, STATS_WINDOW_DAYS.sender)
+      : [{ from: query.from, to: query.to }];
+
+  return await Promise.all(
+    windows.map(async (window) => {
+      const batches = await Promise.all(
+        chunks.map((emails) =>
+          client.getRows(ctx, "/accounts/analytics/daily", {
+            query: {
+              end_date: window.to,
+              emails,
+              start_date: window.from,
+            },
+          })
+        )
+      );
+
+      return batches.flat();
+    })
+  );
+};
+
 const senderStats = async (
   client: InstantlyClient,
   ctx: AdapterContext,
   scope: RowScope,
   query: StatsQuery
 ): Promise<MetricRow[]> => {
-  const days = await client.getRows(ctx, "/accounts/analytics/daily", {
-    query: { ...range(query), emails: scope.scopeId },
-  });
+  const windows = await dailyWindows(client, ctx, query, [scope.scopeId]);
 
   const rows =
     query.by === "day"
-      ? days.map((day) => dailyRow(scope, day))
-      : [summedRow(scope, days)];
+      ? windows.flat().map((day) => dailyRow(scope, day))
+      : [summedRow(scope, windows)];
 
   // A mailbox sends for many campaigns, so it is judged like the workspace.
   return applyTracking(
@@ -65,32 +102,28 @@ const sendersStats = async (
       scopeIds.slice(index * EMAILS_AT_MOST, (index + 1) * EMAILS_AT_MOST)
   );
 
-  const batches = await Promise.all(
-    chunks.map((emails) =>
-      client.getRows(ctx, "/accounts/analytics/daily", {
-        query: { ...range(query), emails },
-      })
-    )
-  );
-
-  const days = batches.flat();
+  const windows = await dailyWindows(client, ctx, query, chunks);
 
   // Rows name the mailbox in Instantly's casing; the scope keeps the caller's.
   const byEmail = new Map(scopeIds.map((id) => [id.toLowerCase(), id]));
 
   const rows = scopeIds.flatMap((scopeId) => {
-    const own = days.filter(
-      (day) =>
-        byEmail.get(text(day.email_account)?.toLowerCase() ?? "") === scopeId
+    const owned = windows.map((days) =>
+      days.filter(
+        (day) =>
+          byEmail.get(text(day.email_account)?.toLowerCase() ?? "") === scopeId
+      )
     );
 
     const scope: RowScope = { ...client.identity, scope: "sender", scopeId };
 
     if (query.by === "day") {
-      return own.map((day) => dailyRow(scope, day));
+      return owned.flat().map((day) => dailyRow(scope, day));
     }
 
-    return own.length === 0 ? [] : [summedRow(scope, own)];
+    return owned.every((days) => days.length === 0)
+      ? []
+      : [summedRow(scope, owned)];
   });
 
   return applyTracking(

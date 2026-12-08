@@ -23,7 +23,7 @@
 import type { MetricRow } from "../internal/entities.ts";
 import { count, text } from "../internal/json.ts";
 import type { JsonObject } from "../internal/json.ts";
-import { emptyCounts, sumCounts, metricRow } from "../internal/metrics.ts";
+import { emptyCounts, metricRow, sumWindows } from "../internal/metrics.ts";
 import type { MetricCounts, RowScope } from "../internal/metrics.ts";
 import { variantKey } from "../internal/sequence.ts";
 
@@ -105,14 +105,18 @@ export const dailyRow = (scope: RowScope, raw: JsonObject): MetricRow =>
   metricRow(scope, dailyCounts(raw), { date: text(raw.date), timezone: "UTC" });
 
 /**
- * A total built by adding daily rows. Unique counts are summed across days,
- * which over-counts a person seen on more than one day, so it is `derived`.
+ * A total built by adding daily rows, one list for each window the range was
+ * read in. Unique counts are summed across days, which over-counts a person
+ * seen on more than one day, so it is `derived`. A count one window's days
+ * leave out is unknown for the range (`sumWindows`).
  */
 export const summedRow = (
   scope: RowScope,
-  days: readonly JsonObject[]
+  windows: readonly (readonly JsonObject[])[]
 ): MetricRow =>
-  metricRow(scope, sumCounts(days.map(dailyCounts)), { evidence: "derived" });
+  metricRow(scope, sumWindows(windows.map((days) => days.map(dailyCounts))), {
+    evidence: "derived",
+  });
 
 /**
  * `GET /campaigns/analytics/steps`. Step and variant are both counted from 0
