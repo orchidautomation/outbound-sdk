@@ -266,6 +266,13 @@ const blockCommands = (file: string, body: string): Command[] => {
   return found;
 };
 
+/** Every variable a provider's key is read from. */
+const KEY_VARS = providers.flatMap((provider) =>
+  provider.envVars
+    .filter((variable) => variable.required)
+    .map((variable) => variable.name)
+);
+
 /** Every `outbound …` or `npx outbound-sdk …` line in a `sh` block. */
 const commands = (file: string): Command[] =>
   [
@@ -286,6 +293,16 @@ for (const skill of skills) {
 
       const saved = process.env["OUTBOUND_SDK_PROVIDER"];
       const output: string[] = [];
+
+      // `doctor` sends a request for every key it finds, so a developer's real
+      // keys must not reach a command the test runs.
+      const keys = new Map(
+        KEY_VARS.map((name) => [name, process.env[name]] as const)
+      );
+
+      for (const name of KEY_VARS) {
+        delete process.env[name];
+      }
 
       if (provider === undefined) {
         delete process.env["OUTBOUND_SDK_PROVIDER"];
@@ -310,6 +327,12 @@ for (const skill of skills) {
           `${relative(command.file)}: ${command.line}\n${output.join("\n")}`
         );
       } finally {
+        for (const [name, value] of keys) {
+          if (value !== undefined) {
+            process.env[name] = value;
+          }
+        }
+
         if (saved === undefined) {
           delete process.env["OUTBOUND_SDK_PROVIDER"];
         } else {

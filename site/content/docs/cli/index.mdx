@@ -74,7 +74,7 @@ A command runs with one [plugin](/docs/plugins) by default, [identity](/docs/plu
 
 A config file may choose one `adapter` or an `adapters` list instead of the environment. The list is read as one combined instance: every record keeps its provider and workspace ref, and a command or MCP server can read across all of them. Set a distinct `workspaceId` for each account on the same provider. `--provider` cannot be combined with a configured adapter and is refused with `Invalid`. If `OUTBOUND_SDK_PROVIDER` is set, it is ignored and one note is printed to stderr.
 
-`help` and `providers` need no adapter and work with nothing set.
+`help`, `providers` and `doctor` need no adapter and work with nothing set. `outbound doctor` shows which keys the CLI found and whether each works.
 
 ## Output
 
@@ -118,9 +118,9 @@ The rest of a record's, a tool's or an insight's `meta`, such as `evidence` and 
 
 | Exit code | When |
 | --- | --- |
-| `1` | Anything else: an unknown command or option, a missing argument, a flag value that is not one of the allowed words, a record that does not exist (a campaign, sender, thread, or the campaign or list `leads` reads), a read the adapter cannot serve, a rejected key, or a tool whose result is `{ "ok": false }`. |
+| `1` | Anything else: an unknown command or option, a missing argument, a flag value that is not one of the allowed words, a record that does not exist (a campaign, sender, thread, or the campaign or list `leads` reads), a read the adapter cannot serve, a rejected key (`doctor` exits 1 when a key it found is rejected), or a tool whose result is `{ "ok": false }`. |
 | `2` | `tool` was given no `--input` and the tool needs one. |
-| `3` | The answer has `meta.complete: false`, including an insight stopped by a cap or a list stopped by `--limit`. A cut list also has `meta.cursor` to resume from. |
+| `3` | The answer has `meta.complete: false`, including an insight stopped by a cap or a list stopped by `--limit`. A cut list also has `meta.cursor` to resume from. `doctor` exits 3 when a key it found could not be checked: a 429, a 5xx or a network failure. |
 | `4` | `--fail-on-findings` was given and the answer contains findings. |
 | `0` | The command got a complete answer; with `--fail-on-findings`, it has no findings. |
 

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { createMcpServer, PROTOCOL_VERSIONS, run } from "../src/cli/index.ts";
 import { createOutbound } from "../src/index.ts";
 import { demoData, memory } from "../src/memory/index.ts";
+import { providers } from "../src/providers/index.ts";
 import { createClock } from "./helpers/clock.ts";
 import { createFetch, json, testAdapter } from "./helpers/http.ts";
 
@@ -65,6 +66,59 @@ test("prints help with no command, and lists providers without a key", async () 
     )
   );
   assert.ok(!providers.out.includes("\n"), "--compact prints one line");
+});
+
+test("providers exits 0 with no key and no adapter", async () => {
+  const names = providers.flatMap((provider) =>
+    provider.envVars.map((variable) => variable.name)
+  );
+
+  const saved = new Map(
+    [...names, "OUTBOUND_SDK_PROVIDER"].map(
+      (name) => [name, process.env[name]] as const
+    )
+  );
+
+  for (const name of saved.keys()) {
+    delete process.env[name];
+  }
+
+  try {
+    for (const selected of [undefined, "nope"]) {
+      if (selected !== undefined) {
+        process.env.OUTBOUND_SDK_PROVIDER = selected;
+      }
+
+      const out: string[] = [];
+
+      // No `adapter`: the command must not need one.
+      const code = await run(["providers"], {
+        stderr: () => {},
+        stdout: (text) => {
+          out.push(text);
+        },
+      });
+
+      const answer = JSON.parse(out.join("\n")) as {
+        data: { items: unknown[] };
+        meta: { requests: number };
+        ok: boolean;
+      };
+
+      assert.equal(code, 0);
+      assert.equal(answer.ok, true);
+      assert.equal(answer.data.items.length, providers.length);
+      assert.equal(answer.meta.requests, 0);
+    }
+  } finally {
+    for (const [name, value] of saved) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+  }
 });
 
 test("lists and reads through the SDK and prints JSON", async () => {

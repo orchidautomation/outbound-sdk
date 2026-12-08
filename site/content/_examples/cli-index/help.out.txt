@@ -8,6 +8,7 @@ Set up your coding agents with the skills and the MCP server:
 Usage: outbound <command> [options]
 
   providers
+  doctor [--card]          which vendor keys are set and whether each works: one read per key; never prints a key
   blocklist [--limit N] [--cursor C] [--jsonl]
   campaign <id or name> [--stats] [--sequence] [--subsequences] [--settings] [--from DATE] [--to DATE] [--by day|total]
   campaigns [--status active|paused|draft|completed|archived] [--search TEXT] [--limit N] [--cursor C] [--jsonl]

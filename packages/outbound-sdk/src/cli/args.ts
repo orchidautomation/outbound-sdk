@@ -40,6 +40,7 @@ const helpText = (): string =>
     "Usage: outbound <command> [options]",
     "",
     "  providers",
+    "  doctor [--card]          which vendor keys are set and whether each works: one read per key; never prints a key",
     ...[...COMMANDS.values()].map((command) => `  ${command.help}`),
     "  mcp [--tools a,b,...] [--time-budget <seconds>]",
     "                           start a local MCP server on stdio (redact is on); --tools offers only the tools named;",

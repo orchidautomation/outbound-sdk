@@ -1,0 +1,67 @@
+$ outbound doctor
+{
+  "data": {
+    "items": [
+      {
+        "envVar": "INSTANTLY_API_KEY",
+        "name": "Instantly",
+        "provider": "instantly",
+        "hint": null,
+        "key": "missing",
+        "message": null,
+        "source": null,
+        "status": null,
+        "workspaceId": null
+      },
+      {
+        "envVar": "SMARTLEAD_API_KEY",
+        "name": "Smartlead",
+        "provider": "smartlead",
+        "hint": null,
+        "key": "missing",
+        "message": null,
+        "source": null,
+        "status": null,
+        "workspaceId": null
+      },
+      {
+        "envVar": "HEYREACH_API_KEY",
+        "name": "HeyReach",
+        "provider": "heyreach",
+        "hint": null,
+        "key": "missing",
+        "message": null,
+        "source": null,
+        "status": null,
+        "workspaceId": null
+      },
+      {
+        "envVar": "EMAILBISON_API_KEY",
+        "name": "EmailBison",
+        "provider": "emailbison",
+        "hint": null,
+        "key": "missing",
+        "message": null,
+        "source": null,
+        "status": null,
+        "workspaceId": null
+      }
+    ]
+  },
+  "meta": {
+    "complete": true,
+    "notes": [],
+    "provider": null,
+    "requests": 0,
+    "throttledMs": 0
+  },
+  "ok": true
+}
+
+$ outbound doctor --card
+Instantly   INSTANTLY_API_KEY   missing
+Smartlead   SMARTLEAD_API_KEY   missing
+HeyReach    HEYREACH_API_KEY    missing
+EmailBison  EMAILBISON_API_KEY  missing
+memory needs no key.
+
