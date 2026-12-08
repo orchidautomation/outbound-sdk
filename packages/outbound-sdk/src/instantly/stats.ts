@@ -2,12 +2,15 @@ import type { AdapterContext, StatsQuery } from "../internal/adapter.ts";
 import type { MetricRow } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { text } from "../internal/json.ts";
+import type { JsonObject } from "../internal/json.ts";
 import { applyTracking, ownTracking } from "../internal/tracking.ts";
 import type { InstantlyClient } from "./client.ts";
 import {
   campaignRow,
   dailyRow,
   overviewRow,
+  quietDay,
+  quietTotal,
   stepRow,
   summedRow,
 } from "./map-stats.ts";
@@ -19,10 +22,80 @@ import {
   workspaceTracking,
 } from "./stats-tracking.ts";
 
-const range = (query: StatsQuery) => ({
-  end_date: query.to,
-  start_date: query.from,
-});
+const DAY_MS = 86_400_000;
+
+const dayOf = (time: number): string =>
+  new Date(time).toISOString().slice(0, 10);
+
+/**
+ * The days a daily read covers. Instantly's own default is the 30 days ending
+ * at `end_date`, so an open `to` is today (UTC) and an open `from` is 29 days
+ * before `to`. Naming both dates makes the read and the fill cover the same
+ * days.
+ */
+const dayRange = (query: StatsQuery, today: string = dayOf(Date.now())) => {
+  const to = query.to ?? today;
+
+  return {
+    from: query.from ?? dayOf(Date.parse(`${to}T00:00:00Z`) - 29 * DAY_MS),
+    to,
+  };
+};
+
+/** What a read sends: the dates as given, or, by day, the whole range named. */
+const range = (query: StatsQuery) => {
+  const days = query.by === "day" ? dayRange(query) : query;
+
+  return { end_date: days.to, start_date: days.from };
+};
+
+/**
+ * One mailbox's daily rows, made dense: a row for every day of the range, with
+ * zeros on the days Instantly's complete answer leaves out.
+ */
+const everyDay = (
+  scope: RowScope,
+  own: readonly JsonObject[],
+  query: StatsQuery
+): MetricRow[] => {
+  const { from, to } = dayRange(query);
+
+  const reported = new Map(own.map((day) => [text(day.date), day]));
+
+  const length = Math.max(
+    0,
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS +
+      1
+  );
+
+  const days = Array.from({ length }, (_, index) =>
+    dayOf(Date.parse(`${from}T00:00:00Z`) + index * DAY_MS)
+  );
+
+  // A day the vendor reported outside the range stays, so nothing it said is lost.
+  const dates = [...new Set([...days, ...reported.keys()])]
+    .filter((date): date is string => date !== null)
+    .toSorted();
+
+  return dates.map((date) => {
+    const day = reported.get(date);
+
+    return day === undefined ? quietDay(scope, date) : dailyRow(scope, day);
+  });
+};
+
+/** One mailbox's rows: days made dense, or one total (all zeros when it has no days). */
+const mailboxRows = (
+  scope: RowScope,
+  own: readonly JsonObject[],
+  query: StatsQuery
+): MetricRow[] => {
+  if (query.by === "day") {
+    return everyDay(scope, own, query);
+  }
+
+  return [own.length === 0 ? quietTotal(scope) : summedRow(scope, own)];
+};
 
 const senderStats = async (
   client: InstantlyClient,
@@ -34,14 +107,9 @@ const senderStats = async (
     query: { ...range(query), emails: scope.scopeId },
   });
 
-  const rows =
-    query.by === "day"
-      ? days.map((day) => dailyRow(scope, day))
-      : [summedRow(scope, days)];
-
   // A mailbox sends for many campaigns, so it is judged like the workspace.
   return applyTracking(
-    rows,
+    mailboxRows(scope, days, query),
     await workspaceTracking(client, ctx, range(query))
   );
 };
@@ -50,8 +118,21 @@ const senderStats = async (
 const EMAILS_AT_MOST = 200;
 
 /**
+ * A batch that failed for a reason that may pass, or may be the batch's alone:
+ * the vendor failed, or it or the call's deadline rate-limited us. Everything
+ * else (a revoked key, a bad request, a cap the caller set) fails the call.
+ */
+const mayPass = (error: OutboundError): boolean =>
+  !error.aborted &&
+  (error.code === "Provider" ||
+    (error.code === "RateLimited" &&
+      (error.limit === "vendor" || error.limit === "deadline")));
+
+/**
  * Several mailboxes: one daily read for each 200, and the workspace's
- * tracking once for them all, since it is the same for every mailbox.
+ * tracking once for them all, since it is the same for every mailbox. A batch
+ * that fails for a reason that may pass is left out and noted: its mailboxes
+ * have no row here, and the caller fills them with unknowns, never zeros.
  */
 const sendersStats = async (
   client: InstantlyClient,
@@ -65,7 +146,7 @@ const sendersStats = async (
       scopeIds.slice(index * EMAILS_AT_MOST, (index + 1) * EMAILS_AT_MOST)
   );
 
-  const batches = await Promise.all(
+  const settled = await Promise.allSettled(
     chunks.map((emails) =>
       client.getRows(ctx, "/accounts/analytics/daily", {
         query: { ...range(query), emails },
@@ -73,12 +154,48 @@ const sendersStats = async (
     )
   );
 
-  const days = batches.flat();
+  const failed = settled.flatMap((result, index) =>
+    result.status === "rejected"
+      ? [{ emails: chunks[index] ?? [], reason: result.reason }]
+      : []
+  );
+
+  for (const { reason } of failed) {
+    if (!OutboundError.is(reason) || !mayPass(reason)) {
+      throw reason;
+    }
+  }
+
+  const [first] = failed;
+
+  // Every batch failing is a failed call, not a partial answer.
+  if (first !== undefined && failed.length === chunks.length) {
+    throw first.reason;
+  }
+
+  if (first !== undefined && OutboundError.is(first.reason)) {
+    const lost = failed.reduce((sum, batch) => sum + batch.emails.length, 0);
+    const { code, message } = first.reason;
+
+    ctx.note(
+      `Could not read the daily stats of ${lost} ${lost === 1 ? "sender" : "senders"} (${code}: ${message}).`
+    );
+  }
+
+  const lostEmails = new Set(failed.flatMap((batch) => batch.emails));
+
+  const days = settled.flatMap((result) =>
+    result.status === "fulfilled" ? result.value : []
+  );
 
   // Rows name the mailbox in Instantly's casing; the scope keeps the caller's.
   const byEmail = new Map(scopeIds.map((id) => [id.toLowerCase(), id]));
 
   const rows = scopeIds.flatMap((scopeId) => {
+    if (lostEmails.has(scopeId)) {
+      return [];
+    }
+
     const own = days.filter(
       (day) =>
         byEmail.get(text(day.email_account)?.toLowerCase() ?? "") === scopeId
@@ -86,11 +203,7 @@ const sendersStats = async (
 
     const scope: RowScope = { ...client.identity, scope: "sender", scopeId };
 
-    if (query.by === "day") {
-      return own.map((day) => dailyRow(scope, day));
-    }
-
-    return own.length === 0 ? [] : [summedRow(scope, own)];
+    return mailboxRows(scope, own, query);
   });
 
   return applyTracking(

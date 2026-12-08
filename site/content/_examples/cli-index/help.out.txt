@@ -21,7 +21,7 @@ Usage: outbound <command> [options]
   person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; --limit defaults to 20 (max 50); a lead ref is taken as another command printed it
   replies [--campaign ID|NAME] [--category positive|negative|neutral|ooo|...] [--since DATE] [--limit N] [--cursor C] [--jsonl] [--bodies] [--by person] [--include-inbox]  one record per message; --by person gives one row per person and --limit counts people. --since keeps replies received since then; --limit defaults to 50, or with --since to the whole window up to 2000. --cursor cannot be used with --by person. --include-inbox adds conversations outside every campaign (HeyReach)
   senders [--limit N] [--cursor C] [--jsonl]
-  stats [--scope workspace|campaign|sender] [--sender ID] [--from DATE] [--to DATE] [--by day|total] [--jsonl]  --scope campaign gives a row per campaign and --scope sender a row per sender, every sender read in batches where the tool allows; --sender reads one sender
+  stats [--scope workspace|campaign|sender] [--sender ID] [--from DATE] [--to DATE] [--by day|total] [--jsonl]  --scope campaign gives a row per campaign and --scope sender a row for every sender, one that sent nothing shown as 0 and one that could not be read as null (meta.complete false), read in batches where the tool allows; --sender reads one sender
   tags [--limit N] [--cursor C] [--jsonl]
   thread <id> [--bodies] [--jsonl]
   tool <name> [--input JSON] [--card | --slack-text | --slack]  without --input, a tool that needs input fails with what it takes (exit 2)

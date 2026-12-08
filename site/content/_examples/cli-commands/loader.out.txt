@@ -15,20 +15,93 @@ $ outbound leads --since 2026-10-01 --compact
 
 $ outbound stats --scope sender
 {
-  "data": null,
-  "error": {
-    "code": "Unsupported",
-    "message": "Reading stats for every sender in one call (pass scopeId to read one sender) is not available: the memory adapter does not support it (stats.bySenders)"
+  "data": {
+    "rows": [
+      {
+        "bounced": 0,
+        "clicked": null,
+        "clickedTotal": null,
+        "completed": null,
+        "connectionsAccepted": null,
+        "connectionsSent": null,
+        "contacted": 0,
+        "delivered": 0,
+        "inmailsSent": null,
+        "leads": null,
+        "meetingsBooked": null,
+        "opened": 0,
+        "openedTotal": null,
+        "opportunities": null,
+        "opportunityValue": null,
+        "positive": 0,
+        "replied": 0,
+        "repliedAuto": null,
+        "repliedAutoTotal": null,
+        "repliedTotal": null,
+        "sent": 0,
+        "unsubscribed": null,
+        "contentHash": null,
+        "date": null,
+        "evidence": "derived",
+        "provider": "memory",
+        "schemaVersion": 1,
+        "scope": "sender",
+        "scopeRef": "memory:default:mbx_1",
+        "stepIndex": null,
+        "timezone": null,
+        "variantKey": null,
+        "workspaceId": "default"
+      },
+      {
+        "bounced": 0,
+        "clicked": null,
+        "clickedTotal": null,
+        "completed": null,
+        "connectionsAccepted": null,
+        "connectionsSent": null,
+        "contacted": 0,
+        "delivered": 0,
+        "inmailsSent": null,
+        "leads": null,
+        "meetingsBooked": null,
+        "opened": 0,
+        "openedTotal": null,
+        "opportunities": null,
+        "opportunityValue": null,
+        "positive": 0,
+        "replied": 0,
+        "repliedAuto": null,
+        "repliedAutoTotal": null,
+        "repliedTotal": null,
+        "sent": 0,
+        "unsubscribed": null,
+        "contentHash": null,
+        "date": null,
+        "evidence": "derived",
+        "provider": "memory",
+        "schemaVersion": 1,
+        "scope": "sender",
+        "scopeRef": "memory:default:mbx_2",
+        "stepIndex": null,
+        "timezone": null,
+        "variantKey": null,
+        "workspaceId": "default"
+      }
+    ]
   },
   "meta": {
-    "complete": false,
-    "notes": [],
+    "complete": true,
+    "evidence": "derived",
+    "fetchedAt": "2026-11-14T12:00:00.000Z",
+    "notes": [
+      "Read every sender: 2 senders listed."
+    ],
     "provider": "memory",
     "requests": 0,
-    "throttledMs": 0
+    "stale": false,
+    "throttledMs": 0,
+    "workspaceId": "default"
   },
-  "ok": false
+  "ok": true
 }
-Unsupported: Reading stats for every sender in one call (pass scopeId to read one sender) is not available: the memory adapter does not support it (stats.bySenders)
-(exit code 1)
 

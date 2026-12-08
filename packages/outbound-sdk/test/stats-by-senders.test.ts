@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 import { combine } from "../src/combine/index.ts";
 import {
@@ -91,29 +91,182 @@ test("instantly: 250 senders' days come in two daily reads, each row under its o
   );
   assert.equal(result.meta.requests, requests.length);
 
-  assert.equal(result.rows.length, 249 * 2);
+  // OUT-272: every sender has a row for each of the 14 days, the quiet days at 0.
+  assert.equal(result.rows.length, 250 * 14);
+  assert.equal(result.meta.complete, true);
   assert.deepEqual(
     result.rows
       .filter((row) => row.scopeRef === refOf(0))
-      .map((row) => [row.scope, row.date, row.sent]),
+      .map((row) => [row.date, row.sent]),
     [
-      ["sender", "2026-11-02", 10],
-      ["sender", "2026-11-03", 5],
+      ["2026-11-01", 0],
+      ["2026-11-02", 10],
+      ["2026-11-03", 5],
+      ...Array.from({ length: 11 }, (_, index) => [
+        `2026-11-${String(index + 4).padStart(2, "0")}`,
+        0,
+      ]),
     ]
   );
-  assert.ok(
-    result.rows.every((row) => row.scopeRef !== refOf(249)),
-    "a sender the vendor has no days for has no rows"
+  assert.deepEqual(
+    result.rows
+      .filter((row) => row.scopeRef === refOf(249))
+      .map((row) => row.sent),
+    Array.from({ length: 14 }, () => 0),
+    "a sender the vendor has no days for has a zero row for each day"
   );
 
   const totals = await settle(
     outbound.stats({ scope: "sender", scopeIds: [address(0), address(249)] })
   );
 
-  assert.equal(totals.rows.length, 1);
+  assert.equal(totals.rows.length, 2);
   assert.equal(totals.rows[0]?.scopeRef, refOf(0));
   assert.equal(totals.rows[0]?.sent, 15);
   assert.equal(totals.rows[0]?.evidence, "derived");
+});
+
+test("instantly: a mailbox with no days in a complete read has a row of zeros, and what Instantly never reports stays null", async () => {
+  const { outbound, settle } = harness(suite, dailyFor);
+
+  const result = await settle(
+    outbound.stats({ scope: "sender", scopeIds: [address(0), address(249)] })
+  );
+
+  const [active, idle] = result.rows;
+  assert.equal(result.meta.complete, true);
+  assert.equal(active?.sent, 15);
+  assert.equal(idle?.scopeRef, refOf(249));
+  assert.equal(idle?.evidence, "derived");
+  assert.equal(idle?.date, null);
+
+  for (const key of ["sent", "bounced", "replied", "contacted"] as const) {
+    assert.equal(idle?.[key], 0, key);
+  }
+
+  for (const key of ["delivered", "leads", "meetingsBooked"] as const) {
+    assert.equal(idle?.[key], null, key);
+  }
+});
+
+/** The daily read answers 500 for the batch that holds the 201st mailbox. */
+const failing = (request: RecordedRequest): Response | undefined => {
+  const url = new URL(request.url);
+
+  if (
+    url.pathname === "/api/v2/accounts/analytics/daily" &&
+    url.searchParams.getAll("emails").includes(address(200))
+  ) {
+    return json({ error: "server" }, 500);
+  }
+
+  return dailyFor(request);
+};
+
+test("instantly: a failed batch leaves its senders null and the answer partial, never 0", async () => {
+  const { outbound, settle } = harness(suite, failing);
+  const senders = Array.from({ length: 250 }, (_, index) => address(index));
+
+  const result = await settle(
+    outbound.stats({ scope: "sender", scopeIds: senders })
+  );
+
+  assert.equal(result.rows.length, 250);
+  assert.equal(result.meta.complete, false);
+
+  const lost = result.rows.slice(200);
+  assert.ok(lost.every((row) => row.sent === null && row.bounced === null));
+  assert.ok(lost.every((row) => row.date === null));
+  assert.equal(result.rows[0]?.sent, 15);
+  assert.equal(result.rows[199]?.sent, 15);
+  assert.equal(result.rows[0]?.scopeRef, refOf(0));
+  assert.ok(
+    result.meta.notes.some((note) => /50 senders/u.test(note)),
+    result.meta.notes.join(" | ")
+  );
+});
+
+/** Every daily read, or the one naming `only`, answers with `status`. */
+const answering =
+  (status: number, only: string | undefined) =>
+  (request: RecordedRequest): Response | undefined => {
+    const url = new URL(request.url);
+
+    if (
+      url.pathname === "/api/v2/accounts/analytics/daily" &&
+      (only === undefined || url.searchParams.getAll("emails").includes(only))
+    ) {
+      return json({ error: "no" }, status);
+    }
+
+    return dailyFor(request);
+  };
+
+test("instantly: a 401 on one batch fails the call, and every batch failing fails the call", async () => {
+  const senders = Array.from({ length: 250 }, (_, index) => address(index));
+
+  const unauthorized = harness(suite, answering(401, address(200)));
+
+  await assert.rejects(
+    unauthorized.settle(
+      unauthorized.outbound.stats({ scope: "sender", scopeIds: senders })
+    ),
+    (error) => OutboundError.is(error) && error.code === "Unauthorized"
+  );
+
+  const down = harness(suite, answering(500, undefined));
+
+  await assert.rejects(
+    down.settle(down.outbound.stats({ scope: "sender", scopeIds: senders })),
+    (error) => OutboundError.is(error) && error.code === "Provider"
+  );
+});
+
+test("instantly: by day has a row for every sender and day of the range, and an open range is the 30 days ending today", async () => {
+  const { outbound, requests, settle } = harness(suite, dailyFor);
+
+  const result = await settle(
+    outbound.stats({
+      by: "day",
+      from: "2026-11-01",
+      scope: "sender",
+      scopeIds: [address(0), address(249)],
+      to: "2026-11-03",
+    })
+  );
+
+  assert.deepEqual(
+    result.rows.map((row) => [row.scopeRef, row.date, row.sent]),
+    [
+      [refOf(0), "2026-11-01", 0],
+      [refOf(0), "2026-11-02", 10],
+      [refOf(0), "2026-11-03", 5],
+      [refOf(249), "2026-11-01", 0],
+      [refOf(249), "2026-11-02", 0],
+      [refOf(249), "2026-11-03", 0],
+    ]
+  );
+
+  mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 10, 14, 12) });
+
+  try {
+    const open = await settle(
+      outbound.stats({
+        by: "day",
+        scope: "sender",
+        scopeIds: [address(249)],
+      })
+    );
+
+    const read = dailyReads(requests).at(-1);
+    assert.equal(read?.searchParams.get("start_date"), "2026-10-16");
+    assert.equal(read?.searchParams.get("end_date"), "2026-11-14");
+    assert.equal(open.rows.length, 30);
+    assert.equal(open.rows[0]?.date, "2026-10-16");
+    assert.equal(open.rows.at(-1)?.date, "2026-11-14");
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test("several senders' stats are refused with no request where the scope, the ids or the adapter do not fit", async () => {
@@ -256,8 +409,14 @@ test("instantly: stats for the sender scope with no id read every sender in batc
   assert.ok(
     result.meta.notes.includes("Read every sender: 300 senders listed.")
   );
-  assert.equal(result.rows.length, 299 * 2);
+  // Every one of the 300 listed senders has a row for each of the 14 days.
+  assert.equal(result.rows.length, 300 * 14);
+  assert.equal(result.meta.complete, true);
   assert.ok(result.rows.every((row) => row.scope === "sender"));
+  assert.deepEqual(
+    [...new Set(result.rows.map((row) => row.scopeRef))],
+    Array.from({ length: 300 }, (_, index) => refOf(index))
+  );
 });
 
 test("stats for every sender is refused before any request where the adapter cannot read several senders", async () => {

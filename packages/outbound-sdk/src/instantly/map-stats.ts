@@ -115,6 +115,42 @@ export const summedRow = (
   metricRow(scope, sumCounts(days.map(dailyCounts)), { evidence: "derived" });
 
 /**
+ * What a mailbox with no activity on a day has in Instantly's daily report:
+ * the report leaves the day out, so every count it carries is 0. Counts the
+ * report never carries (delivered, leads, meetings) stay `null` in the row.
+ */
+const quietDayCounts = (date: string): JsonObject => ({
+  bounced: 0,
+  clicks: 0,
+  date,
+  new_leads_contacted: 0,
+  opened: 0,
+  replies: 0,
+  replies_automatic: 0,
+  sent: 0,
+  unique_clicks: 0,
+  unique_opened: 0,
+  unique_replies: 0,
+  unique_replies_automatic: 0,
+});
+
+/**
+ * A day the daily report has no row for, within a read that completed:
+ * zeros for what the report carries. `derived`, so it is never mistaken for a
+ * day Instantly reported.
+ */
+export const quietDay = (scope: RowScope, date: string): MetricRow =>
+  metricRow(scope, dailyCounts(quietDayCounts(date)), {
+    date,
+    evidence: "derived",
+    timezone: "UTC",
+  });
+
+/** A mailbox with no days in the range: a total of one quiet day, so all zeros. */
+export const quietTotal = (scope: RowScope): MetricRow =>
+  summedRow(scope, [quietDayCounts("")]);
+
+/**
  * `GET /campaigns/analytics/steps`. Step and variant are both counted from 0
  * (seen live: a seven-step campaign reports steps "0" to "6"). A row whose
  * step is null or `\N` holds counts Instantly could not tie to a step; it

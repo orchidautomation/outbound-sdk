@@ -53,6 +53,8 @@ const cli = async (argv: string[], io: Partial<CliIo> = {}) => {
 
 interface Line {
   readonly ref?: string;
+  readonly sent?: number | null;
+  readonly scopeRef?: string;
   readonly ok?: boolean;
   readonly error?: { readonly code: string };
   readonly meta?: {
@@ -353,7 +355,12 @@ test("stats --scope sender reads every sender in batches, a row per line with --
   const parsed = lines(out);
 
   assert.equal(code, 0);
-  assert.equal(parsed.length, 3, "three sender rows");
+  // Three senders, a row for each of the seven days: the reported day and six zeros.
+  assert.equal(parsed.length, 21, "three senders, seven days each");
+  assert.deepEqual(
+    parsed.map((row) => row.sent),
+    Array.from({ length: 3 }, () => [0, 4, 0, 0, 0, 0, 0]).flat()
+  );
   assert.equal(
     http.requests.filter(
       (request) =>
@@ -362,7 +369,7 @@ test("stats --scope sender reads every sender in batches, a row per line with --
     1,
     "the three senders in one daily read"
   );
-  assert.equal(lines(err.slice(-1)).at(-1)?.meta?.records, 3);
+  assert.equal(lines(err.slice(-1)).at(-1)?.meta?.records, 21);
 
   const refused = await cli(["stats", "--scope", "campaign", "--sender", "x"]);
   assert.equal(refused.code, 1);
@@ -479,4 +486,25 @@ test("a refused flag under --jsonl leaves stdout empty and the failure last on s
   assert.equal(failure.ok, false);
   assert.equal(failure.error?.code, "Invalid");
   assert.match(err.at(-2) ?? "", /^Invalid: /u);
+});
+
+test("stats --scope sender on the memory demo has a row for every sender `senders` lists (OUT-272)", async () => {
+  const io = {
+    adapter: memory({ data: demoData({ now: "2026-11-14T12:00:00Z" }) }),
+  };
+
+  const senders = await cli(["senders", "--jsonl"], io);
+  const stats = await cli(["stats", "--scope", "sender", "--jsonl"], io);
+
+  assert.equal(stats.code, 0, stats.err.join(""));
+
+  const listed = lines(senders.out).map((row) => row.ref);
+  const rows = lines(stats.out);
+
+  assert.equal(listed.length, 2);
+  assert.deepEqual(
+    rows.map((row) => row.scopeRef).toSorted(),
+    listed.toSorted()
+  );
+  assert.equal(lines(stats.err.slice(-1)).at(-1)?.meta?.complete, true);
 });

@@ -283,7 +283,7 @@ test("deliverability_check checks every Instantly mailbox by default and ties ea
   }
 });
 
-test("sender_health counts failing mailboxes past the first 200 and leaves unreported sends null, not 0", async () => {
+test("sender_health counts failing mailboxes past the first 200 and says a mailbox the vendor reports no days for sent 0 (OUT-272)", async () => {
   const { outbound, settle } = harness(
     suite,
     workspace(() => [])
@@ -308,12 +308,10 @@ test("sender_health counts failing mailboxes past the first 200 and leaves unrep
   assert.ok(first.every((row) => failingAddresses.has(row.address ?? "")));
 
   for (const row of first) {
-    assert.equal(row.impact?.recentSends?.sent, null);
+    // The read completed and Instantly has no day for the mailbox: it sent 0.
+    assert.equal(row.impact?.recentSends?.sent, 0);
     assert.equal(row.impact?.lastSentOn, null);
-    assert.match(
-      row.impact?.unknown.recentSends ?? "",
-      /^Unknown: the vendor returned no daily sends/u
-    );
+    assert.match(row.impact?.unknown.lastSentOn ?? "", /^Nothing sent from /u);
   }
 });
 

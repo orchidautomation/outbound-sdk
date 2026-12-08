@@ -433,7 +433,7 @@ const COMMAND_TABLE = {
   },
   stats: {
     flags: ["by", "from", "jsonl", "scope", "sender", "to"],
-    help: "stats [--scope workspace|campaign|sender] [--sender ID] [--from DATE] [--to DATE] [--by day|total] [--jsonl]  --scope campaign gives a row per campaign and --scope sender a row per sender, every sender read in batches where the tool allows; --sender reads one sender",
+    help: "stats [--scope workspace|campaign|sender] [--sender ID] [--from DATE] [--to DATE] [--by day|total] [--jsonl]  --scope campaign gives a row per campaign and --scope sender a row for every sender, one that sent nothing shown as 0 and one that could not be read as null (meta.complete false), read in batches where the tool allows; --sender reads one sender",
     positionals: 0,
     run: async (outbound, input) => {
       const sender = text(input, "sender");
