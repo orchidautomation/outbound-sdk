@@ -66,7 +66,7 @@ review:
 # and every release.
 merge:
   agents: true
-  sizes: [Routine]
+  sizes: [Routine, Elevated]
   requiredChecks: [validate, pullfrog-approval]
   method: merge
   # Changes a revert cannot undo (ORCHID-341); the merge gate refuses them on
