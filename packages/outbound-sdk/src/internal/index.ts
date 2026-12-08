@@ -1,5 +1,11 @@
 // This internal entry point also lets tests exercise shared helpers directly.
+export { dayWindows } from "./day-windows.ts";
+
 export { localTimezone } from "./local-day.ts";
+
+export { emptyCounts, sumWindows } from "./metrics.ts";
+
+export type { DayWindow } from "./day-windows.ts";
 
 export type {
   LocalDayBounds,
