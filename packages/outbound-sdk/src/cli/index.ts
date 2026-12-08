@@ -155,7 +155,7 @@ export const run = async (
     }
 
     if (name === "providers") {
-      printAnswer(io.stdout, listProviders(), values, facts());
+      printAnswer(io, listProviders(), values, facts());
 
       return 0;
     }
@@ -222,7 +222,7 @@ export const run = async (
       positionals: rest,
     });
 
-    printAnswer(io.stdout, answer, values, facts());
+    printAnswer(io, answer, values, facts());
     writeRenderedFailure(io.stderr, answer);
 
     return exitCode(answer, values["fail-on-findings"] === true);
@@ -232,13 +232,7 @@ export const run = async (
     const partial = OutboundError.is(error) ? error.partial : undefined;
     const cursor = partial === undefined ? undefined : (partial.cursor ?? null);
 
-    printFailure(
-      io.stdout,
-      { argv, name: named },
-      { code, cursor, message },
-      facts()
-    );
-    io.stderr(`${code}: ${message}`);
+    printFailure(io, { argv, name: named }, { code, cursor, message }, facts());
 
     return 1;
   }

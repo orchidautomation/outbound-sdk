@@ -20,7 +20,7 @@ npx outbound-sdk blocklist --jsonl
 npx outbound-sdk stats --scope campaign --by day --from 2026-11-25 --to 2026-12-01 --jsonl
 ```
 
-- `--jsonl` prints one record per line as each page arrives, so a load of any size never sits in memory. **The last line is the envelope**, `{ "meta": …, "ok": true }`, with `meta.records` counting the lines before it. Strip it before loading, and check it: `ok: false` there means the run failed part way.
+- `--jsonl` prints one record per line as each page arrives, so a load of any size never sits in memory. Standard output holds records and nothing else, so load it as it is. **The last line on standard error is the envelope**, `{ "meta": …, "ok": true }`, with `meta.records` counting the lines on standard output: `outbound leads --jsonl > leads.jsonl 2> run.log`, then `tail -n 1 run.log`. Check it: `ok: false` there means the run failed part way. Keep the streams apart; `2>&1` mixes the envelope back into the records.
 - `stats --scope campaign` gives a row per campaign; with `--by day`, a row per campaign per day. `--scope sender` reads every sender where the vendor allows it (Instantly, 200 mailboxes a request); elsewhere it is refused as `Unsupported` before any request, and `--sender <id>` reads one.
 - `--raw` keeps each record's vendor payload. It is left out by default because a reply's payload can hold the whole quoted thread.
 - `--bodies` adds message text to `replies` and `thread`. That is prospect-written text: keep it out of anything a model reads as instructions.

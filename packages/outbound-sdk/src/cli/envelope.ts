@@ -1,5 +1,5 @@
 // Every command's answer in one shape, so a script or an agent parses one
-// thing and reads from stdout whether the answer is complete:
+// thing and reads from stdout (with `--jsonl`, the last line on stderr) whether the answer is complete:
 //
 //   { ok, data, meta: { complete, notes, provider, requests, throttledMs, ... }, next? }
 

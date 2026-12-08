@@ -2,12 +2,12 @@ import { run } from "outbound-sdk/cli";
 
 import { outbound } from "./cli.ts";
 
-// A record per line as each page arrives, then one { meta, ok } line.
-// --limit stopped it while more exist, so it exits 3 and meta.cursor says
-// where to resume.
+// A record per line on stdout as each page arrives. The { meta, ok } summary
+// is the last line on stderr. --limit stopped it while more exist, so it
+// exits 3 and meta.cursor says where to resume.
 await outbound("leads", "--jsonl", "--limit", "2");
 
-// The cursor from that last line, read the way a script would.
+// The cursor from that last stderr line, read the way a script would.
 const lines: string[] = [];
 const notes: string[] = [];
 
@@ -20,8 +20,8 @@ await run(["leads", "--jsonl", "--limit", "2"], {
   },
 });
 
-// SAFETY: --jsonl prints the { meta, ok } line last, and a run --limit stopped carries a cursor.
-const { meta } = JSON.parse(lines.at(-1) ?? "{}") as {
+// SAFETY: --jsonl prints the { meta, ok } line last on stderr, and a run --limit stopped carries a cursor.
+const { meta } = JSON.parse(notes.at(-1) ?? "{}") as {
   meta: { cursor: string };
 };
 
