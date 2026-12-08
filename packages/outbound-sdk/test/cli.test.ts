@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
@@ -391,6 +393,9 @@ test("a tool that answers ok: false prints its result and exits 1, like an insig
 test("without an adapter, a key or OUTBOUND_SDK_PROVIDER it says what to set", async () => {
   const saved = process.env.OUTBOUND_SDK_PROVIDER;
   delete process.env.OUTBOUND_SDK_PROVIDER;
+  // An empty config home, so a developer's own key file is not read.
+  const savedHome = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = mkdtempSync(path.join(tmpdir(), "outbound-"));
   const keys = ["INSTANTLY_API_KEY", "SMARTLEAD_API_KEY", "HEYREACH_API_KEY"];
   const savedKeys = keys.map((name) => [name, process.env[name]] as const);
 
@@ -423,6 +428,14 @@ test("without an adapter, a key or OUTBOUND_SDK_PROVIDER it says what to set", a
     );
     assert.match(viaFlag.join(""), /cmp_founders/u);
   } finally {
+    rmSync(process.env.XDG_CONFIG_HOME, { force: true, recursive: true });
+
+    if (savedHome === undefined) {
+      delete process.env.XDG_CONFIG_HOME;
+    } else {
+      process.env.XDG_CONFIG_HOME = savedHome;
+    }
+
     if (saved !== undefined) {
       process.env.OUTBOUND_SDK_PROVIDER = saved;
     }

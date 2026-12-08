@@ -15,6 +15,7 @@ export const OPTIONS = {
   config: { type: "string" },
   cursor: { type: "string" },
   "dry-run": { type: "boolean" },
+  "env-file": { type: "string" },
   force: { type: "boolean" },
   from: { type: "string" },
   "fail-on-findings": { type: "boolean" },

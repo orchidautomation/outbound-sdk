@@ -15,7 +15,7 @@ related:
 - **Local.** The server is a process on your machine, started by your client. Nothing is hosted.
 - **Stores nothing.** It keeps no state between calls and writes no file.
 - **Read-only.** Every tool only reads, and each is listed with `readOnlyHint: true`.
-- **Keys from the environment.** The adapter reads its key from an environment variable. The server takes no key as an argument and the protocol never carries one.
+- **Keys from the environment or a private file.** The adapter reads its key from an environment variable, or, when that is not set, from a private env file (`~/.config/outbound/env`, or the one `--env-file` names; see [where keys come from](/docs/cli#where-keys-come-from)), so a client that starts the server in a bare shell still finds it. The server takes no key as an argument and the protocol never carries one.
 - **Masks personal data by default.** It runs with the [`redact`](/docs/plugins/redact) plugin unless you start it with `--no-redact`. See [plugins](#plugins).
 
 ## Configure a client
