@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, test } from "node:test";
+import { test as nodeTest } from "node:test";
 
 import { run } from "../src/cli/index.ts";
 import { providers } from "../src/providers/index.ts";
@@ -17,24 +17,32 @@ const KEY_VARS = providers.flatMap((provider) =>
 
 const OTHER_VARS = ["OUTBOUND_SDK_PROVIDER", "EMAILBISON_BASE_URL"];
 
-const saved = new Map<string, string | undefined>();
+// Every test starts with no key set and gets the environment back after. The
+// Workers test run has no `beforeEach`/`afterEach`, so each test wraps itself.
+const test = (name: string, body: () => Promise<void>) =>
+  nodeTest(name, async () => {
+    const saved = new Map(
+      [...KEY_VARS, ...OTHER_VARS].map(
+        (variable) => [variable, process.env[variable]] as const
+      )
+    );
 
-beforeEach(() => {
-  for (const name of [...KEY_VARS, ...OTHER_VARS]) {
-    saved.set(name, process.env[name]);
-    delete process.env[name];
-  }
-});
-
-afterEach(() => {
-  for (const [name, value] of saved) {
-    if (value === undefined) {
-      delete process.env[name];
-    } else {
-      process.env[name] = value;
+    for (const variable of saved.keys()) {
+      Reflect.deleteProperty(process.env, variable);
     }
-  }
-});
+
+    try {
+      await body();
+    } finally {
+      for (const [variable, value] of saved) {
+        if (value === undefined) {
+          Reflect.deleteProperty(process.env, variable);
+        } else {
+          process.env[variable] = value;
+        }
+      }
+    }
+  });
 
 const OK: Record<string, string> = {
   emailbison: "listSenders.json",
@@ -200,6 +208,25 @@ test("one bad key fails the run but the good one still says ok", async () => {
   );
 });
 
+test("a rejected key still keeps the notes of a key that could not be checked", async () => {
+  process.env.HEYREACH_API_KEY = KEY;
+  process.env.EMAILBISON_API_KEY = `${KEY}-2`;
+
+  const result = await doctor((request) =>
+    request.url.includes("heyreach")
+      ? json({}, 401)
+      : json({}, 429, { "retry-after": "5" })
+  );
+
+  const byId = new Map(result.rows().map((row) => [row.provider, row]));
+
+  assert.equal(result.code, 1);
+  assert.equal(byId.get("heyreach")?.status, "Unauthorized");
+  assert.equal(byId.get("emailbison")?.status, "RateLimited");
+  assert.equal(result.meta().complete, false);
+  assert.ok(result.meta().notes.some((note) => note.includes("emailbison")));
+});
+
 test("a 429 or 5xx is not checked: exit 3, one request, no retry", async () => {
   process.env.INSTANTLY_API_KEY = KEY;
 
@@ -265,7 +292,7 @@ test("doctor never prints a key, in JSON, compact or text", async () => {
       }
 
       assert.ok(result.all.includes("…WXYZ"));
-      delete process.env[KEY_VAR[id] ?? ""];
+      Reflect.deleteProperty(process.env, KEY_VAR[id] ?? "");
     }
   }
 });

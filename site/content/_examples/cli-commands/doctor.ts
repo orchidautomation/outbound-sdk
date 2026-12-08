@@ -12,7 +12,7 @@ for (const name of [
   "HEYREACH_API_KEY",
   "EMAILBISON_API_KEY",
 ]) {
-  delete process.env[name];
+  Reflect.deleteProperty(process.env, name);
 }
 
 // One row per vendor. A missing key is information, so the exit code is 0.

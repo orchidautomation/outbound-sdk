@@ -271,6 +271,7 @@ export const runDoctor = async (
     const result: Json = {
       data: { items: value },
       error: { ...error, retryable: false },
+      meta: { complete: false, notes: [...notes] },
       next: "Fix the key or base URL named above, then run outbound doctor again.",
       ok: false,
     };

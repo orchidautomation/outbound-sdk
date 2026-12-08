@@ -301,7 +301,7 @@ for (const skill of skills) {
       );
 
       for (const name of KEY_VARS) {
-        delete process.env[name];
+        Reflect.deleteProperty(process.env, name);
       }
 
       if (provider === undefined) {
