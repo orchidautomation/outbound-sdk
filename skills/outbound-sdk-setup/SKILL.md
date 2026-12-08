@@ -56,6 +56,14 @@ OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk tool sender_health --input '{"chec
 
 Tell the user what the maturity means for their vendor: `unverified` means expect mappings to be wrong. Each adapter also reads an optional `<VENDOR>_WORKSPACE_ID`, which labels its records' `workspaceId`; `npx outbound-sdk providers` lists every variable. [What is verified](https://outbound-sdk.dev/docs/status) is the current record.
 
+Once the user's keys are set, check them:
+
+```sh
+npx outbound-sdk doctor
+```
+
+`doctor` prints one row per vendor: the variable it reads, `found` or `missing`, and the last four characters of a found key, never the key. Each found key gets one read. `ok` means it works. `Unauthorized` or `NotFound` (exit 1) means the key or `EMAILBISON_BASE_URL` is wrong: have the user fix it. `RateLimited` or `Provider` (exit 3) means it could not be checked: try again. A key that is `missing` is not a failure; exit 0.
+
 **Use a read-only key** where the vendor offers one. No method of the SDK writes, and a key that cannot write makes that true of the credential too. The key is read inside the server process. It never appears in a tool input or result, and it is removed from error messages.
 
 ## 3. Connect an MCP client

@@ -13,6 +13,7 @@ import { PROVIDER_ENV } from "../providers/index.ts";
 import { parse } from "./args.ts";
 import { COMMANDS } from "./commands.ts";
 import { insightToolCaps, setupFor } from "./config.ts";
+import { runDoctor } from "./doctor.ts";
 import { requestCounter } from "./envelope.ts";
 import type { RunFacts } from "./envelope.ts";
 import { exitCode, writeRenderedFailure } from "./exit-status.ts";
@@ -158,6 +159,16 @@ export const run = async (
       printAnswer(io, listProviders(), values, facts());
 
       return 0;
+    }
+
+    if (name === "doctor") {
+      const deps = { ...io, hooks: monitor.hooks, note: io.stderr };
+      const answer = await runDoctor(values, { ...deps, plugins: [counter] });
+
+      printAnswer(io, answer, values, facts());
+      writeRenderedFailure(io.stderr, answer);
+
+      return exitCode(answer, false);
     }
 
     // `parse` refused an unknown command, so no command here is `mcp`.
