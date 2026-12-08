@@ -28,6 +28,10 @@ export interface MemorySettings {
   readonly stopOnReply?: boolean;
   readonly stopOnAutoReply?: boolean;
   readonly plainText?: boolean;
+  /** Addresses the campaign names, on top of the senders that list it in `campaignIds`. */
+  readonly senderAddresses?: readonly string[];
+  /** Tags the campaign sends from: every sender carrying one is attached. A tag's id is its label. */
+  readonly senderTags?: readonly string[];
 }
 
 export interface MemoryHealth {
@@ -97,7 +101,9 @@ const base = (identity: Identity, sourceId: string) =>
 export const toSettings = (
   identity: Identity,
   campaignId: string,
-  seed: MemorySettings
+  seed: MemorySettings,
+  /** The addresses of the senders whose `campaignIds` name this campaign. */
+  attached: readonly string[] = []
 ): CampaignSettings => ({
   ...base(identity, campaignId),
   campaignRef: makeRef(identity.provider, identity.workspaceId, campaignId),
@@ -113,6 +119,16 @@ export const toSettings = (
     timezone: window.timezone ?? null,
     to: window.to ?? null,
   })),
+  senderSelection: {
+    senders: [
+      ...new Set(
+        [...attached, ...(seed.senderAddresses ?? [])].map((address) =>
+          address.toLowerCase()
+        )
+      ),
+    ],
+    tags: (seed.senderTags ?? []).map((tag) => ({ id: tag, label: tag })),
+  },
   startDate: seed.startDate ?? null,
   stopOnAutoReply: seed.stopOnAutoReply ?? null,
   stopOnReply: seed.stopOnReply ?? null,

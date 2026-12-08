@@ -7,7 +7,7 @@ import type { Channel } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { isNumber } from "../internal/json.ts";
 import type { Identity } from "../internal/record.ts";
-import type { MemoryCampaign, MemoryData } from "./data.ts";
+import type { MemoryCampaign, MemoryData, MemorySender } from "./data.ts";
 
 export const paginate = <Item>(
   items: readonly Item[],
@@ -51,4 +51,27 @@ export const findCampaign = (store: Store, id: string): MemoryCampaign => {
   }
 
   return seed;
+};
+
+const lower = (value: string): string => value.trim().toLowerCase();
+
+/**
+ * Whether the campaign sends from this sender: the sender lists the campaign,
+ * or the campaign's settings name its address or one of its tags.
+ */
+export const sendsFrom = (
+  campaign: MemoryCampaign,
+  sender: MemorySender
+): boolean => {
+  const { senderAddresses = [], senderTags = [] } = campaign.settings ?? {};
+  const address = sender.address === undefined ? null : lower(sender.address);
+
+  return (
+    (sender.campaignIds ?? []).includes(campaign.id) ||
+    (address !== null &&
+      senderAddresses.some((named) => lower(named) === address)) ||
+    (sender.tags ?? []).some((tag) =>
+      senderTags.some((named) => lower(named) === lower(tag))
+    )
+  );
 };

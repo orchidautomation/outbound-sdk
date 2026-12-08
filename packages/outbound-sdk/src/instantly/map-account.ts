@@ -30,6 +30,7 @@ import { notNegative } from "../internal/notes.ts";
 import type { Note } from "../internal/notes.ts";
 import { eventTypesOf, recordBase, refTo, refsTo } from "../internal/record.ts";
 import type { Identity } from "../internal/record.ts";
+import { toSenderSelection } from "./campaign-selection.ts";
 import { EVENT_TYPES } from "./webhooks.ts";
 
 const CLOCK = /^\d{2}:\d{2}$/u;
@@ -57,11 +58,15 @@ const toWindow = (raw: JsonObject): SendingWindow => ({
   to: matching(field(raw.timing, "to"), CLOCK),
 });
 
-/** The settings are fields of the campaign object itself. */
+/**
+ * The settings are fields of the campaign object itself. `tagLabels` names the
+ * tags the campaign sends from (see campaign-selection.ts).
+ */
 export const toCampaignSettings = (
   identity: Identity,
   raw: JsonObject,
-  note: Note
+  note: Note,
+  tagLabels: ReadonlyMap<string, string> = new Map()
 ): CampaignSettings => {
   const id = text(raw.id) ?? "";
   const schedule = raw.campaign_schedule;
@@ -81,6 +86,7 @@ export const toCampaignSettings = (
     gapMinutes: setting(raw.email_gap, "The gap between emails", "minutes"),
     plainText: flag(raw.text_only),
     schedule: objects(field(schedule, "schedules")).map(toWindow),
+    senderSelection: toSenderSelection(raw, tagLabels, note),
     startDate: matching(field(schedule, "start_date"), DATE),
     stopOnAutoReply: flag(raw.stop_on_auto_reply),
     stopOnReply: flag(raw.stop_on_reply),

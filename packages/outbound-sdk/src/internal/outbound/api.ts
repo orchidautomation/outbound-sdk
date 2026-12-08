@@ -446,6 +446,15 @@ export interface OutboundApi {
    * `health()` costs a few requests each. Needs `senders.healthList`.
    */
   readonly senderHealth: ReadCollection<SenderHealth, SenderFilters>;
+  /**
+   * Every campaign's settings, listed like `campaigns`, with the senders each
+   * one sends from. A campaign's `settings()` is one read per campaign. Needs
+   * `campaigns.settingsList`.
+   */
+  readonly campaignSettings: ReadCollection<
+    CampaignSettings,
+    Record<never, never>
+  >;
   readonly leads: Collection<Lead, LeadFilters>;
   readonly messages: ReadCollection<Message, MessageFilters>;
   readonly replies: ReadCollection<Reply, ReplyFilters>;

@@ -14,7 +14,8 @@ import {
   toWebhook,
 } from "./account.ts";
 import { toLead, toSubsequence } from "./data.ts";
-import { findCampaign, notFound, paginate } from "./store.ts";
+import type { MemoryCampaign } from "./data.ts";
+import { findCampaign, notFound, paginate, sendsFrom } from "./store.ts";
 import type { Store } from "./store.ts";
 
 type AccountReads = Pick<
@@ -25,6 +26,7 @@ type AccountReads = Pick<
   | "getSenderHealth"
   | "getWebhook"
   | "listBlocklist"
+  | "listCampaignSettings"
   | "listLists"
   | "listPlacementTests"
   | "listSubsequences"
@@ -42,6 +44,20 @@ export const accountReads = (store: Store): AccountReads => {
   const sizeOf = (listId: string): number =>
     (data.leads ?? []).filter((lead) => (lead.listIds ?? []).includes(listId))
       .length;
+
+  // The senders that list the campaign are the ones it names; any of those
+  // with no address cannot be named in a selection, so are left out.
+  const settingsOf = (campaign: MemoryCampaign) =>
+    toSettings(
+      identity,
+      campaign.id,
+      campaign.settings ?? {},
+      (data.senders ?? []).flatMap((sender) =>
+        sender.address !== undefined && sendsFrom(campaign, sender)
+          ? [sender.address]
+          : []
+      )
+    );
 
   return {
     // Counted from the seeded leads of the campaign, by their progress.
@@ -68,9 +84,9 @@ export const accountReads = (store: Store): AccountReads => {
       });
     },
     getCampaignSettings: (id) =>
-      Promise.resolve(
-        toSettings(identity, id, findCampaign(store, id).settings ?? {})
-      ),
+      Promise.resolve(settingsOf(findCampaign(store, id))),
+    listCampaignSettings: (query) =>
+      page((data.campaigns ?? []).map(settingsOf), query),
     getList: (id) => {
       const seed = data.lists?.find((list) => list.id === id);
 

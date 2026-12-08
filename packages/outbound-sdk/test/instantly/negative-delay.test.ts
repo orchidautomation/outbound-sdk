@@ -16,6 +16,10 @@ import { CAMPAIGN, SENDER, suite } from "./suite.ts";
 
 const NEGATIVE = fixture("instantly", "getCampaign.negativeDelay.json");
 
+// The getCampaign fixture sends from a tag id the tags fixture does not list.
+const TAG_NOT_FOUND =
+  "A tag the campaign sends from was not found in Instantly's tags; its label is null.";
+
 const campaignRead =
   (body: unknown) =>
   (request: RecordedRequest): Response | undefined =>
@@ -195,6 +199,7 @@ test("instantly: negative campaign limits are unknown with a note, and the setti
     "The campaign's daily limit is negative in Instantly (-1); left out.",
     "The campaign's daily limit of new leads is negative in Instantly (-2); left out.",
     "The gap between emails is negative in Instantly (-3 minutes); left out.",
+    TAG_NOT_FOUND,
   ]);
 });
 
@@ -224,6 +229,7 @@ test("instantly: campaign_setup carries the note for a negative campaign limit",
 
   assert.deepEqual(result.meta.notes, [
     "The campaign's daily limit is negative in Instantly (-1); left out.",
+    TAG_NOT_FOUND,
   ]);
 });
 

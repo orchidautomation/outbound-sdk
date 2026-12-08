@@ -5,6 +5,7 @@ import type { Adapter } from "../internal/adapter.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { count, emailAddress, field, text } from "../internal/json.ts";
 import { flatMapPage, mapPage } from "../internal/page.ts";
+import { readTagLabels, tagIdsNamedBy } from "./campaign-selection.ts";
 import type { InstantlyClient } from "./client.ts";
 import {
   toBlockEntry,
@@ -28,6 +29,7 @@ type AccountReaders = Pick<
   | "getSenderHealth"
   | "getWebhook"
   | "listBlocklist"
+  | "listCampaignSettings"
   | "listLists"
   | "listPlacementTests"
   | "listSubsequences"
@@ -61,12 +63,34 @@ export const accountReaders = (client: InstantlyClient): AccountReaders => {
         await countSkipped(client, ctx, id)
       );
     },
-    getCampaignSettings: async (id, ctx) =>
-      toCampaignSettings(
+    // One more read names the tags the campaign sends from, when it has any.
+    getCampaignSettings: async (id, ctx) => {
+      const campaign = await client.getObject(
+        ctx,
+        `/campaigns/${encodeURIComponent(id)}`
+      );
+
+      return toCampaignSettings(
         identity,
-        await client.getObject(ctx, `/campaigns/${encodeURIComponent(id)}`),
-        ctx.note
-      ),
+        campaign,
+        ctx.note,
+        await readTagLabels(client, ctx, tagIdsNamedBy([campaign]))
+      );
+    },
+    // A page of campaigns holds each one's email_list and email_tag_list, so
+    // one lookup names the tags of the whole page.
+    listCampaignSettings: async (query, ctx) => {
+      const page = await listPage(client, ctx, "/campaigns", query);
+      const labels = await readTagLabels(
+        client,
+        ctx,
+        tagIdsNamedBy(page.items)
+      );
+
+      return mapPage(page, (item) =>
+        toCampaignSettings(identity, item, ctx.note, labels)
+      );
+    },
     getSenderHealth: async (id, ctx) => {
       const account = await client.getObject(
         ctx,

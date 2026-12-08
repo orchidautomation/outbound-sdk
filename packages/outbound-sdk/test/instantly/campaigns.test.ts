@@ -227,7 +227,10 @@ test("instantly: with the tags capability off, campaigns make no tag requests", 
 test("instantly: a campaign's settings come from the campaign object", async () => {
   const { outbound, requests, settle } = harness(suite);
   const settings = await settle(outbound.campaign(CAMPAIGN).settings());
-  assert.deepEqual(requests.map(pathOf), [`GET /api/v2/campaigns/${CAMPAIGN}`]);
+  assert.deepEqual(requests.map(pathOf), [
+    `GET /api/v2/campaigns/${CAMPAIGN}`,
+    "GET /api/v2/custom-tags",
+  ]);
   assert.equal(settings.sourceId, CAMPAIGN);
   assert.equal(settings.campaignRef, `instantly:client-a:${CAMPAIGN}`);
   assert.equal(settings.dailyLimit, 120, "daily_limit");

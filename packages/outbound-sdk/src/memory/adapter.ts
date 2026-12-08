@@ -30,7 +30,7 @@ import type {
   MemoryMessage,
 } from "./data.ts";
 import { queryStats } from "./stats.ts";
-import { findCampaign, notFound, paginate } from "./store.ts";
+import { findCampaign, notFound, paginate, sendsFrom } from "./store.ts";
 import type { Store } from "./store.ts";
 
 export interface MemoryOptions {
@@ -58,6 +58,7 @@ const FULL_CAPABILITIES: CapabilityDeclaration = {
   "campaigns.byTag": "client",
   "campaigns.progress": true,
   "campaigns.settings": true,
+  "campaigns.settingsList": true,
   "campaigns.status": "server",
   "leads.byCampaign": true,
   "leads.byDomain": true,
@@ -238,16 +239,15 @@ const selectCampaigns = (
   const { data } = store;
   const filterHere = store.capabilities["campaigns.status"] === "server";
 
-  const attached =
+  const sender =
     query.senderId === undefined
       ? undefined
-      : (data.senders ?? []).find((sender) => sender.id === query.senderId)
-          ?.campaignIds;
+      : (data.senders ?? []).find((each) => each.id === query.senderId);
 
   return (data.campaigns ?? []).filter(
     (campaign) =>
       (query.senderId === undefined ||
-        (attached ?? []).includes(campaign.id)) &&
+        (sender !== undefined && sendsFrom(campaign, sender))) &&
       (!filterHere ||
         query.status === undefined ||
         (campaign.status ?? "active") === query.status)
@@ -319,10 +319,16 @@ const listers = (store: Store): Listers => {
         )
       ),
     listSenders: (query) => {
+      const campaign = (data.campaigns ?? []).find(
+        (each) => each.id === query.campaignId
+      );
+
       const seeds = (data.senders ?? []).filter(
         (sender) =>
           query.campaignId === undefined ||
-          (sender.campaignIds ?? []).includes(query.campaignId)
+          (campaign === undefined
+            ? (sender.campaignIds ?? []).includes(query.campaignId)
+            : sendsFrom(campaign, sender))
       );
 
       return Promise.resolve(
