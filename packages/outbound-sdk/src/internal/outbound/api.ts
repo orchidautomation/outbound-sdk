@@ -363,10 +363,19 @@ export type NativeReads<Native> = {
   ) => Promise<NativeResult>;
 };
 
+export interface NativeReadAllOptions extends OperationOptions {
+  /** A cursor from an earlier walk of the same read with the same parameters. */
+  readonly cursor?: string | undefined;
+  /** Stop after this many records. */
+  readonly max?: number | undefined;
+  /** Stop after this many pages, without asking for the next one. */
+  readonly pages?: number | undefined;
+}
+
 /**
  * The vendor's own reads that have no normalized form. Every one is a read:
- * the catalog holds nothing that changes vendor data. Each call is one vendor
- * request; pass the vendor's own paging parameters to page.
+ * the catalog holds nothing that changes vendor data. `read` is one vendor
+ * request; `readAll` follows a cursor-paged read to its last page.
  */
 export interface NativeClient<Native extends NativeCatalog = NoNative> {
   readonly provider: string;
@@ -380,6 +389,16 @@ export interface NativeClient<Native extends NativeCatalog = NoNative> {
     params?: NativeParams,
     options?: OperationOptions
   ) => Promise<NativeResult>;
+  /**
+   * Every record of a cursor-paged read (one whose catalog entry has
+   * `paging`), fetched page by page under the rate budget as you iterate.
+   * Throws `Invalid`, before any request, for a read that is not paged.
+   */
+  readonly readAll: (
+    name: string,
+    params?: NativeParams,
+    options?: NativeReadAllOptions
+  ) => ListAll<Json>;
 }
 
 export interface EstimateQuery {

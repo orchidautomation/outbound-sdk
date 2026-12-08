@@ -44,7 +44,7 @@ import {
   WINDOW_STOP,
   withNotes,
 } from "./listing.ts";
-import { readNative } from "./native.ts";
+import { nativeCommand } from "./native.ts";
 import {
   describeTool,
   listedTool,
@@ -307,16 +307,10 @@ const COMMAND_TABLE = {
     run: async (outbound) => asJson(await outbound.limits()),
   },
   native: {
-    flags: ["input"],
-    help: "native [name] [--input JSON]   the vendor's own reads; no name lists them",
+    flags: ["all", "cursor", "input", "jsonl", "max-pages", "max-records"],
+    help: "native [name] [--input JSON] [--all [--max-pages N] [--max-records N] [--cursor C] [--jsonl]]   the vendor's own reads; no name lists them; --all follows a cursor-paged read to its last page",
     positionals: 1,
-    run: (outbound, input) => {
-      const [name] = input.positionals;
-
-      return name === undefined
-        ? Promise.resolve(asJson(outbound.native.catalog))
-        : readNative(outbound, name, () => parseInput(text(input, "input")));
-    },
+    run: nativeCommand,
   },
   person: {
     flags: ["card", "limit", "slack", "slack-text"],

@@ -38,6 +38,7 @@ Each entry is a `NativeRead`:
 | `method` | `GET` or `POST`. Some vendors read with `POST`. |
 | `path` | The vendor's path, with `{name}` for each path parameter. |
 | `params` | Each parameter's `type` (`string`, `number`, `boolean`, `list` or `json`), where it goes (`path`, `query` or `body`), whether it is `required`, and a description. |
+| `paging` | Present on a read that pages by cursor: the parameter that takes the cursor, the response fields with the records and the next cursor, and the page size. `readAll` follows it. |
 | `docs` | The vendor's documentation page for the read. |
 | `lane` | The rate lane it draws on, when the vendor limits it separately. |
 | `baseUrl` | Another host, for a vendor's sister service. |
@@ -61,10 +62,25 @@ The sample below runs on an injected `fetch` that answers from the repository's 
 
 The result is `{ data, meta }`. `data` is the vendor's JSON. `meta` is the same [result meta](/docs/api/results) every read carries: here one request, evidence `exact`.
 
+## Read every page
+
+`outbound.native.readAll(name, params, options)` follows a cursor-paged read to its last page and returns the same `ListAll` as `listAll`: iterate it, or call `toArray()`. It is built on the walk `listAll` uses, so `max` (records), `pages`, `cursor`, `truncated` and a partial result on a failure work the same way. Pages are asked for at 100 records unless you set the read's own size parameter. The records are the vendor's, as it sent them, not wrapped in `{ data, meta }`.
+
+<include meta='title="read-all.ts"'>../_examples/native/read-all.ts</include>
+
+<include lang="text" meta='title="Output"'>
+  ../_examples/native/read-all.out.txt
+</include>
+
+- **Only a read with `paging` can be walked.** Today those are 26 Instantly reads (`auditLogs`, `dfyOrders`, `senderCampaigns` and others); `outbound.native.catalog` shows which. Any other read, on any vendor, is refused with `Invalid` before a request. Smartlead, EmailBison and HeyReach page by offset or page number, and `readAll` does not follow those yet.
+- **The cursor is opaque** and tied to the read and its parameters, so it cannot be replayed on another read. Pass the vendor's own `starting_after` in `params` instead of a `cursor` to start at a value you already hold, not both.
+- **No cap by default.** Without `max` or `pages` the walk reads every page, bounded by the vendor's data, the rate budget and `maxRequests`. Instantly sends a next cursor on a last page too, so a walk ends one request late.
+- **A page that is not a list is a `Provider` error**, not a short answer.
+
 ## What a native read is, and is not
 
 - **Every entry is a read.** The catalog holds nothing that changes vendor data. A vendor read that spends credits is left out and listed as a write on the coverage page.
-- **One call is one vendor request.** There is no `listAll`. To page, pass the vendor's own paging parameters, as the second call above does with HeyReach's `offset`. Each vendor pages differently; the parameter descriptions say how.
+- **`read` is one vendor request.** To page by hand, pass the vendor's own paging parameters, as the second call above does with HeyReach's `offset`. Each vendor pages differently; the parameter descriptions say how. A read that pages by cursor can be [read to its last page](#read-every-page) with `readAll`.
 - **It goes through the same request engine** as a normalized read: it is [rate limited](/docs/rate-limits), [retried](/docs/retries), and a failure is an `OutboundError` with the key kept out of it.
 - **It is not normalized.** Field names, ids, time formats and status values are the vendor's. There is no `ref`, `provider` or `workspaceId` on what comes back, and code written against one vendor's native read does not run on another.
 - **It is not redacted.** The response can hold names, addresses and message text. Reads that return secrets (API keys, mailbox passwords, proxy credentials) are left out of every catalog.

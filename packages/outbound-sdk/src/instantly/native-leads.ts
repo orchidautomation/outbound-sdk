@@ -9,7 +9,7 @@ import {
   inQuery,
 } from "../internal/native.ts";
 import { LABEL_PREDICTION_LANE } from "./capabilities.ts";
-import { docs } from "./native-params.ts";
+import { CURSOR_PAGING, docs } from "./native-params.ts";
 
 export const LEAD_READS = defineNative({
   blocklistCsv: {
@@ -100,6 +100,7 @@ export const LEAD_READS = defineNative({
       "The custom tags assigned to any of the given campaigns or mailboxes.",
     docs: docs("customtag/list-custom-tags-assigned-to-resources"),
     method: "POST",
+    paging: CURSOR_PAGING,
     params: {
       limit: inBody("number", "Page size, 1 to 100."),
       resource_ids: inBodyRequired(

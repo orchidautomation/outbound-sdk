@@ -427,7 +427,13 @@ test("every command that takes --jsonl prints its records on stdout and its summ
     .flatMap((line) => {
       const [name] = line.trim().split(" ");
 
-      return name !== undefined && line.includes("[--jsonl]") ? [name] : [];
+      // `native` takes --jsonl only with --all, and the demo data has no
+      // native reads: test/cli-native-all.test.ts covers it.
+      return name !== undefined &&
+        name !== "native" &&
+        line.includes("[--jsonl]")
+        ? [name]
+        : [];
     })
     .toSorted();
 

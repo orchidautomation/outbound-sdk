@@ -2,13 +2,14 @@
 // Each entry is one read Instantly documents; site/content/docs/coverage/instantly.mdx lists them all.
 
 import { defineNative, inPath, inQuery } from "../internal/native.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, docs, PAGE } from "./native-params.ts";
 
 export const WORKSPACE_READS = defineNative({
   agentItems: {
     description: "Every AI agent and automation in the workspace, in one list.",
     docs: docs("engageitem/list-ai-agent-items"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       ai_agent_type: inQuery(
@@ -31,6 +32,7 @@ export const WORKSPACE_READS = defineNative({
     description: "Who did what in the workspace.",
     docs: docs("auditlog/list-audit-log"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       activity_type: inQuery(
@@ -61,6 +63,7 @@ export const WORKSPACE_READS = defineNative({
       "Background jobs such as lead moves, imports and exports, with their progress.",
     docs: docs("backgroundjob/list-background-job"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       entity_id: inQuery(
@@ -143,6 +146,7 @@ export const WORKSPACE_READS = defineNative({
       "The delivery log: each webhook call Instantly made and how the receiver answered.",
     docs: docs("webhookevent/list-webhook-event"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       from: inQuery("string", "First day of the window, YYYY-MM-DD."),
@@ -182,6 +186,7 @@ export const WORKSPACE_READS = defineNative({
     description: "The sub workspaces of an agency's admin workspace.",
     docs: docs("workspacegroupmember/list-workspace-group-member"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
     },
@@ -201,6 +206,7 @@ export const WORKSPACE_READS = defineNative({
       "The people in the workspace and their roles. Leads and emails name them in assigned_to.",
     docs: docs("workspacemember/list-workspace-member"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       accepted: inQuery(
