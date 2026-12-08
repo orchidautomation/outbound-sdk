@@ -2,7 +2,11 @@
 // Each entry is one read Instantly documents; site/content/docs/coverage/instantly.mdx lists them all.
 
 import { defineNative, inPath, inQuery } from "../internal/native.ts";
+import { AUDIT_ACTIVITY_TYPES } from "./native-audit.ts";
 import { docs, PAGE } from "./native-params.ts";
+
+const SEARCH_NOTE =
+  'auditLogs: Instantly documents "search" as filtering the log, but a reported live check (GitHub #214) got the same events for different terms. Do not read an unchanged page as matches; filter by activity_type and dates instead.';
 
 export const WORKSPACE_READS = defineNative({
   agentItems: {
@@ -28,17 +32,30 @@ export const WORKSPACE_READS = defineNative({
     path: "/agent-items",
   },
   auditLogs: {
-    description: "Who did what in the workspace.",
+    description:
+      "Who did what in the workspace. It records sign-ins, lead and campaign actions, imports and exports, sending accounts, webhooks, API keys and members; not tags, purchases, sends, replies or lead status changes.",
     docs: docs("auditlog/list-audit-log"),
     method: "GET",
+    names: {
+      field: "activity_type",
+      into: "activity_type_name",
+      list: "items",
+      values: AUDIT_ACTIVITY_TYPES,
+    },
     params: {
       ...PAGE,
       activity_type: inQuery(
         "number",
-        "Only this activity type, by its number."
+        "Only this activity type, by its number; `names.values` lists them."
       ),
       end_date: inQuery("string", "Only logs up to this day."),
-      search: inQuery("string", "Text to find in a log."),
+      search: {
+        ...inQuery(
+          "string",
+          "Text to find in a log. Instantly may ignore it; see the note."
+        ),
+        note: SEARCH_NOTE,
+      },
       start_date: inQuery("string", "Only logs from this day on."),
     },
     path: "/audit-logs",

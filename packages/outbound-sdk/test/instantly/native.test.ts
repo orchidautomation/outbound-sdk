@@ -11,6 +11,7 @@ import {
 import type { NativeParam, NativeRead } from "../../src/index.ts";
 import { instantly, NATIVE } from "../../src/instantly/index.ts";
 import { createClock } from "../helpers/clock.ts";
+import { fixture } from "../helpers/fixtures.ts";
 import { createFetch, json } from "../helpers/http.ts";
 import type { RecordedRequest } from "../helpers/http.ts";
 import { KEY } from "./suite.ts";
@@ -432,4 +433,79 @@ test("instantly native: a sub workspace key and a failed read behave like every 
   assert.equal(error.code, "Unsupported");
   assert.ok(!error.message.includes(KEY));
   assert.equal(http.requests[0]?.headers["x-as-workspace"], "sub-1");
+});
+
+interface AuditFixture {
+  readonly items: Record<string, unknown>[];
+}
+
+test("instantly native: auditLogs names each activity_type and leaves every vendor field as sent", async () => {
+  const sent = fixture("instantly", "listAuditLogs.json") as AuditFixture;
+
+  const { outbound, requests, settle } = client(() => json(sent));
+  const result = await settle(outbound.native.reads.auditLogs());
+  // The same data, read back as a plain object.
+  const data = structuredClone(result.data) as unknown as AuditFixture;
+  assert.equal(requests.length, 1);
+
+  // Names are the spec's x-enumDescriptions; 999 is not in it.
+  assert.deepEqual(
+    data.items.map((item) => [item.activity_type, item.activity_type_name]),
+    [
+      [1, "User login"],
+      [9, "Lead added"],
+      [125, "API key read received emails"],
+      [999, null],
+    ]
+  );
+
+  assert.deepEqual(
+    data.items.map(({ activity_type_name: _name, ...vendor }) => vendor),
+    sent.items,
+    "nothing the vendor sent changed"
+  );
+
+  assert.deepEqual(result.meta.notes, []);
+});
+
+test("instantly native: the audit log names all 92 codes the reference lists", () => {
+  const AUDIT_ACTIVITY_TYPES = NATIVE.auditLogs.names.values;
+  assert.equal(Object.keys(AUDIT_ACTIVITY_TYPES).length, 92);
+  assert.equal(AUDIT_ACTIVITY_TYPES["1"], "User login");
+  assert.equal(AUDIT_ACTIVITY_TYPES["9"], "Lead added");
+  assert.equal(AUDIT_ACTIVITY_TYPES["125"], "API key read received emails");
+  assert.ok(!Object.hasOwn(AUDIT_ACTIVITY_TYPES, "61"), "61 is not a code");
+});
+
+test("instantly native: passing search to auditLogs is sent and says it may not filter", async () => {
+  const { outbound, requests, settle } = client(() => json({ items: [] }));
+
+  const result = await settle(
+    outbound.native.reads.auditLogs({ search: "tag" })
+  );
+
+  assert.equal(
+    new URL(requests[0]?.url ?? "").searchParams.get("search"),
+    "tag"
+  );
+  assert.equal(result.meta.notes.length, 1);
+  assert.match(result.meta.notes[0] ?? "", /search.*may not|same events/u);
+  assert.match(result.meta.notes[0] ?? "", /activity_type and dates/u);
+
+  for (const params of [{}, { search: undefined }]) {
+    // oxlint-disable-next-line no-await-in-loop -- one call at a time keeps the request order known.
+    const quiet = await settle(outbound.native.reads.auditLogs(params));
+    assert.deepEqual(quiet.meta.notes, [], JSON.stringify(params));
+  }
+});
+
+test("instantly native: auditLogs refuses a misspelled parameter before any request", async () => {
+  const { outbound, requests } = client();
+
+  const error = await failure(() =>
+    outbound.native.read("auditLogs", { serach: "x" })
+  );
+
+  assert.equal(error.code, "Invalid");
+  assert.equal(requests.length, 0);
 });

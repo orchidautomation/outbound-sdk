@@ -7,6 +7,7 @@ import type { OperationOptions } from "../engine/engine.ts";
 import { OutboundError } from "../errors.ts";
 import { isJsonObject } from "../json.ts";
 import type { Json, JsonObject } from "../json.ts";
+import { applyNames } from "../native-names.ts";
 import type { NativeCatalog, NativeParam, NativeRead } from "../native.ts";
 import { buildUrl } from "../url.ts";
 import type { QueryValue } from "../url.ts";
@@ -45,6 +46,8 @@ interface Built {
   /** Query keys sent once per value, after the single-valued ones. */
   readonly lists: Record<string, readonly string[]>;
   readonly body: JsonObject | undefined;
+  /** The `note` of each parameter that was passed. */
+  readonly notes: readonly string[];
 }
 
 const scalar = (value: Json): QueryValue =>
@@ -107,6 +110,7 @@ const build = (
     path: read.path,
     query: {},
     lists: {},
+    notes: [],
   };
 
   for (const [param, spec] of declared) {
@@ -134,6 +138,10 @@ const build = (
     }
 
     built = place(built, param, spec, value);
+
+    if (spec.note !== undefined) {
+      built = { ...built, notes: [...built.notes, spec.note] };
+    }
   }
 
   return built;
@@ -226,8 +234,15 @@ export const makeNativeClient = <Native extends NativeCatalog>(
         .request(spec);
 
       return {
-        data: response.body,
-        meta: metaFor(core, state, { complete: true, evidence: "exact" }),
+        data:
+          entry.names === undefined
+            ? response.body
+            : applyNames(response.body, entry.names),
+        meta: metaFor(core, state, {
+          complete: true,
+          evidence: "exact",
+          notes: built.notes,
+        }),
       };
     });
   };

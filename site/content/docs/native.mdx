@@ -9,7 +9,7 @@ related:
   - /docs/guides/native-reads
 ---
 
-The normalized reads are the part all three vendors share. Everything else a vendor can report is in its adapter's native catalog: a list of the vendor's own reads, by name, each with its method, path, parameters and a link to the vendor's documentation. A native read returns the vendor's response as it was sent.
+The normalized reads are the part all three vendors share. Everything else a vendor can report is in its adapter's native catalog: a list of the vendor's own reads, by name, each with its method, path, parameters and a link to the vendor's documentation. A native read returns the vendor's response as it was sent. The one addition is a catalog entry's `names`, which puts a name beside a numeric code on each list item (the vendor's own fields are never changed or removed).
 
 Together the two layers cover every read in each vendor's API reference. The [coverage](/docs/coverage) pages account for each endpoint.
 
@@ -41,6 +41,9 @@ Each entry is a `NativeRead`:
 | `docs` | The vendor's documentation page for the read. |
 | `lane` | The rate lane it draws on, when the vendor limits it separately. |
 | `baseUrl` | Another host, for a vendor's sister service. |
+| `names` | Optional. Adds a name next to a code on each item of a list response: `list` (the response key that holds the items), `field` (the code), `into` (the key added) and `values` (each code with the vendor's label). A code not in `values` gets `null`. Instantly's `auditLogs` names `activity_type` this way. |
+
+A parameter can also carry a `note`: text that `meta.notes` repeats on every call that passes the parameter, for a parameter the vendor documents but may not honour.
 
 The same catalog is what the CLI lists and what the `vendor_read` tool offers an agent. See the [CLI](/docs/cli) and [AI tools](/docs/tools).
 

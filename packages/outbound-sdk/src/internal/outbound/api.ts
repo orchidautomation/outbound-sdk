@@ -346,7 +346,11 @@ export interface RawClient {
 export type NativeParams = Readonly<Record<string, Json | undefined>>;
 
 export interface NativeResult {
-  /** The vendor's response, as it was sent. Not normalized and not redacted. */
+  /**
+   * The vendor's response, as it was sent: not normalized, not redacted. The
+   * one addition is a catalog entry's `names`, which puts a name next to a
+   * code on each list item without changing a field the vendor sent.
+   */
   readonly data: Json;
   readonly meta: ResultMeta;
 }

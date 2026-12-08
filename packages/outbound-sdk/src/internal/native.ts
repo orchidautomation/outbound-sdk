@@ -1,6 +1,7 @@
 // A vendor's own reads that have no normalized form. Each adapter lists them
 // in a catalog, so nothing the vendor can report is lost: a read is either
-// normalized, or named here and returned as the vendor sent it. No vendor
+// normalized, or named here and returned as the vendor sent it (a catalog entry
+// may add a name beside a code, and never changes what the vendor sent). No vendor
 // publishes a client of its own, so this catalog is the typed native client.
 
 import type { Json } from "./json.ts";
@@ -13,6 +14,26 @@ export interface NativeParam {
   /** Path parameters are always required. */
   readonly required?: boolean | undefined;
   readonly description: string;
+  /**
+   * Said in `meta.notes` of every call that passes this parameter, for a
+   * parameter the vendor documents but may not honour.
+   */
+  readonly note?: string | undefined;
+}
+
+/**
+ * Adds a name beside a numeric code on each item of a list response. The
+ * vendor's own fields are never changed or removed.
+ */
+export interface NativeNames {
+  /** The response key that holds the items, for example `items`. */
+  readonly list: string;
+  /** The key on each item that holds the code, for example `activity_type`. */
+  readonly field: string;
+  /** The key added to each item, for example `activity_type_name`. */
+  readonly into: string;
+  /** Each code as a string, with the vendor's own label. A code not here gets `null`. */
+  readonly values: Readonly<Record<string, string>>;
 }
 
 export interface NativeRead {
@@ -34,6 +55,8 @@ export interface NativeRead {
    * the `vendor_read` agent tool lists and runs.
    */
   readonly sensitive?: boolean | undefined;
+  /** Names for a code on each list item, added next to the vendor's fields. */
+  readonly names?: NativeNames | undefined;
 }
 
 /** The reads by name. Names are camelCase, for example `inboxUnread`. */

@@ -75,4 +75,4 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | --- | --- | --- |
 | Something the vendor reports that no tool above covers | `vendor_read` | `vendor_read` |
 
-`vendor_read` with no `name` lists the vendor's own reads and makes no request. With a `name` it runs one and returns the vendor's response as the vendor sent it: not normalized, not masked, and wrapped as untrusted content. It is not offered on the in-memory adapter, or when the `redact` plugin is on. From a shell, `outbound native` does the same.
+`vendor_read` with no `name` lists the vendor's own reads and makes no request. With a `name` it runs one and returns the vendor's response as the vendor sent it (a catalog entry may add a name beside a code, as `auditLogs` does with `activity_type_name`; a parameter's note appears in `meta.notes`): not normalized, not masked, and wrapped as untrusted content. It is not offered on the in-memory adapter, or when the `redact` plugin is on. From a shell, `outbound native` does the same.
