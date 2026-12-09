@@ -14,7 +14,7 @@ While Pullfrog owns a pull request (`autofix:running`), don't push to it. To cha
 
 ## Agent merges
 
-Brandon merges, except that an agent may merge its own pull request once orchid-pr's merge gate passes on its exact head. `agent.yaml` allows that for `Routine` pull requests only, with `validate` and `pullfrog-approval` required. Paths in `risk.critical` (every release file among them), plus `agent.yaml`, AGENTS.md, CLAUDE.md, `.agents/`, `.claude/` and `.github/`, always stop at "ready for Brandon to merge". Releases are never an agent's: see AGENTS.md.
+Brandon merges, except that an agent may merge its own pull request once orchid-pr's merge gate passes on its exact head. `agent.yaml`'s `merge` block says which sizes an agent may merge (`merge.sizes`) and which checks must pass first (`merge.requiredChecks`: `validate` and `pullfrog-approval`). Paths in `risk.critical` (every release file among them), plus `agent.yaml`, AGENTS.md, CLAUDE.md, `.agents/`, `.claude/` and `.github/`, always stop at "ready for Brandon to merge". Releases are never an agent's: see AGENTS.md.
 
 ## Labels
 

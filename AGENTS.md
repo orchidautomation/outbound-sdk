@@ -75,7 +75,7 @@ Node is pinned in `.node-version`. Install with `npm ci`.
 
 ## Rules
 
-- Work on a task branch. Never push to `main` or enable auto-merge. Brandon merges, except that an agent may merge its own Routine pull request when `agent.yaml`'s `merge` block allows it and orchid-pr's merge gate passes on the head. `risk.critical` changes are never agent-merged.
+- Work on a task branch. Never push to `main` or enable auto-merge. Brandon merges, except that an agent may merge its own pull request when its size is in `agent.yaml`'s `merge.sizes` and orchid-pr's merge gate passes on the head. Changes to `risk.critical` or `merge.oneWayDoors` paths are never agent-merged.
 - Link every pull request to its Linear issue.
 - A merged pull request is not a release. Do not call anything shipped without the published package.
 - Only `src/internal/` may call `fetch`. Adapters use `ctx.request()` so nothing bypasses the rate budget.
