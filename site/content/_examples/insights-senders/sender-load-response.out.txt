@@ -58,13 +58,17 @@
         "over": 1
       }
     ],
+    "pools": [],
     "totals": {
       "activeSenders": 5,
       "campaigns": 4,
       "campaignsAtRisk": 3,
       "overused": 1,
+      "overusedPools": 0,
+      "pools": 0,
       "senders": 6,
-      "unused": 1
+      "unused": 1,
+      "unusedInStatuses": 1
     },
     "unused": [
       {
@@ -73,6 +77,16 @@
         "name": null,
         "sender": "memory:acme:eli",
         "status": "active"
+      }
+    ],
+    "unusedInStatuses": [
+      {
+        "address": "eli@send-three.example.com",
+        "dailyLimit": null,
+        "name": null,
+        "sender": "memory:acme:eli",
+        "status": "active",
+        "campaigns": []
       }
     ]
   },

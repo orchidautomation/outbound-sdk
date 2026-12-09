@@ -127,7 +127,7 @@ export const capabilities: CapabilityDeclaration = {
 // What a Smartlead record never carries, and what the adapter works out.
 export const fields: FieldDeclaration = {
   campaignProgress: { failed: false, skipped: false },
-  campaignSettings: { endDate: false },
+  campaignSettings: { endDate: false, senderSelection: false },
   lead: {
     companyLinkedinUrl: false,
     engagement: false,

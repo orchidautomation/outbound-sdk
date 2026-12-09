@@ -22,6 +22,7 @@ type AccountReads = Pick<
   | "getCampaignProgress"
   | "getCampaignSettings"
   | "getList"
+  | "listCampaignSettings"
   | "getSenderHealth"
   | "getWebhook"
   | "listBlocklist"
@@ -31,6 +32,34 @@ type AccountReads = Pick<
   | "listTags"
   | "listWebhooks"
 >;
+
+/** A campaign's settings, and every campaign's, with the senders each names. */
+const settingsReads = (
+  store: Store
+): Pick<Adapter, "getCampaignSettings" | "listCampaignSettings"> => ({
+  getCampaignSettings: (id) => {
+    const campaign = findCampaign(store, id);
+
+    return Promise.resolve(
+      toSettings(store.identity, id, campaign.settings ?? {}, campaign)
+    );
+  },
+  listCampaignSettings: (query) =>
+    Promise.resolve(
+      paginate(
+        (store.data.campaigns ?? []).map((campaign) =>
+          toSettings(
+            store.identity,
+            campaign.id,
+            campaign.settings ?? {},
+            campaign
+          )
+        ),
+        query,
+        store.pageSize
+      )
+    ),
+});
 
 export const accountReads = (store: Store): AccountReads => {
   const { data, identity, pageSize } = store;
@@ -44,6 +73,7 @@ export const accountReads = (store: Store): AccountReads => {
       .length;
 
   return {
+    ...settingsReads(store),
     // Counted from the seeded leads of the campaign, by their progress.
     getCampaignProgress: (id) => {
       findCampaign(store, id);
@@ -67,10 +97,6 @@ export const accountReads = (store: Store): AccountReads => {
         stopped: counted("paused"),
       });
     },
-    getCampaignSettings: (id) =>
-      Promise.resolve(
-        toSettings(identity, id, findCampaign(store, id).settings ?? {})
-      ),
     getList: (id) => {
       const seed = data.lists?.find((list) => list.id === id);
 

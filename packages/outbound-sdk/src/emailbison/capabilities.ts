@@ -106,6 +106,7 @@ export const fields: FieldDeclaration = {
   campaignSettings: {
     endDate: false,
     gapMinutes: false,
+    senderSelection: false,
     startDate: false,
     stopOnAutoReply: false,
     stopOnReply: false,

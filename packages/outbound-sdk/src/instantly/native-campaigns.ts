@@ -69,7 +69,8 @@ export const CAMPAIGN_READS = defineNative({
     path: "/campaigns/count-launched",
   },
   senderCampaigns: {
-    description: "The campaigns one mailbox sends for.",
+    description:
+      "The campaigns one mailbox sends for, with Instantly's own status numbers (0 draft, 1 active, 2 paused, 3 completed, 4 running subsequences, -1, -2 and -99 paused by Instantly). The normalized sender(ref).campaigns read gives the campaign status names, and sender_campaigns does it for every mailbox in a few shared requests.",
     docs: docs("accountcampaignmapping/get-campaigns-associated-with-an-email"),
     method: "GET",
     paging: CURSOR_PAGING,

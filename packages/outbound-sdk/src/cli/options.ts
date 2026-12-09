@@ -22,6 +22,7 @@ export const OPTIONS = {
   "fail-on-findings": { type: "boolean" },
   help: { short: "h", type: "boolean" },
   "include-inbox": { type: "boolean" },
+  "with-campaigns": { type: "boolean" },
   input: { type: "string" },
   json: { type: "boolean" },
   jsonl: { type: "boolean" },

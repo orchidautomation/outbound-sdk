@@ -21,7 +21,7 @@ Usage: outbound <command> [options]
   native [name] [--input JSON] [--all [--max-pages N] [--max-records N] [--cursor C] [--jsonl]]   the vendor's own reads; no name lists them; --all follows a cursor-paged read to its last page
   person <email, LinkedIn URL or lead ref> [--limit N] [--card | --slack-text | --slack]  one person's campaigns across every tool; --limit defaults to 20 (max 50); a lead ref is taken as another command printed it
   replies [--campaign ID|NAME] [--category positive|negative|neutral|ooo|...] [--since DATE] [--limit N] [--cursor C] [--jsonl] [--bodies] [--by person] [--include-inbox]  one record per message; --by person gives one row per person and --limit counts people. --since keeps replies received since then; --limit defaults to 50, or with --since to the whole window up to 2000. --cursor cannot be used with --by person. --include-inbox adds conversations outside every campaign (HeyReach)
-  senders [--limit N] [--cursor C] [--jsonl]
+  senders [--limit N] [--cursor C] [--jsonl] [--with-campaigns]  --with-campaigns gives each sender's campaigns of any status, in a few shared reads, with the campaign statuses by name; it reads up to --limit senders (default 1000) and takes no --cursor
   stats [--scope workspace|campaign|sender] [--sender ID] [--from DATE] [--to DATE] [--by day|total] [--jsonl]  --scope campaign gives a row per campaign and --scope sender a row per sender, every sender read in batches where the tool allows; --sender reads one sender
   tags [--limit N] [--cursor C] [--jsonl]
   thread <id> [--bodies] [--jsonl]

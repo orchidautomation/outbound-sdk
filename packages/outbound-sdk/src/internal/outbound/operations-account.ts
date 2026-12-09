@@ -20,6 +20,7 @@ export type AccountOperation =
   | { readonly kind: "blocklist.list"; readonly query: PageQuery }
   | { readonly kind: "campaigns.progress"; readonly id: string }
   | { readonly kind: "campaigns.settings"; readonly id: string }
+  | { readonly kind: "campaigns.settingsList"; readonly query: PageQuery }
   | { readonly kind: "lists.get"; readonly id: string }
   | { readonly kind: "lists.list"; readonly query: PageQuery }
   | { readonly kind: "placementTests.list"; readonly query: PageQuery }
@@ -34,6 +35,7 @@ const ACCOUNT_KINDS: ReadonlySet<string> = new Set<AccountOperation["kind"]>([
   "blocklist.list",
   "campaigns.progress",
   "campaigns.settings",
+  "campaigns.settingsList",
   "lists.get",
   "lists.list",
   "placementTests.list",
@@ -139,6 +141,14 @@ export const dispatchAccount = async (
       }
 
       return output(await adapter.listBlocklist(operation.query, ctx));
+    }
+
+    case "campaigns.settingsList": {
+      if (adapter.listCampaignSettings === undefined) {
+        throw unsupported(adapter, operation.kind);
+      }
+
+      return output(await adapter.listCampaignSettings(operation.query, ctx));
     }
 
     case "lists.list": {

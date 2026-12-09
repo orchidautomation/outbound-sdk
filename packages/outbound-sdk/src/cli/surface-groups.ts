@@ -55,10 +55,11 @@ export const GROUPS: readonly Group[] = [
     by: "view",
     default: ["capacity"],
     description:
-      "Whether senders can carry the campaigns. view capacity: total daily capacity of active senders against the daily ask of active campaigns, recent sends, utilization, and campaigns whose own senders cannot cover their limit. view load: senders on too many campaigns, active senders on none, and campaigns on one sender, none, or an inactive one.",
+      "Whether senders can carry the campaigns. view capacity: total daily capacity of active senders against the daily ask of active campaigns, recent sends, utilization, and campaigns whose own senders cannot cover their limit. view load: senders on too many campaigns, active senders on none, and campaigns on one sender, none, or an inactive one. view map: every sender with its campaigns of any status, and each campaign's sender selection, for the whole workspace in a few shared reads.",
     members: [
       { key: "capacity", tool: "sender_capacity" },
       { key: "load", tool: "sender_load" },
+      { key: "map", tool: "sender_campaigns" },
     ],
     name: "sender_capacity",
   },

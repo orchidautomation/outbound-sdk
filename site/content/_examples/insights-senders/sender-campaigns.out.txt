@@ -1,0 +1,17 @@
+ana@send-one.example.com [
+  'SaaS founders (active)',
+  'Agency owners (active)',
+  'Ecommerce ops (active)'
+]
+ben@send-one.example.com [ 'SaaS founders (active)' ]
+cy@send-two.example.com [ 'Agency owners (active)' ]
+dee@send-two.example.com [ 'Agency owners (active)' ]
+eli@send-three.example.com []
+Fay Lin [ 'LinkedIn founders (active)' ]
+totals: {
+  attachedSenders: 5,
+  campaigns: 4,
+  campaignsByStatus: { active: 4 },
+  senders: 6,
+  unattachedSenders: 1
+}
