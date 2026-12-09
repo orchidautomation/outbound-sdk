@@ -19,9 +19,12 @@ import { suite as instantlySuite } from "./instantly/suite.ts";
 /**
  * The most tools/list may weigh, in bytes, for the widest catalog: Instantly
  * and HeyReach together under redact. It was 84,528 bytes for 36 tools
- * before OUT-168. Raise it only with a reason in the pull request.
+ * before OUT-168. Raise it only with a reason in the pull request. OUT-268
+ * raised it from 56,000 to 56,500: `timezone` is listed on `campaigns` (view
+ * trend) and `lead_runway` (view runway), 339 bytes, so a model can pass a
+ * zone where a client has none. Insights keep it off the list.
  */
-const TOOLS_LIST_CEILING = 56_000;
+const TOOLS_LIST_CEILING = 56_500;
 
 /** The tool names the merged tools replaced, which answered until 0.19.0. */
 const OLD_NAMES = [

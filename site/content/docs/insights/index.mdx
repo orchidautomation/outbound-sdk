@@ -54,7 +54,7 @@ Pass `meta.notes` on with the numbers. An answer cut short by a cap looks like a
 
 Days are UTC days unless a timezone applies. A timezone is an IANA name, such as `America/New_York`, or whole minutes from UTC, such as `-300`.
 
-- The `timezone` input wins. The insights in the table below take it, on their methods, `runInsightByName` and `outbound insight`. Agent and MCP tool schemas leave it out, to keep the tool list small.
+- The `timezone` input wins. The insights in the table below take it, on their methods, `runInsightByName` and `outbound insight`. The agent and MCP schemas of the insights leave it out, to keep the tool list small; a call that passes it is still honored. The built-in tools `campaign_trend` and `lead_runway` list it, because they are the two that read a campaign over days and take a client's zone the same way: the pace window and the default `to` are local days, and their counts are the vendor's days, so the answer says so as above.
 - Otherwise the [clients](/docs/plugins/clients) plugin's `timezones` apply, to the client of the `campaign` input or of the campaigns a `campaign_ids`, `campaign_name` or `tag` scope covers.
 - A run with neither a campaign nor a scope names no client, so it stays on UTC. `settingsAudit` is the exception: it takes each campaign's own client.
 - Campaigns whose clients have different timezones, or some with none, stay on UTC, and a note says so.
