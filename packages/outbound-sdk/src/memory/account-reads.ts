@@ -67,10 +67,13 @@ export const accountReads = (store: Store): AccountReads => {
         stopped: counted("paused"),
       });
     },
-    getCampaignSettings: (id) =>
-      Promise.resolve(
-        toSettings(identity, id, findCampaign(store, id).settings ?? {})
-      ),
+    getCampaignSettings: (id) => {
+      const campaign = findCampaign(store, id);
+
+      return Promise.resolve(
+        toSettings(identity, id, campaign.settings ?? {}, campaign)
+      );
+    },
     getList: (id) => {
       const seed = data.lists?.find((list) => list.id === id);
 

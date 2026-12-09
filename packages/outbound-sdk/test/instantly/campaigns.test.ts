@@ -227,7 +227,14 @@ test("instantly: with the tags capability off, campaigns make no tag requests", 
 test("instantly: a campaign's settings come from the campaign object", async () => {
   const { outbound, requests, settle } = harness(suite);
   const settings = await settle(outbound.campaign(CAMPAIGN).settings());
-  assert.deepEqual(requests.map(pathOf), [`GET /api/v2/campaigns/${CAMPAIGN}`]);
+  assert.deepEqual(requests.map(pathOf), [
+    `GET /api/v2/campaigns/${CAMPAIGN}`,
+    "GET /api/v2/custom-tags",
+  ]);
+  assert.deepEqual(settings.senderSelection, {
+    senders: ["person1@example.com"],
+    tags: [{ id: "01a1d77f-5e57-7861-bab6-41dac7e7804b", label: "Warm pool" }],
+  });
   assert.equal(settings.sourceId, CAMPAIGN);
   assert.equal(settings.campaignRef, `instantly:client-a:${CAMPAIGN}`);
   assert.equal(settings.dailyLimit, 120, "daily_limit");
@@ -280,6 +287,69 @@ test("instantly: a setting the campaign leaves out is null, and a malformed time
   assert.deepEqual(settings.schedule, [
     { days: [], from: null, name: null, timezone: null, to: null },
   ]);
+});
+
+test("instantly: settings show the senders and tags a campaign sends from", async () => {
+  const TAG = "01a1d77f-5e57-7861-bab6-41dac7e7804b";
+
+  const read = (fields: Record<string, unknown>) =>
+    harness(suite, (request) =>
+      new URL(request.url).pathname === `/api/v2/campaigns/${CAMPAIGN}`
+        ? Response.json(campaignWith(fields))
+        : undefined
+    );
+
+  const byAddress = read({
+    email_list: ["One@Example.com"],
+    email_tag_list: [],
+  });
+
+  assert.deepEqual(
+    (await byAddress.settle(byAddress.outbound.campaign(CAMPAIGN).settings()))
+      .senderSelection,
+    { senders: ["one@example.com"], tags: [] }
+  );
+  assert.equal(byAddress.requests.length, 1, "no tag, no label lookup");
+
+  const byTag = read({ email_list: [], email_tag_list: [TAG] });
+
+  assert.deepEqual(
+    (await byTag.settle(byTag.outbound.campaign(CAMPAIGN).settings()))
+      .senderSelection,
+    { senders: [], tags: [{ id: TAG, label: "Warm pool" }] }
+  );
+  assert.equal(byTag.requests.length, 2, "the campaign, then the tag labels");
+  assert.equal(
+    new URL(byTag.requests[1]?.url ?? "").searchParams.get("tag_ids"),
+    TAG
+  );
+});
+
+test("instantly: a tag Instantly no longer has keeps its id with a null label", async () => {
+  const GONE = "01a1d77f-5e57-7861-bab6-41dac7e7809z";
+
+  const { outbound, settle } = harness(suite, (request) =>
+    new URL(request.url).pathname === `/api/v2/campaigns/${CAMPAIGN}`
+      ? Response.json(
+          campaignWith({ email_list: ["bad address"], email_tag_list: [GONE] })
+        )
+      : undefined
+  );
+
+  const settings = await settle(outbound.campaign(CAMPAIGN).settings());
+
+  assert.deepEqual(settings.senderSelection, {
+    senders: [],
+    tags: [{ id: GONE, label: null }],
+  });
+  assert.ok(
+    settings.meta.notes.some((note) => note.includes("did not return")),
+    "the missing label is noted"
+  );
+  assert.ok(
+    settings.meta.notes.some((note) => note.includes("not email addresses")),
+    "the entry that is no address is noted"
+  );
 });
 
 test("instantly: subsequences are listed for one campaign, and the first step waits its pre_delay", async () => {

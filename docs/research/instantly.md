@@ -325,6 +325,17 @@ Re-read on 2026-11-14 from `https://api.instantly.ai/openapi/api_v2.json` (`info
 - The adapter reads the campaign, then one page of accounts: with tags only it sends `tag_ids`; otherwise it reads every account (with `include_tags` when the campaign also names tags) and keeps those in `email_list` or carrying one of the tags. Two requests per page.
 - Unconfirmed: that `email_tag_list` holds custom tag ids that match `tags[].id`.
 
+### A campaign's sender selection (`campaigns.settings`, `campaigns.settingsList`)
+
+Source: Instantly API v2 OpenAPI, https://api.instantly.ai/openapi/api_v2.json, fetched 2026-12-09.
+
+- `Campaign.email_list` ("List of accounts to use for sending emails", addresses) and `Campaign.email_tag_list` ("List of tags to use for sending emails", tag uuids). `GET /api/v2/campaigns` returns `items: Campaign[]`, so the listing is documented to carry both fields. Not yet seen live: the listing's own items.
+- `GET /api/v2/custom-tags` takes `tag_ids`, `search`, `resource_ids`, `limit` and `starting_after`; `tag_ids` turns the uuids into labels.
+- `campaigns.settings` shows the selection as `senderSelection`: the lowercased addresses and each tag's id and label. A tag the lookup does not return keeps its id with a null label and a note. One more read of the labels is made only when the campaign names a tag.
+- `campaigns.settingsList` reads `GET /campaigns` a page at a time, with one label lookup per page that names a tag.
+- There is no bulk form of `GET /api/v2/account-campaign-mappings/{email}`: one mailbox per call. `AccountCampaignMapping.status` uses the same enum as `Campaign.status` (0 Draft, 1 Active, 2 Paused, 3 Completed, 4 Running Subsequences, -99 Account Suspended, -1 Accounts Unhealthy, -2 Bounce Protect).
+- Unconfirmed: that tag labels are unique within a workspace, which matching a tag to a mailbox's tags by label relies on.
+
 ### Sender health (`senders.health`)
 
 - `GET /api/v2/accounts/{email}`: `status` (1 Active, 2 Paused, 3 temporarily paused for maintenance, -1 Connection Error, -2 Soft Bounce Error, -3 Sending Error), `warmup_status` (0 Paused, 1 Active, -1 Banned, -2 Spam Folder Unknown, -3 Permanent Suspension), `status_message.response`, `status_message.e_message`.

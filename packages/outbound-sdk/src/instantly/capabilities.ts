@@ -220,7 +220,8 @@ export const costs = {
   // contacted, to count the skipped ones: usually one page, at most
   // SKIPPED_PAGES_AT_MOST.
   "campaigns.progress": { perPage: 2, perWalk: SKIPPED_PAGES_AT_MOST - 1 },
-  "campaigns.settings": { perPage: 1 },
+  // The campaign, then one read of the labels of the tags it names (none when it names none).
+  "campaigns.settings": { perPage: 1, perPageAtMost: 2 },
   // A custom interest label costs one more read of the label list, made only
   // when the lead or a page of leads holds one.
   "leads.get": { perPage: 1, perWalk: 1 },
