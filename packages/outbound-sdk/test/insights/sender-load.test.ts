@@ -435,6 +435,40 @@ test("sender_load: unused is partial when campaigns of other statuses were left 
   );
 });
 
+test("sender_load reads every member's campaign settings on a combined instance", async () => {
+  const { data } = await pair(
+    {
+      campaigns: [
+        { id: "c1", name: "Mail", senderAddresses: ["mail@example.com"] },
+      ],
+      senders: [
+        { address: "mail@example.com", id: "s1" },
+        { address: "spare@example.com", id: "s2" },
+      ],
+    },
+    {
+      campaigns: [
+        {
+          id: "c1",
+          name: "LinkedIn",
+          senderAddresses: ["li@example.com"],
+          status: "paused",
+        },
+      ],
+      senders: [{ address: "li@example.com", id: "s1" }],
+    }
+  ).insights.senderLoad({}, { now: NOW });
+
+  assert.deepEqual(
+    data.unused.map((sender) => sender.address),
+    ["spare@example.com"]
+  );
+  assert.deepEqual(
+    data.unusedInStatuses.map((sender) => sender.address),
+    ["li@example.com", "spare@example.com"]
+  );
+});
+
 const POOL_SENDERS = Array.from({ length: 40 }, (_, index) => ({
   address: `pool${index}@example.com`,
   id: `p${index}`,
