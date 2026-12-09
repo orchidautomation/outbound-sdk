@@ -558,6 +558,85 @@ export interface InsightInputs {
      */
     readonly tag?: string | undefined;
   };
+  /** The input of `segmentSignals` (the `segment_signals` tool). */
+  readonly segmentSignals: {
+    /**
+     * The campaign's ref (provider:workspace:id) or name
+     *
+     * Not empty. Required.
+     */
+    readonly campaign: string;
+
+    /**
+     * How many groups to list for each field, the lists and the domains. The counts cover all of them.
+     *
+     * A whole number from 1 to 500. Defaults to `20`.
+     */
+    readonly limit?: number | undefined;
+
+    /**
+     * The most leads to read. A vendor request returns about 50 to 100 leads. A read stopped here covers part of the campaign, and the answer says so.
+     *
+     * A whole number from 1 to 20,000. Defaults to `2000`.
+     */
+    readonly max_leads?: number | undefined;
+
+    /**
+     * The most replies to read, to tell an automatic reply from a person's and to find who left the company
+     *
+     * A whole number from 1 to 20,000. Defaults to `2000`.
+     */
+    readonly max_replies?: number | undefined;
+
+    /**
+     * A custom field with more different values than this is skipped: free text, names and ids are not segments
+     *
+     * A whole number from 2 to 500. Defaults to `25`.
+     */
+    readonly max_values?: number | undefined;
+
+    /**
+     * A custom field set on a smaller share of the leads than this is skipped, from 0 to 1
+     *
+     * A number from 0 to 1. Defaults to `0.3`.
+     */
+    readonly min_coverage?: number | undefined;
+
+    /**
+     * A group with fewer leads than this (leads contacted, where the tool says who was) is too small to judge and is listed with counts and no rates
+     *
+     * A whole number from 1 to 9,007,199,254,740,991. Defaults to `20`.
+     */
+    readonly min_group_size?: number | undefined;
+
+    /**
+     * Vendor interest labels that count as interested, matched without regard to case
+     *
+     * Defaults to `["Interested","Meeting Booked","Meeting Completed"]`.
+     */
+    readonly positive_labels?: string[] | undefined;
+
+    /**
+     * Read only these campaigns, by ref or vendor id. With tag or campaign_name, a campaign must match every one given
+     *
+     * At least 1 item. Defaults to `null`.
+     */
+    readonly campaign_ids?: string[] | undefined;
+
+    /**
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly campaign_name?: string | undefined;
+
+    /**
+     * Read only the campaigns that carry this tag, ignoring case, such as one client's. Unsupported where campaigns carry no tags
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly tag?: string | undefined;
+  };
   /** The input of `stepFunnel` (the `step_funnel` tool). */
   readonly stepFunnel: {
     /**

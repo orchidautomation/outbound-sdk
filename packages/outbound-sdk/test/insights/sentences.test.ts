@@ -40,6 +40,7 @@ const REQUIRED: Readonly<Record<string, Json>> = {
   personSummary: { person: "person1@example.com" },
   personalizationGaps: { campaign: CAMPAIGN },
   pipelineForecast: { campaign: CAMPAIGN },
+  segmentSignals: { campaign: CAMPAIGN },
   stepFunnel: { campaign: CAMPAIGN },
   variantTest: { campaign: CAMPAIGN },
 };
@@ -171,6 +172,7 @@ const inputsFor = (campaign: string): Readonly<Record<string, Json>> => ({
   person_summary: { person: "person1@example.com" },
   personalization_gaps: { campaign },
   pipeline_forecast: { campaign },
+  segment_signals: { campaign },
   step_funnel: { campaign },
   variant_test: { campaign },
   winning_steps: { campaign },

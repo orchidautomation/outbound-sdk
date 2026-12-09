@@ -131,6 +131,8 @@ export const fields: FieldDeclaration = {
   lead: {
     companyLinkedinUrl: false,
     engagement: false,
+    // A campaign's lead row names no list.
+    listRef: false,
     meeting: false,
     recipientMailProvider: false,
     title: false,

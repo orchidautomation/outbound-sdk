@@ -202,3 +202,7 @@ Fetched 2026-11-23: https://dedi.emailbison.com/api/reference.openapi (https://d
 ## Unit of the reply counts (checked 2026-12-09, OUT-158)
 
 The campaign stats reference page could not be fetched on 2026-12-09 (the `api-reference/campaigns/get-campaign-stats` URLs answer 404, and `https://docs.emailbison.com/llms.txt` lists no stats page). The glossary's units for EmailBison (`replied` and `positive` as people) are unchanged and rest on the field names (`unique_replies_per_contact`, `interested`) and the campaign setting "Include auto replies in stats" noted above.
+
+## Lead list and custom fields (2026-12-09, for OUT-183)
+
+No new fetch: this restates the `GET /api/leads` shape recorded above. `custom_variables[]` is `{ name, value }` text pairs, so `fields.lead.customNonScalar` is `false`. A lead names no list and no read returns the leads of a list, so `fields.lead.listRef` is `false`.

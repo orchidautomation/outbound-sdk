@@ -1,6 +1,6 @@
 ---
 title: People and account insights
-description: Reference for the seven insights about people (personSummary, accountSummary, leadCollisions, suppressionCheck, droppedReplies, hotLeads, personalizationGaps), with every input, what the answer holds and a sample that runs.
+description: Reference for the insights about people (personSummary, accountSummary, leadCollisions, suppressionCheck, droppedReplies, hotLeads, threadContext, personalizationGaps, segmentSignals), with every input, what the answer holds and a sample that runs.
 sidebar:
   label: People and accounts
 related:
@@ -397,3 +397,65 @@ Leads in one campaign who will get broken copy because a merge variable has no v
 </CodeGroup>
 
 `firstName` is a gap although step 1 writes `{{firstName|there}}`, because step 0 uses it with no fallback. Cy has an `icebreaker` field, but it is empty, which counts as no value.
+
+## `segmentSignals`
+
+Which kinds of leads in one campaign reply. It groups the campaign's leads by the value of each usable custom field, by the list they came from and by company domain, and counts each person once.
+
+| Input | Default | Range | What it is |
+| --- | --- | --- | --- |
+| `campaign` | required | a campaign ref or name | The campaign to read. An unknown one is refused with `NotFound`. |
+| `limit` | 20 | 1 to 500 | How many groups to list for each field, the lists and the domains. The counts cover all of them. |
+| `max_leads` | 2,000 | 1 to 20,000 | The most leads to read. |
+| `max_replies` | 2,000 | 1 to 20,000 | The most replies to read, to tell an automatic reply from a person's and to find who left the company. |
+| `max_values` | 25 | 2 to 500 | A custom field with more different values than this is skipped. |
+| `min_coverage` | 0.3 | 0 to 1 | A custom field set on a smaller share of the leads than this is skipped. |
+| `min_group_size` | 20 | 1 or more | A group with fewer leads than this is `insufficient`. |
+| `positive_labels` | Interested, Meeting Booked, Meeting Completed | labels | Vendor interest labels that count as positive, as in `hotLeads`. |
+
+`data` (`SegmentSignals`):
+
+- `campaign`: the campaign's ref.
+- `fields`: one entry for each custom field that could be grouped, best covered first. Each has `key`, `coverage` (`count`, `of`, `rate`), `groups`, `groupsTotal`, `insufficient` and `ungrouped` (leads with no value).
+- `skippedFields`: the fields left out, each with its `reason`: `non_scalar` (the vendor holds an object or an array for it on some lead), `sparse` (set on a smaller share than `min_coverage`) or `too_many_values` (more different values than `max_values`: free text, names and ids). `leadsWithValue`, `coverage` and `distinctValues` say how it was judged.
+- `lists`: the same groups by the list a lead came from, with the list's `name` where the tool lists them. `null` for a tool that names no list on a campaign's lead.
+- `domains`: the same groups by company domain: the host of the lead's `website`, else the domain of its email address. `null` when the redact plugin masks both.
+- `totals`: `leadsRead`, `moreLeadsExist`, `repliesRead` (`null` when replies could not be read), `autoOnly` (leads whose only replies were automatic), and `replied`, `positive`, `wrongPerson` and `leftCompany` over the leads read.
+- `minGroupSize`, `minCoverage` and `maxValues`: the values it ran with.
+
+Each group has `value` (a field value as it is most often spelled, a list ref or a domain), `leads`, `replied`, `positive`, `wrongPerson`, `leftCompany`, `replyRate` and `positiveRate` (`{ count, of, rate, low, high }`), `status`, `base`, `basis` and `evidence`. A count is `null`, never 0, when the tool reports nothing to count from: no reply state on any lead of the group, no interest label, or no replies read. A group whose `base` is under `min_group_size` has `status: "insufficient"`, keeps its counts and has `null` rates. Rates divide by `base`: the leads contacted when every lead in the group reports engagement and some lead read has a contact time (`basis: "contacted"`), otherwise all its leads (`basis: "leads"`). `evidence` is `sampled` when `max_leads` stopped the read, `derived` when a fixed rule decided a count (an automatic reply, a label read as wrong person or a left-company reply), and `exact` otherwise. Groups come best reply rate first, by the low end of its interval, and the insufficient ones after.
+
+- **Needs:** `leads.byCampaign`. It reads replies where the tool lists a campaign's, and the account's lists where it lists them.
+- **Costs:** one request per page of leads and of replies, plus one for the lists.
+- **Notes it can add:** a read stopped at `max_leads` or `max_replies`; the tool cannot list a campaign's replies; the tool names no list on a lead; the redact plugin masks what a domain comes from.
+- **Does not:** group by title or any other built-in free-text field, compare campaigns, read history, or group replies by what they say. It is refused while the redact plugin masks custom fields (`strategy: "mask"`), and so is not an MCP tool by default (`--no-redact` offers it). Under `hash` it groups by the tokens, which still tell values apart. Only Instantly names a list on a campaign's lead, so `lists` is `null` for the other tools. A person who replied only with an out-of-office or a bounce notice is not counted as replied, by the vendor's label or by every reply read being flagged automatic.
+
+A campaign of ten leads on one tool, with the fields an agency segments by:
+
+<include meta='title="segment-data.ts"'>
+  ../../_examples/insights-people/segment-data.ts
+</include>
+
+<include meta='title="segment-outbound.ts"'>
+  ../../_examples/insights-people/segment-outbound.ts
+</include>
+
+<include meta='title="segment-signals.ts"'>
+  ../../_examples/insights-people/segment-signals.ts
+</include>
+
+<CodeGroup>
+  <include lang="text" meta='title="Output"'>
+    ../../_examples/insights-people/segment-signals.out.txt
+  </include>
+  <include lang="json" meta='title="Response"'>
+    ../../_examples/insights-people/segment-signals-response.out.txt
+  </include>
+  <include meta='title="segment-signals-response.ts"'>
+    ../../_examples/insights-people/segment-signals-response.ts
+  </include>
+</CodeGroup>
+
+SaaS has five leads and two people who replied: the lead whose only reply is an out-of-office is not counted. `opener` is on every lead but unique to each, and `seats` is on two of ten, so neither is grouped.
+
+[Reference](/docs/insights/people)

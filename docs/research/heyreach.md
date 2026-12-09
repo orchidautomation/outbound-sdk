@@ -386,3 +386,7 @@ Fetched 2026-11-23: https://docs.heyreach.io/openapi.json. The stats endpoints a
 ## Unit of the reply counts (re-fetched 2026-12-09, OUT-158)
 
 `https://docs.heyreach.io/hey-reach-api/analytics/get-overall-stats.md`, fetched 2026-12-09 (the page moved from `stats/` to `analytics/`; the old URL answers 404): `totalMessageReplies` and `totalInmailReplies` are listed as required integers with no description, and the page does not say whether they count messages or people. Its example has `messageReplyRate` 0.2236693 = `totalMessageReplies` 395 / `totalMessageStarted` 1766. No interested or auto-tag field is on the page. The glossary keeps `replied` as `messages (unverified)` and `positive` as `people (unverified)`.
+
+## Lead list and custom fields (2026-12-09, for OUT-183)
+
+No new fetch: this restates `GetLeadsFromList` and the campaign-lead shape recorded above. `customFields` is `[{ name, value }]` text pairs, so `fields.lead.customNonScalar` is `false`. A campaign lead names no list (the `lists[]` seen on the webhook lead is not on the read), so `fields.lead.listRef` is `false`.

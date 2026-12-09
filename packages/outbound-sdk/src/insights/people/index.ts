@@ -7,6 +7,7 @@ import { hotLeads } from "./hot-leads.ts";
 import { leadCollisions } from "./lead-collisions.ts";
 import { personSummary } from "./person-summary.ts";
 import { personalizationGaps } from "./personalization-gaps.ts";
+import { segmentSignals } from "./segment-signals.ts";
 import { suppressionCheck } from "./suppression-check.ts";
 import { threadContexts } from "./thread-contexts.ts";
 
@@ -19,6 +20,7 @@ export const PEOPLE_INSIGHTS = [
   hotLeads,
   threadContexts,
   personalizationGaps,
+  segmentSignals,
 ] as const;
 
 export type {
@@ -47,6 +49,12 @@ export type {
   PersonalizationGaps,
   VariableUse,
 } from "./personalization-gaps.ts";
+
+export type { SegmentField, SegmentSignals } from "./segment-signals.ts";
+
+export type { SegmentDimension, SegmentGroup } from "./segment-groups.ts";
+
+export type { SkippedField } from "./segment-fields.ts";
 
 export type {
   FollowUpAssessment,

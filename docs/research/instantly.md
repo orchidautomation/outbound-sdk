@@ -380,3 +380,7 @@ Fetched 2026-12-08: https://api.instantly.ai/openapi/api_v2.json (the spec the r
 - `limit` is 1 to 100 on all of them but two: `auditLogs` allows up to 1000, and `senderCampaigns` documents no maximum. The walk asks for 100 on every read.
 - `tagsOfResources` is a `POST` with `limit` and `starting_after` in the JSON body.
 - `deliverabilityAgentState` and `deliverabilityAgentStateById` take `starting_after` but answer one object (`agent`, `current_activity`, `schedule`, `run_summary`, `activity_feed`). Only the nested `activity_feed` is paged, with a nullable `next_starting_after`. They declare no `paging`, so `--all` refuses them.
+
+## Lead list and custom fields (2026-12-09, for OUT-183)
+
+No new fetch: this restates what the lead notes above record from https://api.instantly.ai/openapi/api_v2.json. A lead row carries `list_id` beside `campaign`, which the adapter maps to `Lead.listRef` (`fixtures/instantly/listLeads.json`, `getLead.json`). `payload` values are documented as strings, numbers, booleans or null, so `Lead.customNonScalar` stays absent on documented data; the adapter still names a key whose value is an object or an array, and a test feeds it one. Not yet checked live: that `list_id` stays set once a lead is added to a campaign. The live run OUT-183 asks for needs a key this run did not have.
