@@ -13,7 +13,15 @@
 
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
@@ -304,6 +312,11 @@ for (const skill of skills) {
         Reflect.deleteProperty(process.env, name);
       }
 
+      // Nor the key file: an empty config home hides a developer's own.
+      const savedHome = process.env["XDG_CONFIG_HOME"];
+      const emptyHome = mkdtempSync(path.join(tmpdir(), "outbound-skills-"));
+      process.env["XDG_CONFIG_HOME"] = emptyHome;
+
       if (provider === undefined) {
         delete process.env["OUTBOUND_SDK_PROVIDER"];
       } else {
@@ -327,6 +340,14 @@ for (const skill of skills) {
           `${relative(command.file)}: ${command.line}\n${output.join("\n")}`
         );
       } finally {
+        rmSync(emptyHome, { force: true, recursive: true });
+
+        if (savedHome === undefined) {
+          delete process.env["XDG_CONFIG_HOME"];
+        } else {
+          process.env["XDG_CONFIG_HOME"] = savedHome;
+        }
+
         for (const [name, value] of keys) {
           if (value !== undefined) {
             process.env[name] = value;

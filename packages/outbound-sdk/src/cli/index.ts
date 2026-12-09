@@ -1,16 +1,11 @@
 // outbound-sdk/cli: the `outbound` command and the local MCP server.
 
-import path from "node:path";
-
 import type { Adapter } from "../internal/adapter.ts";
-import { readEnv } from "../internal/env.ts";
 import { OutboundError } from "../internal/errors.ts";
-import type { LeadFieldMap } from "../internal/lead-fields.ts";
 import { createOutbound } from "../internal/outbound/create.ts";
 import type { OutboundOptions } from "../internal/outbound/outbound.ts";
-import { fromEnv } from "../loader/index.ts";
-import { PROVIDER_ENV } from "../providers/index.ts";
 import { parse } from "./args.ts";
+import { chooseAdapter } from "./choose-adapter.ts";
 import { COMMANDS } from "./commands.ts";
 import { insightToolCaps, setupFor } from "./config.ts";
 import { runDoctor } from "./doctor.ts";
@@ -20,6 +15,7 @@ import { exitCode, writeRenderedFailure } from "./exit-status.ts";
 import { machineEnv } from "./install-env.ts";
 import type { InstallSettings } from "./install-env.ts";
 import { runInstall } from "./install.ts";
+import { keyLookup } from "./key-file.ts";
 import { printAnswer, printFailure, printLine } from "./output.ts";
 import { throttleMonitor } from "./progress.ts";
 import { listProviders } from "./provider-list.ts";
@@ -51,54 +47,6 @@ export type { NpmRunner } from "./update.ts";
 export type { InstallSettings } from "./install-env.ts";
 
 export type { StdioOptions } from "./stdio.ts";
-
-const checkConfiguredAdapterSelection = (
-  configuredAdapter: Adapter | undefined,
-  flags: {
-    readonly config?: string | undefined;
-    readonly provider?: string | undefined;
-  },
-  note: (text: string) => void
-): void => {
-  if (configuredAdapter === undefined) {
-    return;
-  }
-
-  const file = path.basename(flags.config ?? "outbound.config");
-
-  if (flags.provider !== undefined) {
-    throw new OutboundError(
-      "Invalid",
-      `--provider cannot be combined with a config that sets adapter or adapters (${file}); remove one of them`
-    );
-  }
-
-  if (readEnv(PROVIDER_ENV) !== undefined) {
-    note(
-      `${PROVIDER_ENV} is ignored because the config file ${file} sets adapter or adapters.`
-    );
-  }
-};
-
-/** The adapter a run reads: a test's, then the config file's, then the environment's. */
-const chooseAdapter = async (
-  injected: Adapter | undefined,
-  configuredAdapter: Adapter | undefined,
-  flags: {
-    readonly config?: string | undefined;
-    readonly provider?: string | undefined;
-  },
-  leadFields: LeadFieldMap | undefined,
-  note: (text: string) => void
-): Promise<Adapter> => {
-  checkConfiguredAdapterSelection(configuredAdapter, flags, note);
-
-  return (
-    injected ??
-    configuredAdapter ??
-    (await fromEnv({ leadFields, provider: flags.provider }))
-  );
-};
 
 export interface CliIo {
   readonly stdout: (text: string) => void;
@@ -162,7 +110,8 @@ export const run = async (
     }
 
     if (name === "doctor") {
-      const deps = { ...io, hooks: monitor.hooks, note: io.stderr };
+      const keys = keyLookup(values["env-file"]);
+      const deps = { ...io, hooks: monitor.hooks, keys, note: io.stderr };
       const answer = await runDoctor(values, { ...deps, plugins: [counter] });
 
       printAnswer(io, answer, values, facts());
@@ -186,6 +135,7 @@ export const run = async (
       configuredAdapter,
       values,
       leadFields,
+      keyLookup(values["env-file"]),
       io.stderr
     );
 

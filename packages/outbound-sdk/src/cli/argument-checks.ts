@@ -10,6 +10,7 @@ export const GLOBAL_FLAGS = [
   "cache",
   "compact",
   "config",
+  "env-file",
   "fail-on-findings",
   "help",
   "max-requests",
