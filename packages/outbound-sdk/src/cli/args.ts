@@ -17,7 +17,7 @@ const GLOBAL_HELP = [
   "  --compact                print JSON on one line",
   "  --fail-on-findings       exit 4 when an answer contains findings",
   "  --raw                    keep each record's raw vendor payload (left out by default)",
-  "  --env-file <file>        read provider keys from this private env file (mode 600) when the environment lacks them, instead of the default file",
+  "  --keys-file <file>       read provider keys from this private env file (mode 600) when the environment lacks them, instead of the default file",
   "  --config <file>          load plugins and adapter(s) from a file exported with defineConfig()",
   "  --redact                 mask personal fields (on by default for mcp)",
   "  --no-redact              do not mask personal fields, even for mcp",

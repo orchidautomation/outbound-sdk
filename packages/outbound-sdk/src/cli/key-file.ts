@@ -1,5 +1,5 @@
 // Where the CLI finds a provider's key: the environment first, then a private
-// env file. `--env-file <path>` names one; without the flag the default file,
+// env file. `--keys-file <path>` names one; without the flag the default file,
 // `$XDG_CONFIG_HOME/outbound/env` or `~/.config/outbound/env`, is the file.
 // Coding agents often run in shells that never read a profile, so a key
 // written here once is seen by every one of them.
@@ -21,7 +21,7 @@ import { PROVIDER_ENV, providers } from "../providers/index.ts";
 /** Where a value came from: the environment, or a file and its absolute path. */
 export type KeyOrigin =
   | { readonly source: "env"; readonly file: null }
-  | { readonly source: "env-file" | "default-file"; readonly file: string };
+  | { readonly source: "keys-file" | "default-file"; readonly file: string };
 
 /** A file the lookup read, with the names in it that it ignored but that look like ours. */
 export interface KeyFileReport {
@@ -196,16 +196,16 @@ const readPrivate = (file: string): string | undefined => {
 
 interface Loaded extends Parsed {
   readonly file: string;
-  readonly source: "env-file" | "default-file";
+  readonly source: "keys-file" | "default-file";
 }
 
 /**
- * The lookup for one run. `--env-file`, when given, is opened and checked now,
+ * The lookup for one run. `--keys-file`, when given, is opened and checked now,
  * so a bad path fails even when the environment has every key, and it
  * replaces the default file. Without it, the default file is read the first
  * time a variable is missing from the environment.
  */
-export const keyLookup = (envFile: string | undefined): KeyLookup => {
+export const keyLookup = (keysFile: string | undefined): KeyLookup => {
   const defaultFile = defaultKeyFile(process.env, os.homedir());
   let loaded: Loaded | null | undefined;
 
@@ -214,7 +214,9 @@ export const keyLookup = (envFile: string | undefined): KeyLookup => {
       return loaded;
     }
 
-    const explicit = envFile === undefined ? undefined : path.resolve(envFile);
+    const explicit =
+      keysFile === undefined ? undefined : path.resolve(keysFile);
+
     const file = explicit ?? defaultFile;
     const text = readPrivate(file);
 
@@ -222,7 +224,7 @@ export const keyLookup = (envFile: string | undefined): KeyLookup => {
       if (explicit !== undefined) {
         throw new OutboundError(
           "Invalid",
-          `--env-file ${explicit} does not exist`
+          `--keys-file ${explicit} does not exist`
         );
       }
 
@@ -231,14 +233,14 @@ export const keyLookup = (envFile: string | undefined): KeyLookup => {
       loaded = {
         ...parseKeyFile(text, file),
         file,
-        source: explicit === undefined ? "default-file" : "env-file",
+        source: explicit === undefined ? "default-file" : "keys-file",
       };
     }
 
     return loaded;
   };
 
-  if (envFile !== undefined) {
+  if (keysFile !== undefined) {
     load();
   }
 

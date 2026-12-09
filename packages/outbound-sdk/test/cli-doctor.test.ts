@@ -394,7 +394,7 @@ const writeKeyFile = (file: string, text: string): string => {
 const byVendor: Handler = (request) =>
   json(okBody(request.url.includes("heyreach") ? "heyreach" : "smartlead"));
 
-test("doctor shows env, env-file and default-file sources", async () => {
+test("doctor shows env, keys-file and default-file sources", async () => {
   const defaultFile = writeKeyFile(
     path.join(configHome, "outbound", "env"),
     `HEYREACH_API_KEY=${KEY}\n`
@@ -413,7 +413,7 @@ test("doctor shows env, env-file and default-file sources", async () => {
     ["emailbison", "missing", null, null],
   ]);
 
-  // --env-file replaces the default file: HeyReach's key is no longer seen.
+  // --keys-file replaces the default file: HeyReach's key is no longer seen.
   const named = writeKeyFile(
     path.join(configHome, "acme.env"),
     `SMARTLEAD_API_KEY=${KEY}\n`
@@ -421,11 +421,11 @@ test("doctor shows env, env-file and default-file sources", async () => {
 
   Reflect.deleteProperty(process.env, "INSTANTLY_API_KEY");
 
-  const second = await doctor(byVendor, "--env-file", named);
+  const second = await doctor(byVendor, "--keys-file", named);
 
   assert.deepEqual(bySource(second.rows()), [
     ["instantly", "missing", null, null],
-    ["smartlead", "found", "env-file", named],
+    ["smartlead", "found", "keys-file", named],
     ["heyreach", "missing", null, null],
     ["emailbison", "missing", null, null],
   ]);
