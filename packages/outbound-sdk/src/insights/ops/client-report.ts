@@ -4,17 +4,23 @@
 import { z } from "zod";
 
 import { OutboundError } from "../../internal/errors.ts";
-import { count as formatCount, plural } from "../../internal/numbers.ts";
+import { count as formatCount } from "../../internal/numbers.ts";
 import { either, readCampaignsIn } from "../capped.ts";
 import type { CampaignsRead } from "../capped.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
 import { timezoneField } from "../fields.ts";
 import { percent } from "../stats.ts";
-import { findAnomalies } from "./anomalies.ts";
 import type { Anomaly } from "./anomalies.ts";
 import { rankCampaigns } from "./campaign-ranking.ts";
 import type { RankedCampaign } from "./campaign-ranking.ts";
+import {
+  capNote,
+  leftOutOf,
+  readAnomalies,
+  stoppedTools,
+} from "./client-report-cap.ts";
+import type { AnomaliesRead } from "./client-report-cap.ts";
 import { readRunways, runwayActions } from "./client-runway.ts";
 import type { ActionItem, LeadRunway } from "./client-runway.ts";
 import { notedTotal, readPeriods } from "./period-comparison.ts";
@@ -26,8 +32,6 @@ import {
   lastDays,
   listFields,
   ratesOf,
-  readDaily,
-  shiftDay,
   toolsLeftOut,
   volumeOf,
 } from "./shared.ts";
@@ -154,9 +158,17 @@ export interface ClientReport extends CampaignsRead {
    */
   readonly totalsBasis?: CountsBasis;
   /**
+   * Campaigns listed whose period stats a request cap stopped, so `totals`,
+   * `top`, `bottom` and `bounceProblems` leave them out. `campaigns` plus
+   * these is `campaignsRead`. Always set by the insight, `[]` when the cap
+   * stopped none; optional so a value built by hand stays valid.
+   */
+  readonly campaignsLeftOut?: readonly CampaignLabel[];
+  /**
    * Tools of a combined instance none of whose campaigns is in `statuses`,
    * so `totals` leaves them out, each with its own workspace totals for the
-   * period.
+   * period. A tool whose totals a request cap stopped keeps its entry, with
+   * `counts` `null`.
    */
   readonly toolsLeftOut?: readonly ToolLeftOut[];
   /**
@@ -174,11 +186,13 @@ export interface ClientReport extends CampaignsRead {
   /**
    * Campaigns whose skipped leads (loaded, then never sent to by the tool)
    * are over `max_skipped_share` of their leads and at least `min_skipped`,
-   * highest share first. `null` when the tool does not count skipped leads.
+   * highest share first. `null` when the tool does not count skipped leads,
+   * or when a request cap stopped the run before any campaign was checked
+   * (`leftOut` says which).
    * Always set by the insight; optional so a value built by hand stays valid.
    */
   readonly manySkippedLeads?: readonly SkippedLeads[] | null;
-  /** Unusual days in the period, workspace-wide. `null` when the adapter cannot serve them. */
+  /** Unusual days in the period, workspace-wide. `null` when the adapter cannot serve them or a request cap stopped the read (`leftOut` says which). */
   readonly anomalies: readonly Anomaly[] | null;
   /**
    * Active campaigns with no lead left to start, then those whose leads left
@@ -193,7 +207,7 @@ export interface ClientReport extends CampaignsRead {
   readonly stalled?: readonly LeadRunway[] | null;
   /** What to do, most pressing first. */
   readonly actions: readonly ActionItem[];
-  /** The sections left out because the adapter cannot serve them. */
+  /** The sections left out, each with its reason: the adapter cannot serve them, or a request cap stopped the run before them. */
   readonly leftOut: readonly string[];
 }
 
@@ -223,50 +237,6 @@ const bounceProblems = (
         : [];
     })
     .toSorted((left, right) => right.rate - left.rate);
-
-const readAnomalies = async (
-  context: InsightContext,
-  period: DayRange,
-  options: Options
-): Promise<Anomaly[] | null> => {
-  const { capabilities } = context.outbound;
-
-  if (
-    capabilities["stats.byDay"] === false ||
-    capabilities["stats.workspace"] === false
-  ) {
-    return null;
-  }
-
-  const series = await readDaily(context, null, {
-    from: shiftDay(period.from, -options.baseline_days),
-    to: period.to,
-  });
-
-  const checkedRows = series.filter(
-    (day) => day.date >= period.from && day.date <= period.to
-  );
-
-  const missingDays =
-    options.days - new Set(checkedRows.map((day) => day.date)).size;
-
-  if (missingDays > 0) {
-    context.note(
-      `The vendor returned no daily row for ${plural(missingDays, "day")} of ${options.days} checked days; these days are treated as zero only for metrics with at least ${options.min_baseline_points} earlier data points. A missing count in a returned row stays unknown, matching the runway pace assumption.`
-    );
-  }
-
-  return [
-    ...findAnomalies(series, {
-      baselineDays: options.baseline_days,
-      firstDay: period.from,
-      lastDay: period.to,
-      metrics: ["sent", "replied", "bounced"],
-      minBaselinePoints: options.min_baseline_points,
-      threshold: options.anomaly_threshold,
-    }).anomalies,
-  ];
-};
 
 type Sections = Pick<
   ClientReport,
@@ -340,32 +310,6 @@ const actionsOf = (
     ),
   ];
 };
-
-/** The sections left out because the adapter cannot serve them. */
-const leftOutOf = (parts: {
-  readonly anomalies: unknown;
-  readonly runways: unknown;
-  readonly skipped: unknown;
-  readonly scoped: boolean;
-}): string[] => [
-  ...(parts.anomalies === null
-    ? [
-        parts.scoped
-          ? "Unusual days: they are workspace-wide, so a campaign scope leaves them out."
-          : "Unusual days: the adapter has no workspace stats by day.",
-      ]
-    : []),
-  ...(parts.runways === null
-    ? [
-        "Campaigns running out of leads: the adapter cannot list a campaign's leads or has no stats by day.",
-      ]
-    : []),
-  ...(parts.skipped === null
-    ? [
-        "Campaigns with many skipped leads: the adapter does not report how many of a campaign's leads were skipped.",
-      ]
-    : []),
-];
 
 /**
  * The context narrowed to the tool `provider` names: a provider, or a
@@ -460,8 +404,8 @@ export const clientReport = defineInsight({
     );
 
     // Read before the campaigns, so a request cap that stops them part way leaves the unusual days in the report. They are workspace-wide, so a campaign scope leaves them out.
-    const anomalies = scoped
-      ? null
+    const unusual: AnomaliesRead = scoped
+      ? { anomalies: null, stopped: false }
       : await readAnomalies(
           context,
           lastDays(context.now, options.days, 0, await context.zone()),
@@ -487,41 +431,69 @@ export const clientReport = defineInsight({
 
     const runways = await readRunways(context, periods.campaigns, options);
 
-    const manySkippedLeads = await readManySkipped(
+    const skipped = await readManySkipped(
       context,
       periods.campaigns.map((entry) => entry.campaign),
       skippedLimits(options)
     );
 
+    // A section a request cap stopped before its first campaign is not read: `null`, never an empty list that reads as none.
+    const runwaysStopped = runways.of > 0 && runways.read === 0;
+    const skippedStopped = skipped.of > 0 && skipped.read === 0;
+
     const sections: Sections = {
-      anomalies,
+      anomalies: unusual.anomalies,
       bottom: ranking.ranked
         .slice(options.limit)
         .slice(-options.limit)
         .toReversed(),
       bounceProblems: bounceProblems(periods.campaigns, options),
-      manySkippedLeads,
-      runningOutOfLeads: runways?.runningOut ?? null,
-      stalled: runways?.stalled ?? null,
+      manySkippedLeads: skippedStopped ? null : skipped.skipped,
+      runningOutOfLeads: runwaysStopped
+        ? null
+        : (runways.runways?.runningOut ?? null),
+      stalled: runwaysStopped ? null : (runways.runways?.stalled ?? null),
       totals,
     };
 
     const leftOut = leftOutOf({
       anomalies: sections.anomalies,
-      runways,
-      skipped: manySkippedLeads,
+      anomaliesStopped: unusual.stopped,
+      runways: sections.runningOutOfLeads,
+      runwaysStopped,
       scoped,
+      skipped: sections.manySkippedLeads,
+      skippedStopped,
     });
 
     for (const section of leftOut) {
       context.note(`Left out. ${section}`);
     }
 
+    const read = new Set(periods.campaigns.map((entry) => entry.campaign.ref));
+
+    const campaignsLeftOut = listed.items
+      .filter((campaign) => !read.has(campaign.ref))
+      .map((campaign) => labelOf(campaign));
+
+    capNote(context, {
+      campaignsLeftOut,
+      listed: listed.items.length,
+      phases: [
+        ...(unusual.stopped ? ["the unusual days"] : []),
+        ...(campaignsLeftOut.length > 0 ? ["the campaigns' stats"] : []),
+        ...(stoppedTools(context, left) ? ["the left-out tools' totals"] : []),
+        ...(runways.read < runways.of ? ["the leads left"] : []),
+        ...(skipped.read < skipped.of ? ["the skipped-lead counts"] : []),
+      ],
+    });
+
     const report: ClientReport = {
       ...sections,
       ...periods.read,
       actions: actionsOf(sections, options),
       campaigns: periods.campaigns.length,
+      campaignsLeftOut,
       days: options.days,
       leftOut,
       period: periods.current,
