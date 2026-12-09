@@ -53,6 +53,7 @@ import {
   refuseLeftOut,
   requiresInput,
 } from "./offered.ts";
+import { sendersWithCampaigns } from "./senders-map.ts";
 import { didYouMean } from "./suggest.ts";
 
 type Command = (outbound: OutboundApi, input: CommandInput) => Promise<Printed>;
@@ -419,11 +420,17 @@ const COMMAND_TABLE = {
     },
   },
   senders: {
-    flags: ["cursor", "jsonl", "limit"],
-    help: "senders [--limit N] [--cursor C] [--jsonl]",
+    flags: ["cursor", "jsonl", "limit", "with-campaigns"],
+    help: "senders [--limit N] [--cursor C] [--jsonl] [--with-campaigns]  --with-campaigns gives each sender's campaigns of any status, in a few shared reads, with the campaign statuses by name; it reads up to --limit senders (default 1000) and takes no --cursor",
     positionals: 0,
     run: (outbound, input) =>
-      listing(outbound.senders.listAll(walkOptions(input)), input, "sender"),
+      input.flags["with-campaigns"] === true
+        ? sendersWithCampaigns(outbound, input)
+        : listing(
+            outbound.senders.listAll(walkOptions(input)),
+            input,
+            "sender"
+          ),
   },
   stats: {
     flags: ["by", "from", "jsonl", "scope", "sender", "to"],
