@@ -259,7 +259,8 @@ export const alerts = (
         sourceKey: each.sourceKey,
       }));
 
-      notifyRead(fired, observations);
+      // A stale read can fire alerts but never clears one: it is an older copy.
+      notifyRead(fired, observations, output.stale !== true);
 
       return output;
     },

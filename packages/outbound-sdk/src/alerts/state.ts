@@ -152,6 +152,20 @@ const distinctByKey = (items: readonly ObservedAlert[]): ObservedAlert[] => [
   ...new Map(items.map((each) => [each.key, each])).values(),
 ];
 
+const keepPrior = (
+  prior: AlertDedupeState | undefined,
+  current: SourceUpdate["active"]
+): SourceUpdate["active"] => {
+  const currentKeys = new Set(current.map((each) => each.key));
+
+  return [
+    ...(prior?.kind === "source"
+      ? prior.active.filter((each) => !currentKeys.has(each.key))
+      : []),
+    ...current,
+  ];
+};
+
 const planDelivery = async (
   dedupe: AlertDedupe,
   observations: readonly AlertObservation[],
@@ -159,6 +173,7 @@ const planDelivery = async (
     readonly now: number;
     readonly ttlMs?: number;
     readonly resolved: boolean;
+    readonly clears: boolean;
   }
 ): Promise<DeliveryPlan> => {
   const merged = mergeObservations(observations);
@@ -200,31 +215,40 @@ const planDelivery = async (
     }
   }
 
-  const resolutions = options.resolved
-    ? distinctByKey(
-        [...priorSources.values()].flatMap((state) =>
-          state?.kind === "source"
-            ? state.active
-                .filter((each) => !currentKeys.has(each.key))
-                .map((each) => ({
-                  alert: resolved(each.alert),
-                  key: each.key,
-                  sourceKey: "",
-                }))
-            : []
+  // A read that cannot vouch for itself (stale) never clears an alert: no
+  // resolutions, and a source's state only gains keys.
+  const resolutions =
+    options.resolved && options.clears
+      ? distinctByKey(
+          [...priorSources.values()].flatMap((state) =>
+            state?.kind === "source"
+              ? state.active
+                  .filter((each) => !currentKeys.has(each.key))
+                  .map((each) => ({
+                    alert: resolved(each.alert),
+                    key: each.key,
+                    sourceKey: "",
+                  }))
+              : []
+          )
         )
-      )
-    : [];
+      : [];
 
   const sources = options.resolved
-    ? merged.map((observation) => ({
-        active: observation.active.flatMap(({ key }) => {
+    ? merged.map((observation) => {
+        const current = observation.active.flatMap(({ key }) => {
           const previous = delivered.get(key);
 
           return previous === undefined ? [] : [{ alert: previous, key }];
-        }),
-        key: sourceStateKey(observation.sourceKey),
-      }))
+        });
+
+        return {
+          active: options.clears
+            ? current
+            : keepPrior(priorSources.get(observation.sourceKey), current),
+          key: sourceStateKey(observation.sourceKey),
+        };
+      })
     : [];
 
   return {
@@ -293,10 +317,15 @@ export const notifyWithState = async (
     readonly now: () => number;
     readonly ttl: number | undefined;
     readonly resolved: boolean;
+    readonly clears: boolean;
   },
   notify: (alerts: readonly Alert[]) => void | Promise<void>
 ): Promise<void> => {
-  const planOptions = { now: options.now(), resolved: options.resolved };
+  const planOptions = {
+    clears: options.clears,
+    now: options.now(),
+    resolved: options.resolved,
+  };
 
   const plan =
     options.ttl === undefined
