@@ -125,6 +125,7 @@ $ outbound capabilities
       "leads.createdOrder": false,
       "leads.byInterest": false,
       "leads.byStatus": true,
+      "leads.byClick": true,
       "leads.engagement": true,
       "leads.get": true,
       "leads.list": true,

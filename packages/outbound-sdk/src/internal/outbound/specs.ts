@@ -252,10 +252,41 @@ const checkStatus = (
   }
 };
 
+/** The `clicked` filter, which takes `true` only. Needs `leads.byClick`. */
+const checkClicked = (
+  core: Core,
+  filters: Pick<LeadFilters, "clicked" | "interest" | "status">
+): void => {
+  if (filters.clicked === undefined) {
+    return;
+  }
+
+  requireCapability(
+    core.gate,
+    "leads.byClick",
+    "Listing only the leads that clicked a link"
+  );
+
+  if ((filters.clicked as unknown) !== true) {
+    throw new OutboundError(
+      "Invalid",
+      `clicked takes true, not ${String(filters.clicked)}`
+    );
+  }
+
+  if (filters.interest !== undefined || filters.status !== undefined) {
+    throw new OutboundError(
+      "Invalid",
+      "Leads can be listed by clicks, by interest or by status, one at a time"
+    );
+  }
+};
+
 export const leadList = (core: Core): ListSpec<Lead, LeadFilters> => ({
   action: "leads.list",
   takes: {
     campaignId: true,
+    clicked: true,
     domain: true,
     email: true,
     emails: true,
@@ -299,6 +330,7 @@ export const leadList = (core: Core): ListSpec<Lead, LeadFilters> => ({
 
     checkInterest(core, filters.interest);
     checkStatus(core, filters);
+    checkClicked(core, filters);
 
     const domain = filters.domain?.trim().toLowerCase();
 
@@ -337,6 +369,7 @@ export const leadList = (core: Core): ListSpec<Lead, LeadFilters> => ({
 
     return {
       campaignId: filters.campaignId,
+      clicked: filters.clicked,
       domain,
       email: filters.email?.trim().toLowerCase(),
       emails: emails === undefined ? undefined : [...new Set(emails)],

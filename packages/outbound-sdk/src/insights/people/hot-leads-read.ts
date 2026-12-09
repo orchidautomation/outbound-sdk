@@ -141,6 +141,27 @@ const positiveLeads = async (
   return { capped: walk.truncated || wasCutShort(leads), leads };
 };
 
+/** The leads that clicked a link, up to `max_leads`, where the vendor can list them. */
+const clickedLeads = async (
+  context: InsightContext,
+  { campaign, max_leads: max }: ReadInput
+) => {
+  const { outbound } = context;
+
+  const walk =
+    campaign === null
+      ? outbound.leads.listAll({ clicked: true, max })
+      : outbound.campaign(campaign).leads.listAll({ clicked: true, max });
+
+  const leads = await context.all(walk, {
+    input: "max_leads",
+    max,
+    what: "leads that clicked a link",
+  });
+
+  return { capped: walk.truncated || wasCutShort(leads), leads };
+};
+
 /** The lead list in the vendor's order, up to `max_leads`. */
 const listedLeads = async (
   context: InsightContext,
@@ -482,8 +503,9 @@ const distinct = (leads: readonly Lead[]): Lead[] => [
 
 /**
  * Every lead hot_leads scores. Candidates come from the signal: the replies
- * within `recency_days` and the leads the vendor labels positive. The lead
- * list is walked as well where the vendor cannot filter by interest, or when
+ * within `recency_days`, the leads the vendor labels positive and, where the
+ * vendor can filter by clicks, the leads that clicked a link. The lead list is
+ * walked as well where the vendor cannot filter by interest, or when
  * `include_engagement_only` asks for leads with only opens or clicks.
  */
 export const readCandidates = async (
@@ -534,7 +556,19 @@ export const readCandidates = async (
     ? await listedLeads(context, values)
     : { capped: false, leads: [] };
 
-  const listed = distinct([...positive.leads, ...walked.leads]);
+  // A walk that was not cut short already saw every lead, clickers included.
+  const clicked =
+    outbound.capabilities["leads.byClick"] === true &&
+    (values.campaign !== null || outbound.capabilities["leads.list"]) &&
+    (!walk || walked.capped)
+      ? await clickedLeads(context, values)
+      : { capped: false, leads: [] };
+
+  const listed = distinct([
+    ...positive.leads,
+    ...clicked.leads,
+    ...walked.leads,
+  ]);
 
   const extra =
     replies === null
@@ -553,7 +587,7 @@ export const readCandidates = async (
   return {
     fromReplies: leads.length - listed.length,
     leads,
-    moreLeadsExist: positive.capped || walked.capped,
+    moreLeadsExist: positive.capped || clicked.capped || walked.capped,
     replies,
     unreadable: extra.unreadable,
   };

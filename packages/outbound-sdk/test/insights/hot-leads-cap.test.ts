@@ -126,6 +126,73 @@ test("hot_leads reads no replies when the listing was not cut short", async () =
   assert.equal(result.data.leads.length, ENGAGED);
 });
 
+// OUT-36: a lead that only clicked sits behind the cold leads. No reply, no
+// label: the interest filter and the reply read cannot find it.
+const CLICKER: MemoryLead = {
+  campaignId: "c1",
+  email: "clicker@example.com",
+  engagement: { clicks: 2, opens: 3, replies: 0 },
+  id: "clicker",
+  status: "active",
+};
+
+const behind = (count: number): MemoryData => ({
+  campaigns: [{ id: "c1", name: "Agency owners" }],
+  leads: [
+    ...Array.from({ length: count }, (_, index) => cold(index)),
+    CLICKER,
+  ],
+});
+
+test("hot_leads finds a lead that only clicked when the tool filters by interest and by clicks", async () => {
+  // Reads as Instantly does: the positive leads by filter, never the list.
+  const result = await single(behind(COLD), {
+    "leads.byInterest": true,
+  }).insights.hotLeads({}, { now: NOW });
+
+  assert.deepEqual(
+    result.data.leads.map((each) => each.email),
+    ["clicker@example.com"]
+  );
+  // 2 clicks at the default weight of 5 each.
+  assert.equal(result.data.leads[0]?.parts.clicks, 10);
+  assert.equal(result.data.totals.moreLeadsExist, false);
+  assert.equal(result.meta.complete, true, result.meta.notes.join(" | "));
+});
+
+test("hot_leads finds a lead that only clicked past the walk's max_leads cap", async () => {
+  const result = await single(behind(2500)).insights.hotLeads(
+    {},
+    { now: NOW }
+  );
+
+  assert.deepEqual(
+    result.data.leads.map((each) => each.email),
+    ["clicker@example.com"]
+  );
+  assert.equal(result.data.totals.moreLeadsExist, true);
+});
+
+test("hot_leads reads the clicked leads once, not again after a walk that saw every lead", async () => {
+  const result = await single(behind(10)).insights.hotLeads({}, { now: NOW });
+
+  assert.deepEqual(
+    result.data.leads.map((each) => each.email),
+    ["clicker@example.com"]
+  );
+  assert.equal(result.data.totals.leadsRead, 11);
+});
+
+test("hot_leads reads no clicked leads where the tool cannot filter by clicks", async () => {
+  const result = await single(behind(COLD), {
+    "leads.byClick": false,
+    "leads.byInterest": true,
+  }).insights.hotLeads({}, { now: NOW });
+
+  assert.deepEqual(result.data.leads, []);
+  assert.equal(result.data.totals.leadsRead, 0);
+});
+
 const OUT_OF_OFFICE: MemoryData = {
   leads: [
     {

@@ -134,6 +134,8 @@ export interface LeadQuery extends PageQuery, TimeRange {
   readonly interest?: "positive" | undefined;
   /** `active`: only the leads whose `status` is `active`. Never set together with `interest`. */
   readonly status?: "active" | undefined;
+  /** `true`: only the leads that clicked a link, with at least one click. Never set together with `interest` or `status`. */
+  readonly clicked?: true | undefined;
 }
 
 export interface MessageQuery extends PageQuery, TimeRange {

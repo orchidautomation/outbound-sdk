@@ -65,6 +65,10 @@ export const capabilities: CapabilityDeclaration = {
   // The `search` field of POST /leads/list, which matches whole words of the
   // lead's email; the adapter keeps only addresses at exactly that domain.
   "leads.byDomain": true,
+  // The `filter` FILTER_VAL_LINK_CLICKED of POST /leads/list ("Filter for
+  // leads that clicked a link", OpenAPI 2.0.0, 2026-12-09); the adapter keeps
+  // only the leads that carry clicks, so the answer is exact either way.
+  "leads.byClick": true,
   // The `filter` field of POST /leads/list, one positive interest status
   // (FILTER_LEAD_INTERESTED and the rest) after another.
   "leads.byInterest": true,
