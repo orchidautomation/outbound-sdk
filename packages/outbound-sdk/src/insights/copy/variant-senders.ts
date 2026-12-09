@@ -3,18 +3,14 @@
 // domain may reflect deliverability, not copy. It reads a capped sample of the
 // campaign's sent messages and tallies each compared variant's sends.
 
-import type { Capabilities } from "../../internal/capabilities.ts";
-import type { Message } from "../../internal/entities.ts";
-import type { FieldCoverage } from "../../internal/fields.ts";
 import { plural } from "../../internal/numbers.ts";
-import { noun } from "../../internal/plural.ts";
 import { parseRef } from "../../internal/ref.ts";
-import { readCapped } from "../capped.ts";
 import type { InsightContext } from "../define.ts";
-import { domainOf } from "../senders/read.ts";
 import { compareRates } from "../stats.ts";
-import type { Cap } from "../tracked-reads.ts";
-import { dayInstants } from "../zone.ts";
+import { percentOf } from "./variant-reasons.ts";
+import type { Judged } from "./variant-reasons.ts";
+import { readSentSample, sampleOf, whyNotRead } from "./variant-sample.ts";
+import type { Send, SenderSample, SentSample } from "./variant-sample.ts";
 
 export type Comparability = "comparable" | "not_comparable" | "spillover";
 
@@ -49,18 +45,6 @@ export interface StepComparability {
   readonly mixes: ReadonlyMap<string, SenderMix>;
 }
 
-/** A tested step's own fields the check reads and rewrites. */
-export interface Judged {
-  readonly verdict: string;
-  readonly leader: string | null;
-  readonly reason: string;
-  readonly variants: readonly {
-    readonly variantKey: string;
-    readonly rate: number | null;
-    readonly enoughData: boolean;
-  }[];
-}
-
 /** The most senders or domains one variant's mix lists. */
 const TOP = 5;
 
@@ -78,150 +62,6 @@ export const MIX_OVERLAP = 0.2;
 
 /** The most gaps named in one step's reasons. */
 const MAX_REASONS = 3;
-
-const IMBALANCE = "the variants did not go out through the same senders";
-
-/** One sampled send that names where it went out and which variant it was. */
-interface Send {
-  readonly step: number;
-  readonly variant: string;
-  readonly sender: string;
-  /** `null` when the sender's ref is not an address. */
-  readonly domain: string | null;
-}
-
-export interface SentSample {
-  readonly sends: readonly Send[];
-  /** Messages read, of any direction. */
-  readonly messagesRead: number;
-  readonly sendsMatched: number;
-  /** `false` when the cap stopped the read with more messages left. */
-  readonly complete: boolean;
-  readonly oldestSentAt: string | null;
-}
-
-export interface SenderSample {
-  readonly messagesRead: number;
-  readonly sendsMatched: number;
-  readonly oldestSentAt: string | null;
-  /** `false` when `max_messages` cut the read short. */
-  readonly complete: boolean;
-}
-
-const sampleOf = (sample: SentSample): SenderSample => ({
-  complete: sample.complete,
-  messagesRead: sample.messagesRead,
-  oldestSentAt: sample.oldestSentAt,
-  sendsMatched: sample.sendsMatched,
-});
-
-/**
- * Why a tool's messages cannot say which sender sent which variant, or `null`
- * when they can: it cannot list messages, or does not fill a message's
- * sender, step or variant.
- */
-export const whyNoSenders = (
-  capabilities: Capabilities,
-  fields: FieldCoverage
-): string | null => {
-  if (capabilities["messages.list"] !== true) {
-    return "This tool cannot list messages, so which sender sent each variant is unknown.";
-  }
-
-  const lacking = ["senderRef", "stepIndex", "variantKey"].filter(
-    (field) => fields.message[field] === false
-  );
-
-  return lacking.length === 0
-    ? null
-    : `This tool's messages do not name their ${lacking.join(", ")}, so which sender sent each variant is unknown.`;
-};
-
-/** Why no sender mix will be read, or `null` when it can be. */
-const whyNotRead = (context: InsightContext, max: number): string | null =>
-  max === 0
-    ? "The sender mix was not checked: max_messages is 0."
-    : whyNoSenders(context.outbound.capabilities, context.outbound.fields);
-
-const sendOf = (message: Message): Send | null => {
-  if (
-    message.direction !== "out" ||
-    message.stepIndex === null ||
-    message.variantKey === null ||
-    message.senderRef === null
-  ) {
-    return null;
-  }
-
-  const address = parseRef(message.senderRef)?.sourceId ?? message.senderRef;
-
-  return {
-    domain: address.includes("@") ? domainOf(address) : null,
-    sender: message.senderRef,
-    step: message.stepIndex,
-    variant: message.variantKey,
-  };
-};
-
-/** Reads up to `max` of the campaign's messages and keeps the sends in the range. */
-const readSentSample = async (
-  context: InsightContext,
-  campaign: string,
-  days: { readonly from: string | null; readonly to: string | null },
-  max: number
-): Promise<SentSample> => {
-  const { outbound } = context;
-
-  const { since, until } = dayInstants(
-    days.from,
-    days.to,
-    await context.zone()
-  );
-
-  // A vendor that cannot filter by date is read from the newest back and filtered here.
-  const filters =
-    outbound.capabilities["messages.since"] === false ? {} : { since, until };
-
-  const cap: Cap = { input: "max_messages", max, what: "messages" };
-
-  const { capped, items } = await readCapped(
-    context,
-    (room) =>
-      outbound.campaign(campaign).messages.listAll({ ...filters, max: room }),
-    cap
-  );
-
-  if (
-    outbound.capabilities["messages.since"] === false &&
-    (since !== undefined || until !== undefined)
-  ) {
-    context.note(
-      "This tool cannot filter messages by date, so the cap applies to all messages and ones outside the range were dropped after reading."
-    );
-  }
-
-  const inRange = items.filter(
-    (message) =>
-      message.sentAt === null ||
-      ((since === undefined || message.sentAt >= since) &&
-        (until === undefined || message.sentAt <= until))
-  );
-
-  const sends = inRange.flatMap((message) => sendOf(message) ?? []);
-
-  const [oldest] = inRange
-    .map((message) => message.sentAt)
-    .filter((at): at is string => at !== null)
-    .toSorted();
-
-  return {
-    complete: !capped,
-    messagesRead: items.length,
-    oldestSentAt: oldest ?? null,
-    sends,
-    sendsMatched: sends.length,
-  };
-};
 
 const tally = (
   keys: readonly (string | null)[]
@@ -260,8 +100,6 @@ const mixOf = (counted: Counted): SenderMix => ({
   senders: topOf(counted.senders, counted.sends.length),
   sendsRead: counted.sends.length,
 });
-
-const percentOf = (share: number): string => `${Math.round(share * 100)}%`;
 
 /** `s1@d1.example` for a sender's ref, which names the address in a tool that fills it. */
 const senderWords = (ref: string): string => parseRef(ref)?.sourceId ?? ref;
@@ -467,48 +305,6 @@ const judgeStep = (
       : named,
     mixes,
   };
-};
-
-/** The sentence that closes a reason: how many variants had too little data to compare. */
-export const leftOut = (skipped: number): string =>
-  skipped === 0
-    ? ""
-    : ` ${plural(skipped, "variant")} with too little data ${noun(skipped, "was", "were")} left out.`;
-
-/** Whether a step's verdict is a winner that went out through uneven senders. */
-export const inDoubt = (
-  verdict: string,
-  comparability: Comparability | null
-): boolean =>
-  verdict === "winner" &&
-  (comparability === "spillover" || comparability === "not_comparable");
-
-/**
- * A step's reason once its senders are known to differ: a winner is no longer
- * called clear, and a gap that is still chance says the senders differ too.
- */
-export const reasonInDoubt = (
-  step: Judged,
-  found: StepComparability,
-  alpha: number
-): string => {
-  const [first = ""] = found.comparabilityReasons;
-  const skipped = step.variants.filter((each) => !each.enoughData).length;
-
-  if (step.verdict === "winner") {
-    const rate = step.variants.find(
-      (each) => each.variantKey === step.leader
-    )?.rate;
-
-    const percent =
-      rate === null || rate === undefined ? "" : ` (${percentOf(rate)})`;
-
-    return `Variant ${step.leader}${percent} leads every other variant by more than chance at alpha ${alpha}, but ${IMBALANCE}. ${first} This is not a clear winner: the gap may come from deliverability, not copy.${leftOut(skipped)}`;
-  }
-
-  return step.verdict === "no_difference_yet"
-    ? `${step.reason} The variants also went out through uneven senders. ${first}`
-    : step.reason;
 };
 
 /** A tested step as the sender check sees it. */

@@ -20,18 +20,11 @@ import {
   splitStats,
 } from "./shared.ts";
 import type { Base, Measured, RateBasis } from "./shared.ts";
-import {
-  checkSteps,
-  inDoubt,
-  leftOut,
-  reasonInDoubt,
-  whyNoSenders,
-} from "./variant-senders.ts";
-import type {
-  Comparability,
-  SenderMix,
-  SenderSample,
-} from "./variant-senders.ts";
+import { inDoubt, leftOut, reasonInDoubt } from "./variant-reasons.ts";
+import { whyNoSenders } from "./variant-sample.ts";
+import type { SenderSample } from "./variant-sample.ts";
+import { checkSteps } from "./variant-senders.ts";
+import type { Comparability, SenderMix } from "./variant-senders.ts";
 
 const METRICS = ["replied", "positive", "opened", "clicked"] as const;
 
@@ -496,7 +489,7 @@ export const variantTest = defineInsight({
           reason:
             checked.comparability === "spillover" ||
             checked.comparability === "not_comparable"
-              ? reasonInDoubt(step, checked, alpha)
+              ? reasonInDoubt(step, checked.comparabilityReasons, alpha)
               : step.reason,
           variants: step.variants.map((each) => ({
             ...each,
