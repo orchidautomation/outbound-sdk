@@ -58,6 +58,7 @@ A command takes only the arguments its usage line shows. `stats <campaign>`, `le
 | `--fail-on-findings` | all commands | Exit **4** when structured output contains a non-empty `findings`, `over` or `dropped` collection, or a positive `droppedFound` count. Use it on an insight or check to fail a scheduled run when it finds something. |
 | `--cursor <cursor>` | `campaigns`, `senders`, `leads`, `lists`, `replies`, `tags`, `blocklist`, `webhooks`, `native --all` | Resume a listing from the `meta.cursor` an earlier run printed, with the same filters. A cursor is bound to the filters it was made with (`--campaign`, `--list`, `--since`, `--status`, `--category` and the rest), and any other is refused as `Invalid`. Pages are read at `--limit`'s size, so a run `--limit` stopped ends on a page and the next one repeats no record. Where a page is cut, `meta.repeats` says how many of the first records the next run reads again, so dedupe on `ref`. `meta.cursor` is `null` when the next run starts from the beginning. `replies --by person` refuses `--cursor` because its cursor is a message position. |
 | `--jsonl` | `campaigns`, `senders`, `leads`, `lists`, `replies`, `tags`, `blocklist`, `webhooks`, `thread`, `stats`, `native --all` | Print one record per line as each page arrives, instead of one JSON document, so a load of any size never sits in memory. Standard output holds records and nothing else. The envelope without its data, `{ "meta": ..., "ok": true }`, is the last line on standard error, with `meta.records` counting the lines on standard output. A failure part way leaves standard output with the records already printed, and prints `<code>: <message>` then `{ "ok": false, "error": ..., "meta": ... }` as the last line on standard error, with `meta.cursor` where to resume. For `stats`, each line is a row. `replies --by person` needs every reply first, so its rows are printed at the end. |
+| `--with-campaigns` | `senders` | Print each sender with the campaigns that use it, of any status, from the campaigns' own settings in a few shared reads instead of one read per mailbox (the `sender_campaigns` insight). Statuses are `draft`, `active`, `paused` or `completed`. `--limit` counts senders; `--cursor` is refused as `Invalid` because the map is not cursor-paged. With `--jsonl`, one line per sender. |
 | `--status <status>` | `campaigns` | Only campaigns with this status: `active`, `paused`, `draft`, `completed`, `archived` or `unknown`. |
 | `--search <text>` | `campaigns` | Only campaigns whose name contains this text, after NFKC normalization and case folding. Every campaign is read to find them. |
 | `--stats` | `campaign` | The campaign's counts. |
@@ -147,6 +148,8 @@ A campaign id can be the vendor's id or a `ref` from any record. Other text, suc
 
 ## senders, health, leads and lists
 
+`senders --with-campaigns` answers "which campaigns use this mailbox, including paused and draft ones?" for every mailbox at once. `campaign <id> --settings` shows the campaign's `senderSelection`: the addresses it names and the tags it sends from.
+
 <include meta='title="people.ts"'>
   ../../_examples/cli-commands/people.ts
 </include>
@@ -197,7 +200,7 @@ Bulk rows belong to the CLI and the SDK. The MCP server's tools answer questions
 
 ## tools, tool and insight
 
-`tools` lists the [AI tools](/docs/tools) and the insights, as `outbound mcp` serves them, each with its inputs as JSON Schema in `parameters`, and `tool` runs any of them with the same input a model would send. Given no `--input`, a tool with a required input prints its `name`, `description` and `parameters` instead of failing. `insight` with no name lists the 29 insights with their input schemas, and with a name runs one.
+`tools` lists the [AI tools](/docs/tools) and the insights, as `outbound mcp` serves them, each with its inputs as JSON Schema in `parameters`, and `tool` runs any of them with the same input a model would send. Given no `--input`, a tool with a required input prints its `name`, `description` and `parameters` instead of failing. `insight` with no name lists the 30 insights with their input schemas, and with a name runs one.
 
 <include meta='title="agent.ts"'>../../_examples/cli-commands/agent.ts</include>
 

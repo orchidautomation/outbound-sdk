@@ -857,3 +857,26 @@ test("client_report keeps long actions whole, past one text block's limit", () =
     `• 👉 Fix the bounces of ${name} 12.`
   );
 });
+
+test("sender_campaigns says how many senders a campaign uses and names those no campaign uses", () => {
+  const data = {
+    campaigns: [],
+    senders: [
+      { ...sender("a@example.com", null), campaigns: [{ campaign: "c1" }] },
+      { ...sender("b@example.com", null), campaigns: [] },
+    ],
+    totals: {
+      attachedSenders: 1,
+      campaigns: 3,
+      campaignsByStatus: { active: 3 },
+      senders: 2,
+      unattachedSenders: 1,
+    },
+  };
+
+  includes(
+    read(cardFor("sender_campaigns", insight(data))),
+    "1 of 2 senders are used by a campaign, of any status.",
+    "• ⚪ Used by no campaign: b@example.com"
+  );
+});

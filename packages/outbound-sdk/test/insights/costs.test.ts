@@ -129,6 +129,8 @@ const OVER_CEILING: Readonly<Record<string, string>> = {
     "every campaign in the statuses is read by default (OUT-148), up to 200 with up to 1,000 leads each; a workspace of 24 active campaigns reads a few hundred pages, and a call stopped at the ceiling leads with what it read",
   dropped_replies:
     "the whole window is read, up to 2,000 replies (OUT-115), and each could be its own conversation read in full and named; a window answered by hand on Instantly is a few requests",
+  sender_campaigns:
+    "a provider with no sender selection in its campaign settings costs one listing of senders per campaign, up to the default 100 campaigns (OUT-277)",
   sender_capacity:
     "the default reads up to 50 active campaigns, and on Instantly each campaign's senders page through every mailbox of the workspace at 2 requests a page (OUT-112)",
   sender_load:

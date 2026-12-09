@@ -369,3 +369,12 @@ Fetched 2026-12-08: https://api.instantly.ai/openapi/api_v2.json (the spec the r
 - `limit` is 1 to 100 on all of them but two: `auditLogs` allows up to 1000, and `senderCampaigns` documents no maximum. The walk asks for 100 on every read.
 - `tagsOfResources` is a `POST` with `limit` and `starting_after` in the JSON body.
 - `deliverabilityAgentState` and `deliverabilityAgentStateById` take `starting_after` but answer one object (`agent`, `current_activity`, `schedule`, `run_summary`, `activity_feed`). Only the nested `activity_feed` is paged, with a nullable `next_starting_after`. They declare no `paging`, so `--all` refuses them.
+
+## Sender selection and the mailbox-to-campaign map (2026-12-08, for OUT-277)
+
+Fetched 2026-12-08: https://api.instantly.ai/openapi/api_v2.json (`info.version` 2.0.0).
+
+- `GET /api/v2/campaigns` answers `{ items: Campaign[], next_starting_after }`. `Campaign.email_list` is "List of accounts to use for sending emails" (addresses) and `Campaign.email_tag_list` is "List of tags to use for sending emails" (tag uuids). So the campaign listing holds each campaign's sender selection, and `campaignSettings.listAll()` reads it a page of 100 campaigns at a time, with one `GET /api/v2/custom-tags?tag_ids=` per page to turn the ids into labels (skipped when the page names no tag).
+- `GET /api/v2/custom-tags` takes `tag_ids` (a comma-separated list) and `resource_ids`; each item has `id` and `label`.
+- There is no bulk form of the mailbox-to-campaign mapping: the only operation is `GET /api/v2/account-campaign-mappings/{email}`, one mailbox per call. `AccountCampaignMapping.status` uses the same enum as `Campaign.status` (-99, -2, -1, 0, 1, 2, 3, 4), mapped to names as for campaigns (`instantly/map.ts`). The native read `senderCampaigns` returns the number unchanged by design; `sender(ref).campaigns` returns the name and keeps the number in `raw.status`.
+- Unconfirmed against a live workspace: that the campaign **listing** (not only `GET /campaigns/{id}`) includes `email_list` and `email_tag_list`, and that tag labels are unique within a workspace (the map matches a tag to mailboxes by label, ignoring case). If the listing omits them, `listCampaignSettings` has to read each campaign on its own.

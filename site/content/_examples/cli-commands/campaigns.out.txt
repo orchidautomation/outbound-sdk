@@ -224,6 +224,13 @@ $ outbound campaign cmp_founders --settings
         "to": "17:00"
       }
     ],
+    "senderSelection": {
+      "senders": [
+        "outreach1@example.com",
+        "outreach2@example.com"
+      ],
+      "tags": []
+    },
     "startDate": "2026-10-24",
     "stopOnAutoReply": false,
     "stopOnReply": true,

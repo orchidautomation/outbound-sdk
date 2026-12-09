@@ -238,6 +238,40 @@ const senderLoad: CardBuilder = (data) => {
   };
 };
 
+const senderCampaigns: CardBuilder = (data) => {
+  const totals = child(data, "totals");
+
+  const idle = rows(data, "senders").filter(
+    (sender) => rows(sender, "campaigns").length === 0
+  );
+
+  return {
+    bullets:
+      idle.length > 0
+        ? [
+            `⚪ Used by no campaign: ${idle
+              .slice(0, 5)
+              .map((sender) => senderName(sender))
+              .join(", ")}`,
+          ]
+        : [],
+    finding: verdict(
+      num(totals, "senders"),
+      `${int(num(totals, "attachedSenders"))} of ${int(
+        num(totals, "senders")
+      )} senders are used by a campaign, of any status.`,
+      ""
+    ),
+    stats: [
+      ["Senders", int(num(totals, "senders"))],
+      ["Used by a campaign", int(num(totals, "attachedSenders"))],
+      ["Used by none", int(num(totals, "unattachedSenders"))],
+      ["Campaigns", int(num(totals, "campaigns"))],
+    ],
+    title: "Sender campaigns",
+  };
+};
+
 const settingsAudit: CardBuilder = (data) => {
   const totals = child(data, "totals");
   const flaggedCampaigns = num(totals, "withFindings") ?? 0;
@@ -306,6 +340,7 @@ export const SENDER_CARDS: ReadonlyMap<string, CardBuilder> = new Map([
   ["bounce_watch", bounceWatch],
   ["bounces_by_recipient_domain", bouncesByRecipientDomain],
   ["domain_health", domainHealth],
+  ["sender_campaigns", senderCampaigns],
   ["sender_capacity", senderCapacity],
   ["sender_load", senderLoad],
   ["settings_audit", settingsAudit],

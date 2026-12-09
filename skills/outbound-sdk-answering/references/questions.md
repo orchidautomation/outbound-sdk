@@ -43,6 +43,7 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | Which senders are not ready to send yet? | `sender_health` check `warmup` | `warmup_readiness` |
 | Can my senders send what my campaigns ask of them? | `sender_capacity` view `capacity` | `sender_capacity` |
 | Which senders are on too many campaigns, and which sit idle? | `sender_capacity` view `load` | `sender_load` |
+| Which campaigns use this mailbox, of any status, and which mailboxes or tags does each campaign send from? | `sender_capacity` view `map` | `sender_campaigns` |
 
 ## Replies, leads and people
 

@@ -335,15 +335,21 @@ export const senderLoad = defineInsight({
     return (
       price.list("senders.list", values.max_senders) +
       price.campaignsIn(asked, values.max_campaigns) +
-      (rest > 0 ? price.campaignsIn(rest, beyond) : 0) +
+      // The other statuses only decide `unused`, so a run need not afford them.
+      (rest > 0 ? price.upTo(price.campaignsIn(rest, beyond)) : 0) +
       (settingsList
         ? price.list(
             "campaigns.settingsList",
             values.max_campaigns + (rest > 0 ? beyond : 0)
           )
-        : (price.campaigns(values.max_campaigns) +
-            (rest > 0 ? price.campaigns(beyond) : 0)) *
-          price.campaignSenders(values.max_senders))
+        : price.campaigns(values.max_campaigns) *
+            price.campaignSenders(values.max_senders) +
+          (rest > 0
+            ? price.upTo(
+                price.campaigns(beyond) *
+                  price.campaignSenders(values.max_senders)
+              )
+            : 0))
     );
   },
   scales: "max_campaigns",
