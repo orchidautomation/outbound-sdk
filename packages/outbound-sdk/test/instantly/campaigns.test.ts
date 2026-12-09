@@ -227,7 +227,14 @@ test("instantly: with the tags capability off, campaigns make no tag requests", 
 test("instantly: a campaign's settings come from the campaign object", async () => {
   const { outbound, requests, settle } = harness(suite);
   const settings = await settle(outbound.campaign(CAMPAIGN).settings());
-  assert.deepEqual(requests.map(pathOf), [`GET /api/v2/campaigns/${CAMPAIGN}`]);
+  assert.deepEqual(requests.map(pathOf), [
+    `GET /api/v2/campaigns/${CAMPAIGN}`,
+    "GET /api/v2/custom-tags",
+  ]);
+  assert.deepEqual(settings.senderSelection, {
+    senders: ["person1@example.com"],
+    tags: [{ id: "01a1d77f-5e57-7861-bab6-41dac7e7804b", label: "Warm pool" }],
+  });
   assert.equal(settings.sourceId, CAMPAIGN);
   assert.equal(settings.campaignRef, `instantly:client-a:${CAMPAIGN}`);
   assert.equal(settings.dailyLimit, 120, "daily_limit");
@@ -280,6 +287,182 @@ test("instantly: a setting the campaign leaves out is null, and a malformed time
   assert.deepEqual(settings.schedule, [
     { days: [], from: null, name: null, timezone: null, to: null },
   ]);
+});
+
+const reading = (fields: Record<string, unknown>) =>
+  harness(suite, (request) =>
+    new URL(request.url).pathname === `/api/v2/campaigns/${CAMPAIGN}`
+      ? Response.json(campaignWith(fields))
+      : undefined
+  );
+
+test("instantly: settings show the senders and tags a campaign sends from", async () => {
+  const TAG = "01a1d77f-5e57-7861-bab6-41dac7e7804b";
+
+  const byAddress = reading({
+    email_list: ["One@Example.com"],
+    email_tag_list: [],
+  });
+
+  assert.deepEqual(
+    (await byAddress.settle(byAddress.outbound.campaign(CAMPAIGN).settings()))
+      .senderSelection,
+    { senders: ["one@example.com"], tags: [] }
+  );
+  assert.equal(byAddress.requests.length, 1, "no tag, no label lookup");
+
+  const byTag = reading({ email_list: [], email_tag_list: [TAG] });
+
+  assert.deepEqual(
+    (await byTag.settle(byTag.outbound.campaign(CAMPAIGN).settings()))
+      .senderSelection,
+    { senders: [], tags: [{ id: TAG, label: "Warm pool" }] }
+  );
+  assert.equal(byTag.requests.length, 2, "the campaign, then the tag labels");
+  assert.equal(
+    new URL(byTag.requests[1]?.url ?? "").searchParams.get("tag_ids"),
+    TAG
+  );
+});
+
+test("instantly: a tag Instantly no longer has keeps its id with a null label", async () => {
+  const GONE = "01a1d77f-5e57-7861-bab6-41dac7e7809z";
+
+  const { outbound, settle } = harness(suite, (request) =>
+    new URL(request.url).pathname === `/api/v2/campaigns/${CAMPAIGN}`
+      ? Response.json(
+          campaignWith({ email_list: ["bad address"], email_tag_list: [GONE] })
+        )
+      : undefined
+  );
+
+  const settings = await settle(outbound.campaign(CAMPAIGN).settings());
+
+  assert.deepEqual(settings.senderSelection, {
+    senders: [],
+    tags: [{ id: GONE, label: null }],
+  });
+  assert.ok(
+    settings.meta.notes.some((note) => note.includes("did not return")),
+    "the missing label is noted"
+  );
+  assert.ok(
+    settings.meta.notes.some((note) => note.includes("not email addresses")),
+    "the entry that is no address is noted"
+  );
+});
+
+// Status values and names from the API reference's x-enumDescriptions, with the
+// grouping documented in docs/research/instantly.md: the negative values are
+// Instantly pausing the campaign, and 4 (running subsequences) is still active.
+const MAPPED = [
+  [-99, "paused"],
+  [-2, "paused"],
+  [-1, "paused"],
+  [0, "draft"],
+  [1, "active"],
+  [2, "paused"],
+  [3, "completed"],
+  [4, "active"],
+] as const;
+
+const mappingsOf = (request: RecordedRequest): Response | undefined =>
+  new URL(request.url).pathname.startsWith("/api/v2/account-campaign-mappings/")
+    ? Response.json({
+        items: MAPPED.map(([status], index) => ({
+          campaign_id: `01a1d77f-5e23-7a9a-9112-00000000000${index}`,
+          campaign_name: `Campaign ${index}`,
+          status,
+          timestamp_created: "2026-11-14T00:40:11.043Z",
+        })),
+      })
+    : undefined;
+
+test("instantly: a sender's campaigns name every Instantly status, and keep the number in raw", async () => {
+  const { outbound, settle } = harness(suite, mappingsOf);
+
+  const page = await settle(
+    outbound.sender("person1@example.com").campaigns.list()
+  );
+
+  assert.deepEqual(
+    page.items.map((item) => item.status),
+    MAPPED.map(([, name]) => name)
+  );
+  assert.deepEqual(
+    page.items.map((item) => (item.raw as { status: number }).status),
+    MAPPED.map(([status]) => status)
+  );
+});
+
+test("instantly: native senderCampaigns returns Instantly's numbers unchanged", async () => {
+  const { outbound, settle } = harness(suite, mappingsOf);
+
+  const answer = await settle(
+    outbound.native.read("senderCampaigns", { email: "person1@example.com" })
+  );
+
+  const { items } = answer.data as { items: { status: number }[] };
+
+  assert.deepEqual(
+    items.map((item) => item.status),
+    MAPPED.map(([status]) => status)
+  );
+});
+
+test("instantly: every campaign's settings are listed from one campaigns page and one tag lookup", async () => {
+  const { outbound, requests, settle } = harness(suite);
+  const settings = await settle(outbound.campaignSettings.list());
+
+  assert.deepEqual(requests.map(pathOf), [
+    "GET /api/v2/campaigns",
+    "GET /api/v2/custom-tags",
+  ]);
+  assert.deepEqual(
+    new URL(requests[1]?.url ?? "").searchParams.get("tag_ids")?.split(","),
+    [
+      "01a1d77f-5e57-7861-bab6-41dac7e7804b",
+      "01a1d77f-5e23-7a9a-9112-a6f85488b00d",
+    ],
+    "each tag id any campaign names is asked for once"
+  );
+  assert.deepEqual(
+    settings.items.map((item) => item.campaignRef),
+    [
+      `instantly:client-a:${CAMPAIGN}`,
+      "instantly:client-a:01a1d77f-5e23-7a9a-9112-a6f7089f3290",
+    ],
+    "in the order the campaigns are listed"
+  );
+  assert.deepEqual(settings.items[0]?.senderSelection, {
+    senders: ["person1@example.com"],
+    tags: [{ id: "01a1d77f-5e57-7861-bab6-41dac7e7804b", label: "Warm pool" }],
+  });
+  assert.deepEqual(
+    settings.items[1]?.senderSelection?.senders,
+    ["person11@example.com"],
+    "a repeated address is kept once"
+  );
+});
+
+test("instantly: a page of campaigns that names no tag makes no tag lookup", async () => {
+  const { outbound, requests, settle } = harness(suite, (request) =>
+    new URL(request.url).pathname === "/api/v2/campaigns"
+      ? Response.json({
+          items: [
+            campaignWith({ email_list: ["a@example.com"], email_tag_list: [] }),
+          ],
+        })
+      : undefined
+  );
+
+  const settings = await settle(outbound.campaignSettings.list());
+
+  assert.deepEqual(requests.map(pathOf), ["GET /api/v2/campaigns"]);
+  assert.deepEqual(settings.items[0]?.senderSelection, {
+    senders: ["a@example.com"],
+    tags: [],
+  });
 });
 
 test("instantly: subsequences are listed for one campaign, and the first step waits its pre_delay", async () => {

@@ -6,12 +6,12 @@ import { z } from "zod";
 
 import type { Lead } from "../../internal/entities.ts";
 import { plural } from "../../internal/numbers.ts";
+import { dayInstants } from "../../internal/zone.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
 import { rangeFields, timezoneField } from "../fields.ts";
 import { readCappedFlag } from "../people/read.ts";
 import { rate, wilson } from "../stats.ts";
-import { dayInstants } from "../zone.ts";
 import { groupLeads, recipientDomain } from "./recipient-domains.ts";
 import type { BounceStatus } from "./recipient-domains.ts";
 

@@ -18,6 +18,7 @@ import {
   searchCampaigns,
   withMatches,
 } from "./by-name.ts";
+import { listedLeads, withCountNotes } from "./count-notes.ts";
 import { drawn, wantsCard } from "./drawn.ts";
 import { Answer, coverageOf, sections } from "./envelope.ts";
 import type { Printed } from "./envelope.ts";
@@ -53,6 +54,7 @@ import {
   refuseLeftOut,
   requiresInput,
 } from "./offered.ts";
+import { sendersWithCampaigns } from "./senders-map.ts";
 import { didYouMean } from "./suggest.ts";
 
 type Command = (outbound: OutboundApi, input: CommandInput) => Promise<Printed>;
@@ -129,11 +131,15 @@ const COMMAND_TABLE = {
         settings: async () => asJson(await campaign.settings()),
         stats: async () =>
           asJson(
-            await campaign.stats({
-              by,
-              from: dayFlag(input, "from"),
-              to: dayFlag(input, "to"),
-            })
+            withCountNotes(
+              outbound,
+              await campaign.stats({
+                by,
+                from: dayFlag(input, "from"),
+                to: dayFlag(input, "to"),
+              }),
+              input.note
+            )
           ),
         subsequences: () =>
           listing(campaign.subsequences.listAll(), input, "subsequence"),
@@ -280,11 +286,9 @@ const COMMAND_TABLE = {
         since,
       });
 
-      const answer = await listing(
+      const answer = await listedLeads(
         walk,
         input,
-        "lead",
-        undefined,
         windowed ? WINDOW_STOP : undefined
       );
 
@@ -419,11 +423,17 @@ const COMMAND_TABLE = {
     },
   },
   senders: {
-    flags: ["cursor", "jsonl", "limit"],
-    help: "senders [--limit N] [--cursor C] [--jsonl]",
+    flags: ["cursor", "jsonl", "limit", "with-campaigns"],
+    help: "senders [--limit N] [--cursor C] [--jsonl] [--with-campaigns]  --with-campaigns gives each sender's campaigns of any status, in a few shared reads, with the campaign statuses by name; it reads up to --limit senders (default 1000) and takes no --cursor",
     positionals: 0,
     run: (outbound, input) =>
-      listing(outbound.senders.listAll(walkOptions(input)), input, "sender"),
+      input.flags["with-campaigns"] === true
+        ? sendersWithCampaigns(outbound, input)
+        : listing(
+            outbound.senders.listAll(walkOptions(input)),
+            input,
+            "sender"
+          ),
   },
   stats: {
     flags: ["by", "from", "jsonl", "scope", "sender", "to"],
@@ -440,13 +450,17 @@ const COMMAND_TABLE = {
         );
       }
 
-      const result = await outbound.stats({
-        by: choice(input, "by", BY),
-        from: dayFlag(input, "from"),
-        scope: sender === undefined ? scope : "sender",
-        scopeId: sender,
-        to: dayFlag(input, "to"),
-      });
+      const result = withCountNotes(
+        outbound,
+        await outbound.stats({
+          by: choice(input, "by", BY),
+          from: dayFlag(input, "from"),
+          scope: sender === undefined ? scope : "sender",
+          scopeId: sender,
+          to: dayFlag(input, "to"),
+        }),
+        input.note
+      );
 
       // A row per line, so a load reads the rows as it reads any listing.
       return input.flags.jsonl === true

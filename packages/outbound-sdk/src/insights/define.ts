@@ -23,6 +23,8 @@ import type {
   CampaignScope,
   CampaignScopeInput,
 } from "../internal/scope/rule.ts";
+import { dayZones } from "../internal/zone.ts";
+import type { DayZones, ZoneRun } from "../internal/zone.ts";
 import {
   namesCampaign,
   routedByCampaign,
@@ -42,8 +44,6 @@ import type { CapOptions, RunCap } from "./run-cap.ts";
 import { scopedOutbound } from "./scoped-reads.ts";
 import { capNote, readsOf, stopNote } from "./tracked-reads.ts";
 import type { Cap } from "./tracked-reads.ts";
-import { dayZones } from "./zone.ts";
-import type { DayZones, ZoneRun } from "./zone.ts";
 
 export interface InsightMeta {
   /** `exact` only when every read behind the answer was exact. */

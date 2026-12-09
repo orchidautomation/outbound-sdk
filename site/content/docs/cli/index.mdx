@@ -37,7 +37,7 @@ A command that reads data needs an adapter. The CLI builds one from the environm
 2. An id is one of `instantly`, `smartlead`, `heyreach` or `memory`, or `all`.
 3. `all` builds every provider whose key is set (`INSTANTLY_API_KEY`, `SMARTLEAD_API_KEY`, `HEYREACH_API_KEY`), with no list to maintain: one key gives that provider alone, several give one [combined](/docs/adapters/combine) instance, where every record keeps its own provider, so `outbound person` looks a person up in all of them. Set another key and its tool is included the next time the command starts. `memory` is never part of `all`.
 4. With neither `--provider` nor `OUTBOUND_SDK_PROVIDER` set, the CLI does the same as `all`. With no key set either, the command exits with code 1 and names the variables.
-5. Each adapter reads its own key from the environment. `outbound providers` lists the variables each one reads.
+5. Each adapter reads its own key from the environment, or from a private env file when the environment lacks it; see [Where keys come from](#where-keys-come-from). `outbound providers` lists the variables each one reads.
 
 With `--redact`, and in `outbound mcp`, the CLI keys redact's tokens with `OUTBOUND_REDACT_KEY` when it is set, so the same person gets the same token in every command. It is a secret of at least 32 characters, and a shorter one stops the command before any request; see [redact's fixed key](/docs/plugins/redact#a-fixed-key). It is never printed. A `redact()` in a config file reads it too, unless you give that `redact()` its own `key`.
 
@@ -58,6 +58,36 @@ outbound campaigns --provider memory
 
 Those shell lines are not run by the test suite. The CLI takes no key on the command line.
 
+## Where keys come from
+
+A coding agent often runs commands in a shell that never read your profile, so a key you exported there is not set. Put your keys in a private env file instead and every shell sees them. A key comes from the first of these that has it, one variable at a time:
+
+1. The environment variable.
+2. The file named by `--keys-file <path>`.
+3. The default file, `$XDG_CONFIG_HOME/outbound/env` when `XDG_CONFIG_HOME` is an absolute path, otherwise `~/.config/outbound/env`.
+
+When `--keys-file` is given, the default file is not read at all, so one client's file never picks up another client's key when you run several. A blank environment variable counts as unset.
+
+```sh
+mkdir -p ~/.config/outbound
+printf 'INSTANTLY_API_KEY=...\n' > ~/.config/outbound/env
+chmod 600 ~/.config/outbound/env
+```
+
+The file holds `NAME=VALUE` lines, as a shell would source them: a leading `export` is fine, one pair of quotes around a value is removed, `#` starts a comment, and nothing is expanded. Only the variables `outbound providers` lists (the keys, the `*_WORKSPACE_ID` labels and `EMAILBISON_BASE_URL`) and `OUTBOUND_SDK_PROVIDER` are read; any other line is ignored. `OUTBOUND_REDACT_KEY` is not read from the file. A line that sets one of those names but is not `NAME=VALUE` is refused, naming its line number and never its text.
+
+The CLI refuses a file that other users can read, with the fix:
+
+```text
+Invalid: /home/you/.config/outbound/env can be read by other users (mode 644). Run: chmod 600 /home/you/.config/outbound/env
+```
+
+Mode 600, 400 and 700 are accepted. On Windows the mode bits say nothing, so the check is skipped. A `--keys-file` that does not exist is an error, with no fallback to another file: `Invalid`, exit 1, naming `--keys-file`. The default file is read only when a variable is missing from the environment, and a missing default file just means there is none. No message prints a key. `outbound mcp` uses the same lookup. `outbound doctor` says where each key came from: `env`, `keys-file` or `default-file`, with the file's path.
+
+Never pass `--env-file` or `--env-file-if-exists` to `outbound`. Node reads those two flags itself, wherever they sit on the command line, before any outbound code runs, and applies a `NODE_OPTIONS=` line from the file, which can run code with all your keys. That is why the flag is `--keys-file`, which Node ignores and outbound reads only for the provider variables above. `outbound` refuses `--env-file` when it gets as far as parsing it, but the `outbound` executable never does, because Node has already acted.
+
+Keys never go in the [config file](/docs/cli/mcp#plugins) (`--config`), which holds settings you may commit or share.
+
 ## Plugins
 
 A command runs with one [plugin](/docs/plugins) by default, [identity](/docs/plugins/identity), which links one person's records across tools for `outbound person`. `outbound mcp` is the exception: it runs with [`redact()`](/docs/plugins/redact) unless given `--no-redact`, because what it returns goes to a model. Any command takes these options:
@@ -74,7 +104,7 @@ A command runs with one [plugin](/docs/plugins) by default, [identity](/docs/plu
 
 A config file may choose one `adapter` or an `adapters` list instead of the environment. The list is read as one combined instance: every record keeps its provider and workspace ref, and a command or MCP server can read across all of them. Set a distinct `workspaceId` for each account on the same provider. `--provider` cannot be combined with a configured adapter and is refused with `Invalid`. If `OUTBOUND_SDK_PROVIDER` is set, it is ignored and one note is printed to stderr.
 
-`help`, `providers` and `doctor` need no adapter and work with nothing set. `outbound doctor` shows which keys the CLI found and whether each works.
+`help`, `providers` and `doctor` need no adapter and work with nothing set. `outbound doctor` shows which keys the CLI found, where each came from, and whether each works.
 
 ## Output
 

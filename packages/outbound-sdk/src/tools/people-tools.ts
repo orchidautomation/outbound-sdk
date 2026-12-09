@@ -16,8 +16,14 @@ import {
   splitActive,
 } from "../internal/runway.ts";
 import { checkPerson, personFields, personOf } from "./person-input.ts";
-import { optionalRange, untrusted, UNTRUSTED_OUTBOUND_NOTE } from "./shared.ts";
+import {
+  optionalRange,
+  timezoneField,
+  untrusted,
+  UNTRUSTED_OUTBOUND_NOTE,
+} from "./shared.ts";
 import type { ToolDefinition } from "./shared.ts";
+import { toolZones } from "./tool-zones.ts";
 
 const runwayInput = z.object({
   campaign: z.string().min(1).describe("The campaign's ref, id or name"),
@@ -37,11 +43,12 @@ const runwayInput = z.object({
     .describe(
       "Stop counting leads here. Where the tool lists active leads alone (leads.byStatus), only those are read, as client_report does."
     ),
+  ...timezoneField,
 });
 
 export const leadRunway: ToolDefinition<z.infer<typeof runwayInput>> = {
   description:
-    "How many days until a campaign has no new leads left to start: its active leads not yet started, divided by the new leads started per day over the lookback window (complete days ending yesterday). The pace is leads started, never emails sent. state is draining, stalled, out_of_leads or unknown, and runwayDays is null when the pace is null or 0. client_report and pipeline_forecast give the same state and days. It counts leads by listing them, up to max_leads.",
+    "How many days until a campaign has no new leads left to start: its active leads not yet started, divided by the new leads started per day over the lookback window (complete days ending yesterday, in the client's timezone when it has one, else UTC; timezone overrides it). The pace is leads started, never emails sent. state is draining, stalled, out_of_leads or unknown, and runwayDays is null when the pace is null or 0. client_report and pipeline_forecast give the same state and days. It counts leads by listing them, up to max_leads.",
   inputSchema: runwayInput,
   name: "lead_runway",
   needs: ["leads.byCampaign", "stats.campaign", "stats.byDay"],
@@ -69,10 +76,17 @@ export const leadRunway: ToolDefinition<z.infer<typeof runwayInput>> = {
     const unknown = leads.filter((lead) => lead.status === "unknown").length;
     const complete = !walk.truncated;
 
-    const stats = await campaign.stats({
-      by: "day",
-      ...paceWindow(Date.now(), input.lookback_days),
-    });
+    const now = Date.now();
+
+    // The client's own zone is read from the campaign's record, as an insight's is.
+    const zones = toolZones(outbound, input, now, () =>
+      outbound.campaigns.get(found?.ref ?? input.campaign)
+    );
+
+    const zone = await zones.zone();
+    const window = paceWindow(now, input.lookback_days, zone);
+    await zones.vendorDays(window);
+    const stats = await campaign.stats({ by: "day", ...window });
 
     const runway = runwayOf(
       split,
@@ -95,17 +109,21 @@ export const leadRunway: ToolDefinition<z.infer<typeof runwayInput>> = {
         workspaceId: owner.workspaceId,
       },
       meta: {
-        complete: complete && stats.meta.complete,
+        complete: complete && stats.meta.complete && zones.complete(),
         evidence: "derived",
-        notes: complete
-          ? []
-          : [
-              `Counting stopped at ${plural(leads.length, "lead")} (max_leads); more exist, so the counts and the runway cover only those.`,
-            ],
+        notes: [
+          ...(complete
+            ? []
+            : [
+                `Counting stopped at ${plural(leads.length, "lead")} (max_leads); more exist, so the counts and the runway cover only those.`,
+              ]),
+          ...zones.notes(),
+        ],
         provider: outbound.provider,
         requests:
           (found?.meta.requests ?? 0) +
           (walk.meta?.requests ?? 0) +
+          zones.requests() +
           stats.meta.requests,
       },
       next: "contactedPerDay is new leads started per day. A null runwayDays means no pace: none was started in the window (state stalled), the vendor reports no daily count of leads started, or none is left to start at a pace of 0. A null notStarted means the vendor does not say which leads have started, so every active lead was counted as not started.",

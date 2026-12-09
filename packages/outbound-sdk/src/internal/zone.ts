@@ -1,14 +1,14 @@
-// Which calendar an insight's days follow: a zone the caller gave, else the
+// Which calendar an insight's or a tool's days follow: a zone the caller gave, else the
 // zone the clients plugin has for the client whose campaigns are read, else
 // UTC. Event times are re-bucketed with it. A vendor's daily counts are
 // already cut at the vendor's midnight, so `vendorDays` says so.
 
-import type { TimeRange } from "../internal/adapter.ts";
-import type { Campaign } from "../internal/entities.ts";
-import { localTimezone } from "../internal/local-day.ts";
-import type { LocalTimezone, TimezoneValue } from "../internal/local-day.ts";
-import type { OutboundApi } from "../internal/outbound/api.ts";
-import type { CampaignScope } from "../internal/scope/rule.ts";
+import type { TimeRange } from "./adapter.ts";
+import type { Campaign } from "./entities.ts";
+import { localTimezone } from "./local-day.ts";
+import type { LocalTimezone, TimezoneValue } from "./local-day.ts";
+import type { OutboundApi } from "./outbound/api.ts";
+import type { CampaignScope } from "./scope/rule.ts";
 
 /** What the clients plugin adds that a zone is found with. */
 interface Clients {

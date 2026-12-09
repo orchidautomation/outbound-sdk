@@ -21,7 +21,7 @@ The spec is section 3 of the sharp-edges plan for OUT-145; this suite is OUT-170
 
 Flags: `--cases 1,4,9` and `--tasks 1,4` pick cases or tasks; `--max-requests N` sets the run's vendor request budget (default 4,000); `--out <dir>` writes results elsewhere; `--checkout <path>` runs another worktree's CLI and MCP server, and `--truth <file>` scores layer 2 on one named layer-1 run (see below).
 
-When a fix or a regression changes an offline verdict, `npm test` fails on `offline-expected.json`. Record the new verdicts with `UPDATE_EVALS=1 npm test` and read the diff before committing. Offline verdicts reflect the fixtures as much as the code. Cases 3-5 skip because no fixture conversation is dropped; the known failures below stay visible and exact-matched so a changed symptom becomes a normal failure.
+When a fix or a regression changes an offline verdict, `npm test` fails on `offline-expected.json`. Record the new verdicts with `UPDATE_EVALS=1 npm test` and read the diff before committing. Offline verdicts reflect the fixtures as much as the code. Cases 3-5 skip because no fixture conversation is dropped; the day rows of the stats endpoints come from `workspace.ts` (see Layout), not from `fixtures/`; the known failures below stay visible and exact-matched so a changed symptom becomes a normal failure.
 
 ### Known offline failures
 
@@ -30,8 +30,6 @@ These cases are reported as `known` only when both their linked issue and their 
 | Case | Observed offline failure | Why it is known offline | Issue |
 | --- | --- | --- | --- |
 | 7 · reply_samples → thread_context | `3 of 5 leads with a reply read with no messages in thread_context` | The offline reply fixtures include lead refs that currently resolve to empty threads; OUT-149 tracks reply and thread reference handling. | [OUT-149](https://linear.app/orchid-automation/issue/OUT-149/make-instantly-reply-leadref-join-to-leadref-and-stop-thread-context) |
-| 27 · daily stats | `10 provider-day counts where campaign rows do not add up to the workspace row` | OUT-260 tracks the offline fixture consistency gap; the invariant remains enabled. | [OUT-260](https://linear.app/orchid-automation/issue/OUT-260/make-the-offline-eval-fixtures-one-coherent-workspace-with-dense-daily) |
-| 28 · missing days | `instantly, heyreach return fewer than 14 day rows and nothing says whether a missing day is 0 or unreported` | OUT-260 tracks the dense provider-day rows and missing-day semantics. | [OUT-260](https://linear.app/orchid-automation/issue/OUT-260/make-the-offline-eval-fixtures-one-coherent-workspace-with-dense-daily) |
 
 ## Guard rails
 
@@ -94,6 +92,7 @@ Run `EVAL_POST=0 evals/nightly.sh` on the release commit and read both summaries
 | `run.ts`, `suite.ts` | Layer 1 entry point and case order |
 | `cases/` | The 32 cases, each with an exported pure judge |
 | `context.ts`, `session.ts`, `transport.ts`, `clock.ts` | The MCP client, the CLI and SDK surfaces, offline fixtures and the virtual clock |
+| `workspace.ts` | The offline workspace's daily stats: a row for every day of the requested window, campaigns that add up to the workspace and mailboxes that split it |
 | `agent/` | Layer 2: tasks and scoring, the runner, and a logging MCP proxy that records each call's name, code, cost and completeness, never its content |
 | `report.ts`, `post.ts`, `lock.ts` | Summaries and the personal-data guard, the Linear comment, the run lock |
 | `launchd/`, `nightly.sh` | The schedule |

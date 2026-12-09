@@ -19,6 +19,8 @@ import type { InsightContext } from "../define.ts";
 import { rate } from "../stats.ts";
 import { findPerson, refNeedsRead } from "./find.ts";
 import { isAutoReplied } from "./read.ts";
+import { noGaps, replyFlagGap, replyFlagNotes } from "./reply-flag.ts";
+import type { ReplyFlagGaps } from "./reply-flag.ts";
 import { recordsMeetings, threadContext } from "./thread-context.ts";
 import type { ThreadContext } from "./thread-context.ts";
 
@@ -233,6 +235,7 @@ const timelineOf = async (
 const summarize = async (
   context: InsightContext,
   timelines: Timelines,
+  gaps: ReplyFlagGaps,
   lead: Lead
 ): Promise<PersonCampaign> => {
   const { outbound } = context;
@@ -243,6 +246,12 @@ const summarize = async (
       ? null
       : outbound.campaigns.get(lead.campaignRef).then(context.one),
   ]);
+
+  const gap = replyFlagGap(lead, messages);
+
+  if (gap !== null) {
+    gaps[gap] += 1;
+  }
 
   const { automatic, threadIsShort, ...counted } = activityOf(lead, messages);
 
@@ -341,10 +350,15 @@ export const personSummary = defineInsight({
     const maxCampaigns = values.max_campaigns;
     const found = await findPerson(context, personOf(values), maxCampaigns);
     const timelines: Timelines = new Map();
+    const gaps = noGaps();
 
     const campaigns = await mapConcurrent(found.records, (lead) =>
-      summarize(context, timelines, lead)
+      summarize(context, timelines, gaps, lead)
     );
+
+    for (const note of replyFlagNotes(gaps)) {
+      context.note(note);
+    }
 
     const contacted = campaigns.filter((entry) => entry.messagesSent > 0);
     const replied = campaigns.filter((entry) => entry.replied);

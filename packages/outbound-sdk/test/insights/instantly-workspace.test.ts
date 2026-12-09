@@ -138,13 +138,19 @@ for (const name of ["sender_capacity", "sender_load"] as const) {
       result.meta.notes.join("\n")
     );
 
-    // Every active campaign's senders are listed: 4 pages of mailboxes,
-    // each also reading the campaign again.
     const listings = http.requests.filter(
       (request) => new URL(request.url).pathname === "/api/v2/accounts"
     ).length;
 
-    assert.ok(listings >= ACTIVE * 4, `${listings} mailbox pages`);
+    if (name === "sender_capacity") {
+      // Every active campaign's senders are listed: 4 pages of mailboxes,
+      // each also reading the campaign again.
+      assert.ok(listings >= ACTIVE * 4, `${listings} mailbox pages`);
+    } else {
+      // The campaigns' own settings name their senders, so the 303 mailboxes
+      // are listed once: 3 pages and the empty one after the last marker.
+      assert.ok(listings <= 4, `${listings} mailbox pages`);
+    }
   });
 }
 

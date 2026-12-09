@@ -91,3 +91,56 @@ export const checkGlossary = (
 
     return problems;
   });
+
+export interface DeclaredUnits {
+  /** The `## Heading` of the adapter's section. */
+  readonly heading: string;
+  /** What the adapter declares for each reply count, `null` for one it never fills. */
+  readonly units: Readonly<
+    Record<string, { readonly unit: string; readonly verified: boolean } | null>
+  >;
+}
+
+/** The glossary's Unit cell as a declaration: `—` is `null`, `(unverified)` is not verified. */
+const declared = (
+  unit: string
+): { readonly unit: string; readonly verified: boolean } | null =>
+  unit === "—"
+    ? null
+    : {
+        unit: unit.replace(" (unverified)", ""),
+        verified: !unit.includes("("),
+      };
+
+/**
+ * One line per reply count whose declaration (`countUnits` on the adapter)
+ * differs from the glossary's Unit cell: the unit, whether it is verified, or
+ * whether the count is reported at all.
+ */
+export const checkCountUnits = (
+  markdown: string,
+  names: readonly string[],
+  adapters: readonly DeclaredUnits[]
+): string[] =>
+  adapters.flatMap(({ heading, units }) => {
+    const rows = section(markdown, heading);
+
+    if (rows === null) {
+      return [`${heading}: no section`];
+    }
+
+    return names.flatMap((name) => {
+      const row = rows.find(
+        ([field = ""]) => field.replaceAll("`", "") === name
+      );
+
+      const want = declared(row?.[3] ?? "—");
+      const have = units[name] ?? null;
+
+      return JSON.stringify(want) === JSON.stringify(have)
+        ? []
+        : [
+            `${heading}: ${name} is declared ${have === null ? "not reported" : `${have.unit}${have.verified ? "" : " (unverified)"}`}, the glossary says ${row?.[3] ?? "nothing"}`,
+          ];
+    });
+  });

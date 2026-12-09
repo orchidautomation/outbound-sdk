@@ -8,6 +8,7 @@ import type {
   TimeRange,
 } from "../internal/adapter.ts";
 import type { CapabilityDeclaration } from "../internal/capabilities.ts";
+import type { CountUnits } from "../internal/count-units.ts";
 import type { Lead } from "../internal/entities.ts";
 import { makeErrorMapper } from "../internal/errors.ts";
 import type { FieldDeclaration } from "../internal/fields.ts";
@@ -358,6 +359,17 @@ const listers = (store: Store): Listers => {
 };
 
 /** An adapter over data held in memory. */
+// The rows are seeded by the caller in the SDK's own meanings, as documented
+// on `MetricRow`.
+const COUNT_UNITS: CountUnits = {
+  automaticInReplied: "excluded",
+  positive: { unit: "people", verified: true },
+  replied: { unit: "people", verified: true },
+  repliedAuto: { unit: "people", verified: true },
+  repliedAutoTotal: { unit: "messages", verified: true },
+  repliedTotal: { unit: "messages", verified: true },
+};
+
 export const memory = (options: MemoryOptions = {}): Adapter => {
   const provider = options.name ?? "memory";
 
@@ -367,7 +379,17 @@ export const memory = (options: MemoryOptions = {}): Adapter => {
   };
 
   const data = options.data ?? {};
-  const capabilities = { ...FULL_CAPABILITIES, ...options.capabilities };
+
+  // Settings list only for data that names senders: a vendor with no selection has no such list.
+  const capabilities = {
+    ...FULL_CAPABILITIES,
+    "campaigns.settingsList": (data.campaigns ?? []).some(
+      (campaign) =>
+        campaign.senderAddresses !== undefined ||
+        campaign.senderTags !== undefined
+    ),
+    ...options.capabilities,
+  };
 
   const channels = new Map(
     (data.campaigns ?? []).map((seed) => [seed.id, seed.channel ?? "email"])
@@ -400,6 +422,7 @@ export const memory = (options: MemoryOptions = {}): Adapter => {
     ...accountReads(store),
     capabilities,
     costs: {},
+    countUnits: COUNT_UNITS,
     fields: options.fields,
     // Nothing is rate limited in memory; the numbers only keep the engine's math defined.
     limits: {

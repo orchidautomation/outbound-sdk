@@ -110,7 +110,7 @@ Of the 268 endpoints, 22 are used by normalized reads, 105 are in the native cat
 | `DELETE` | `/block-lists-entries/{id}` | Delete block list entry | write |  |
 | `GET` | `/block-lists-entries/{id}` | Get block list entry | native | `blocklistEntry` |
 | `PATCH` | `/block-lists-entries/{id}` | Patch block list entry | write |  |
-| `GET` | `/campaigns` | List campaigns | normalized | `campaigns.list`, `campaigns.status`, `campaigns.byName`, `campaigns.byTag` |
+| `GET` | `/campaigns` | List campaigns | normalized | `campaigns.list`, `campaigns.status`, `campaigns.byName`, `campaigns.byTag`, `campaigns.settingsList` |
 | `POST` | `/campaigns` | Create campaign | write |  |
 | `GET` | `/campaigns/analytics` | Get campaign(s) analytics | native | `campaignAnalytics` |
 | `GET` | `/campaigns/analytics/daily` | Get daily campaign analytics | normalized | `stats.byDay` |
@@ -139,7 +139,7 @@ Of the 268 endpoints, 22 are used by normalized reads, 105 are in the native cat
 | `GET` | `/crm-actions/phone-numbers` | List phone numbers | native | `crmPhoneNumbers` |
 | `DELETE` | `/crm-actions/phone-numbers/{id}` | Delete phone number | write |  |
 | `GET` | `/custom-tag-mappings` | List which tag is on which campaign or mailbox | normalized | `campaigns.list`, `campaigns.get` |
-| `GET` | `/custom-tags` | List custom tags | normalized | `tags`, `campaigns.list`, `campaigns.get` |
+| `GET` | `/custom-tags` | List custom tags | normalized | `tags`, `campaigns.list`, `campaigns.get`, `campaigns.settings`, `campaigns.settingsList` |
 | `POST` | `/custom-tags` | Create custom tag | write |  |
 | `POST` | `/custom-tags/search` | List custom tags assigned to resources | native | `tagsOfResources` |
 | `POST` | `/custom-tags/toggle-resource` | Assign or unassign tags to resources | write |  |

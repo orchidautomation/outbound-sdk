@@ -8,6 +8,7 @@ $ outbound doctor
         "provider": "instantly",
         "hint": null,
         "key": "missing",
+        "file": null,
         "message": null,
         "source": null,
         "status": null,
@@ -19,6 +20,7 @@ $ outbound doctor
         "provider": "smartlead",
         "hint": null,
         "key": "missing",
+        "file": null,
         "message": null,
         "source": null,
         "status": null,
@@ -30,6 +32,7 @@ $ outbound doctor
         "provider": "heyreach",
         "hint": null,
         "key": "missing",
+        "file": null,
         "message": null,
         "source": null,
         "status": null,
@@ -41,6 +44,7 @@ $ outbound doctor
         "provider": "emailbison",
         "hint": null,
         "key": "missing",
+        "file": null,
         "message": null,
         "source": null,
         "status": null,
@@ -50,7 +54,9 @@ $ outbound doctor
   },
   "meta": {
     "complete": true,
-    "notes": [],
+    "notes": [
+      "No key found. Set one in the environment, or put KEY=VALUE lines in /home/you/.config/outbound/env (chmod 600), or name a file with --keys-file."
+    ],
     "provider": null,
     "requests": 0,
     "throttledMs": 0
@@ -64,4 +70,5 @@ Smartlead   SMARTLEAD_API_KEY   missing
 HeyReach    HEYREACH_API_KEY    missing
 EmailBison  EMAILBISON_API_KEY  missing
 memory needs no key.
+No key found. Set one in the environment, or put KEY=VALUE lines in /home/you/.config/outbound/env (chmod 600), or name a file with --keys-file.
 

@@ -54,6 +54,8 @@ OUTBOUND_SDK_PROVIDER=memory npx outbound-sdk tool sender_health --input '{"chec
 | `all` | every key above that is set | one combined instance over those vendors; `memory` is never included |
 | not set | every key above that is set | the same as `all` |
 
+Keys come from the environment, else from a private env file: `~/.config/outbound/env` (or `$XDG_CONFIG_HOME/outbound/env`), or the file `--keys-file <path>` names. Use it when the agent's shell does not see the user's exports: one `NAME=VALUE` line per variable, `chmod 600` (the CLI refuses a file others can read, and says how to fix it). The environment wins, and with `--keys-file` the default file is not read. Never put a key in the `--config` file.
+
 Tell the user what the maturity means for their vendor: `unverified` means expect mappings to be wrong. Each adapter also reads an optional `<VENDOR>_WORKSPACE_ID`, which labels its records' `workspaceId`; `npx outbound-sdk providers` lists every variable. [What is verified](https://outbound-sdk.dev/docs/status) is the current record.
 
 Once the user's keys are set, check them:
@@ -62,7 +64,7 @@ Once the user's keys are set, check them:
 npx outbound-sdk doctor
 ```
 
-`doctor` prints one row per vendor: the variable it reads, `found` or `missing`, and the last four characters of a found key, never the key. Each found key gets one read. `ok` means it works. `Unauthorized` or `NotFound` (exit 1) means the key or `EMAILBISON_BASE_URL` is wrong: have the user fix it. `RateLimited` or `Provider` (exit 3) means it could not be checked: try again. A key that is `missing` is not a failure; exit 0.
+`doctor` prints one row per vendor: the variable it reads, `found` or `missing`, the last four characters of a found key (never the key), and where it was found: `env`, `keys-file` or `default-file`. Each found key gets one read. `ok` means it works. `Unauthorized` or `NotFound` (exit 1) means the key or `EMAILBISON_BASE_URL` is wrong: have the user fix it. `RateLimited` or `Provider` (exit 3) means it could not be checked: try again. A key that is `missing` is not a failure; exit 0.
 
 **Use a read-only key** where the vendor offers one. No method of the SDK writes, and a key that cannot write makes that true of the credential too. The key is read inside the server process. It never appears in a tool input or result, and it is removed from error messages.
 
@@ -124,7 +126,7 @@ Add the insights with `extra: insightTools(outbound)` from `outbound-sdk/insight
 
 | What you see | Cause | Fix |
 | --- | --- | --- |
-| `Invalid: No provider key is set. Set at least one of: INSTANTLY_API_KEY, SMARTLEAD_API_KEY, HEYREACH_API_KEY, …`, exit 1 | Neither a key nor `OUTBOUND_SDK_PROVIDER` is set in the environment the client starts | Add the key to the client's `env` |
+| `Invalid: No provider key is set. Set at least one of: INSTANTLY_API_KEY, SMARTLEAD_API_KEY, HEYREACH_API_KEY, …`, exit 1 | Neither a key nor `OUTBOUND_SDK_PROVIDER` is set in the environment the client starts | Add the key to the client's `env`, or put `KEY=VALUE` lines in `~/.config/outbound/env` (`chmod 600`), which every shell the CLI starts in reads |
 | `Unauthorized: instantly needs an API key: pass apiKey or set INSTANTLY_API_KEY`, exit 1 | The adapter's key is missing (the message names your vendor's variable) | Add the key to `env`, or set it where the client inherits it |
 | `Cannot use import statement outside a module` | A `.ts` file in a CommonJS project | Rename it `.mts`, or set `"type": "module"` |
 | `npm error 404` for `outbound-sdk` | The registry is unreachable or a mirror lags npm | Check `npm view outbound-sdk version`, or install the tarball (step 1) |

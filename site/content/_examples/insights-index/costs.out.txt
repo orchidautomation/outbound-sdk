@@ -15,10 +15,11 @@ copy_reuse: -, 125, 100
 reply_timing: 72, 47, 45
 domain_health: 85, 53, 147
 sender_capacity: 38, 1427, 725
+sender_campaigns: 1410, 67, 1284
 bounce_watch: 835, 1598, 1460
 bounces_by_recipient_domain: 84, 147, 85
 warmup_readiness: 34, 34, 33
-sender_load: 724, 1362, 660
+sender_load: 1413, 138, 1287
 settings_audit: -, 160, 85
 campaign_diagnosis: 60, 160, 64
 pipeline_forecast: 50, 80, 54
@@ -29,4 +30,4 @@ channel_mix: 215, 432, 400
 tag_rollup: 87, 160, 148
 client_report: 3462, 9913, 3713
 
-RateLimited (call): client_report stopped after 3 requests, at the cap of 3 requests (maxRequests), before it finished; nothing it read is returned. Raise maxRequests.
+RateLimited (call): client_report needs at least 3 requests for this input (at most 2954), and its cap is 1 request (maxRequests). No request was sent. Raise maxRequests.

@@ -48,6 +48,7 @@ risk:
     - "packages/outbound-sdk/src/*/webhooks.ts"
     - "packages/outbound-sdk/src/*/hmac.ts"
     - "packages/outbound-sdk/src/cli/install*.ts"
+    - "packages/outbound-sdk/src/cli/key-file.ts"
     - "packages/outbound-sdk/src/cli/serve.ts"
     - "packages/outbound-sdk/src/cli/doctor.ts"
     - "packages/outbound-sdk/package.json"

@@ -382,3 +382,7 @@ HeyReach publishes no API changelog. Inferred from differences between the two d
 ## Step stats by day (2026-11-23, for OUT-216)
 
 Fetched 2026-11-23: https://docs.heyreach.io/openapi.json. The stats endpoints are still by workspace, campaign, account and day; none is by step. `stats.byStep` and `stats.byStepDay` are `false`.
+
+## Unit of the reply counts (re-fetched 2026-12-09, OUT-158)
+
+`https://docs.heyreach.io/hey-reach-api/analytics/get-overall-stats.md`, fetched 2026-12-09 (the page moved from `stats/` to `analytics/`; the old URL answers 404): `totalMessageReplies` and `totalInmailReplies` are listed as required integers with no description, and the page does not say whether they count messages or people. Its example has `messageReplyRate` 0.2236693 = `totalMessageReplies` 395 / `totalMessageStarted` 1766. No interested or auto-tag field is on the page. The glossary keeps `replied` as `messages (unverified)` and `positive` as `people (unverified)`.

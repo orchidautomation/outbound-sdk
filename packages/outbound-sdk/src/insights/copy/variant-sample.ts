@@ -5,11 +5,11 @@ import type { Capabilities } from "../../internal/capabilities.ts";
 import type { Message } from "../../internal/entities.ts";
 import type { FieldCoverage } from "../../internal/fields.ts";
 import { parseRef } from "../../internal/ref.ts";
+import { dayInstants } from "../../internal/zone.ts";
 import { readCapped } from "../capped.ts";
 import type { InsightContext } from "../define.ts";
 import { domainOf } from "../senders/read.ts";
 import type { Cap } from "../tracked-reads.ts";
-import { dayInstants } from "../zone.ts";
 
 /** One sampled send that names where it went out and which variant it was. */
 export interface Send {

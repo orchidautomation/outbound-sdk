@@ -1052,6 +1052,43 @@ export interface InsightInputs {
      */
     readonly tag?: string | undefined;
   };
+  /** The input of `senderCampaigns` (the `sender_campaigns` tool). */
+  readonly senderCampaigns: {
+    /**
+     * The most campaigns to read, of every status. They are listed 100 to a page.
+     *
+     * A whole number from 1 to 1000. Defaults to `100`.
+     */
+    readonly max_campaigns?: number | undefined;
+
+    /**
+     * The most senders to read: 1 request per 100.
+     *
+     * A whole number from 1 to 1000. Defaults to `1000`.
+     */
+    readonly max_senders?: number | undefined;
+
+    /**
+     * Read only these campaigns, by ref or vendor id. With tag or campaign_name, a campaign must match every one given
+     *
+     * At least 1 item. Defaults to `null`.
+     */
+    readonly campaign_ids?: string[] | undefined;
+
+    /**
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly campaign_name?: string | undefined;
+
+    /**
+     * Read only the campaigns that carry this tag, ignoring case, such as one client's. Unsupported where campaigns carry no tags
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly tag?: string | undefined;
+  };
   /** The input of `bounceWatch` (the `bounce_watch` tool). */
   readonly bounceWatch: {
     /**
@@ -1252,9 +1289,9 @@ export interface InsightInputs {
   /** The input of `senderLoad` (the `sender_load` tool). */
   readonly senderLoad: {
     /**
-     * The most campaigns to read. Each costs one listing of its senders.
+     * The most campaigns to read in the given statuses, and the most more in other statuses, to tell which senders are unused. Where the tool lists every campaign's settings they are read together; otherwise each campaign costs one listing of its senders.
      *
-     * A whole number from 1 to 200. Defaults to `50`.
+     * A whole number from 1 to 1000. Defaults to `50`.
      */
     readonly max_campaigns?: number | undefined;
 

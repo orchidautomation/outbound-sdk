@@ -4,6 +4,7 @@
 import type { Adapter } from "../adapter.ts";
 import { resolveCapabilities } from "../capabilities.ts";
 import type { Capabilities } from "../capabilities.ts";
+import type { CountUnits } from "../count-units.ts";
 import { credentialFingerprint } from "../credential.ts";
 import { RequestEngine } from "../engine/engine.ts";
 import type { LimitsSnapshot, OperationOptions } from "../engine/engine.ts";
@@ -13,6 +14,7 @@ import type {
   BlockEntry,
   LeadList,
   PlacementTest,
+  CampaignSettings,
   SenderHealth,
   Tag,
   WebhookSubscription,
@@ -79,6 +81,7 @@ import { makeRawClient } from "./raw.ts";
 import {
   blocklistList,
   healthList,
+  settingsList,
   listGet,
   listList,
   placementTestList,
@@ -195,6 +198,10 @@ export class Outbound<
   readonly campaigns: Collection<Campaign, CampaignFilters>;
   readonly senders: Collection<Sender, SenderFilters>;
   readonly senderHealth: ReadCollection<SenderHealth, SenderFilters>;
+  readonly campaignSettings: ReadCollection<
+    CampaignSettings,
+    Record<never, never>
+  >;
   readonly leads: Collection<Lead, LeadFilters>;
   readonly messages: ReadCollection<Message, MessageFilters>;
   readonly replies: ReadCollection<Reply, ReplyFilters>;
@@ -265,6 +272,10 @@ export class Outbound<
       senderGet(this.#core)
     );
     this.senderHealth = makeReadCollection(this.#core, healthList(this.#core));
+    this.campaignSettings = makeReadCollection(
+      this.#core,
+      settingsList(this.#core)
+    );
     this.leads = makeCollection(
       this.#core,
       leadList(this.#core),
@@ -328,6 +339,17 @@ export class Outbound<
     const { adapter } = this.#core;
 
     return adapter.fieldCoverage ?? resolveFields(adapter.fields);
+  }
+
+  get countUnits(): Readonly<Record<string, CountUnits | null>> {
+    const { adapter } = this.#core;
+
+    return Object.fromEntries(
+      (adapter.members ?? [adapter]).map((member) => [
+        member.name,
+        member.countUnits ?? null,
+      ])
+    );
   }
 
   /** The plugins on this instance, outermost first. */

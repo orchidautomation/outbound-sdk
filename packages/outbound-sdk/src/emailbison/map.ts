@@ -109,6 +109,7 @@ export const toSettings = (
   gapMinutes: null,
   plainText: flag(campaign.plain_text),
   schedule: schedule === null ? [] : [toWindow(schedule)],
+  senderSelection: null,
   startDate: null,
   stopOnAutoReply: null,
   stopOnReply: null,
