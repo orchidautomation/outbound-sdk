@@ -22,8 +22,16 @@ import {
   repliesOfFirstPeople,
 } from "../internal/reply-people.ts";
 import type { LinkedPerson, ReplyPerson } from "../internal/reply-people.ts";
-import { day, optionalRange, summarize, untrusted, weakest } from "./shared.ts";
+import {
+  day,
+  optionalRange,
+  summarize,
+  timezoneField,
+  untrusted,
+  weakest,
+} from "./shared.ts";
 import type { MetricSummary, ToolDefinition } from "./shared.ts";
+import { toolZones } from "./tool-zones.ts";
 
 const overviewInput = z.object({
   ...optionalRange,
@@ -179,6 +187,7 @@ const trendInput = z.object({
     ),
   metric: z.enum(METRICS).default("replied").describe("The count to follow"),
   to: day.optional().describe("Last day, YYYY-MM-DD. Leave out for today"),
+  ...timezoneField,
 });
 
 const DAY_MS = 86_400_000;
@@ -191,12 +200,20 @@ const dayOf = (time: number): string =>
 
 export const campaignTrend: ToolDefinition<z.infer<typeof trendInput>> = {
   description:
-    "How one count moved day by day for a campaign over a date range, the last 30 days up to today (UTC) unless from or to is given. Returns the range it read and one point per day the vendor reports. A day's timezone is the vendor's, not always UTC.",
+    "How one count moved day by day for a campaign over a date range, the last 30 days up to today unless from or to is given. Today is the client's timezone's, else UTC; timezone overrides it. Returns the range it read and one point per day the vendor reports. A day's timezone is the vendor's, not always UTC.",
   inputSchema: trendInput,
   name: "campaign_trend",
   needs: ["stats.campaign", "stats.byDay"],
   run: async (outbound, input) => {
-    const to = input.to ?? dayOf(Date.now());
+    const now = Date.now();
+
+    // The client's own zone is read from the campaign's record, as an insight's is.
+    const zones = toolZones(outbound, input, now, () =>
+      outbound.campaigns.get(input.campaign)
+    );
+
+    const zone = await zones.zone();
+    const to = input.to ?? (zone === null ? dayOf(now) : zone.dayAt(now));
     const end = Date.parse(`${to}T00:00:00.000Z`);
 
     if (input.from === undefined && Number.isNaN(end)) {
@@ -207,6 +224,8 @@ export const campaignTrend: ToolDefinition<z.infer<typeof trendInput>> = {
     }
 
     const from = input.from ?? dayOf(end - TREND_DAYS * DAY_MS);
+
+    await zones.vendorDays({ from, to });
 
     const stats = await outbound
       .campaign(input.campaign)
@@ -225,11 +244,11 @@ export const campaignTrend: ToolDefinition<z.infer<typeof trendInput>> = {
         to,
       },
       meta: {
-        complete: stats.meta.complete,
-        evidence: stats.meta.evidence,
-        notes: [...stats.meta.notes],
+        complete: stats.meta.complete && zones.complete(),
+        evidence: zones.derived() ? "derived" : stats.meta.evidence,
+        notes: [...zones.notes(), ...stats.meta.notes],
         provider: outbound.provider,
-        requests: stats.meta.requests,
+        requests: zones.requests() + stats.meta.requests,
       },
       next: "Use winning_steps to see which step or variant explains a change.",
       ok: true,

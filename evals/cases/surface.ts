@@ -234,8 +234,8 @@ export const judgeProvenance = (
   );
 };
 
-/** The tools/list budget OUT-168 agreed, the ceiling test/mcp-surface.test.ts holds. */
-export const LIST_BUDGET_BYTES = 56_000;
+/** The tools/list budget OUT-168 agreed (56,000 B) and OUT-268 raised to list `timezone`, the ceiling test/mcp-surface.test.ts holds. */
+export const LIST_BUDGET_BYTES = 56_500;
 
 /** Case 32: tools/list stays small, and a result is not sent twice. */
 export const judgeSurfaceSize = (
