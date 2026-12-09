@@ -174,7 +174,7 @@ test("a control character cannot split a percent-escape or a separator escape, o
 
   for (const [name, make, paths] of cases) {
     // A separator escape split the same way, on every vendor.
-    paths.push("/x%2\tf", "/x%2\r\nf", "/x\u0000/y", "/x\u007f/y");
+    paths.push("/x%2\tf", "/x%2\r\nf", "/x\u0000/y", "/x\u007F/y");
 
     for (const allowWrites of [false, true]) {
       const { outbound, requests } = client(make(), allowWrites);

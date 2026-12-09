@@ -20,7 +20,7 @@ const ENCODED_CHARACTER = /%[0-9a-f]{2}/iu;
 // `%7<TAB>3` passes the two checks above as typed and is sent as `%73`. No
 // control character belongs in a path, so none is let through.
 // oxlint-disable-next-line no-control-regex -- matching control characters is the point.
-const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/u;
+const CONTROL_CHARACTER = /[\u0000-\u001F\u007F]/u;
 
 export interface Target {
   /** The URL that will be sent. */
