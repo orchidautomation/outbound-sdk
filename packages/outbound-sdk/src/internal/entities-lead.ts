@@ -86,6 +86,13 @@ export const leadSchema = z.object({
   createdAt: isoDateTime,
   /** The lead's custom fields as the vendor stores them. */
   custom: z.record(z.string(), z.string()),
+  /**
+   * The names of the custom fields whose vendor value was an object or an
+   * array, which `custom` leaves out because it holds strings only. Omitted
+   * when there are none. Optional, so a lead built or stored before the field
+   * existed still matches the schema.
+   */
+  customNonScalar: z.array(z.string()).optional(),
   /** Lowercased and trimmed. */
   email: z.string().nullable(),
   /** `null` when the vendor reports no per-lead counts on this read. */
@@ -100,6 +107,14 @@ export const leadSchema = z.object({
   interestCategory: replyCategorySchema.nullable(),
   lastName: z.string().nullable(),
   linkedinUrl: z.string().nullable(),
+  /**
+   * The ref of the list the lead came from, where the vendor says. `null`
+   * when it does not, or the lead is on no list. Where `fields.lead.listRef`
+   * is `false` the vendor names no list on a lead, so `null` says nothing.
+   * Optional, so a lead built or stored before the field existed still
+   * matches the schema.
+   */
+  listRef: z.string().nullable().optional(),
   /**
    * The meeting the vendor records for the lead, from its own status field,
    * never from a label's wording. `null` when it records none. Where

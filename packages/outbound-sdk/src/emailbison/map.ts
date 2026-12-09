@@ -246,6 +246,8 @@ export const toLead = (
     interestCategory: interested === true ? "positive" : null,
     lastName: text(raw.last_name),
     linkedinUrl: null,
+    // An EmailBison lead names no list.
+    listRef: null,
     location: null,
     meeting: null,
     phone: null,

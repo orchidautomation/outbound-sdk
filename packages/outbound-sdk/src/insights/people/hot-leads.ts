@@ -15,6 +15,7 @@ import {
   nameOf,
   noteEngagement,
   positiveLabelsField,
+  positiveOf,
 } from "./read.ts";
 import type { ThreadContext } from "./thread-context.ts";
 import { leadContexts } from "./thread-read.ts";
@@ -186,19 +187,6 @@ export interface HotLeads {
   };
 }
 
-/**
- * Whether the lead's label is one of `positive_labels`. A lead with no label
- * whose vendor still classes it positive (HeyReach's auto-tag, read from its
- * replies) counts as positive while `positive_labels` holds Interested, the
- * label that class stands for; with no label and no such class it is unknown.
- */
-const positiveOf = (lead: Lead, values: Input): boolean | null =>
-  lead.interest === null
-    ? (lead.interestCategory === "positive" &&
-        isPositive("Interested", values.positive_labels)) ||
-      null
-    : isPositive(lead.interest, values.positive_labels);
-
 const capped = (
   count: number | null,
   points: number,
@@ -268,7 +256,7 @@ const fade = (lead: Lead, values: Scoring, now: number): number => {
 
 const partsOf = (lead: Lead, values: Scoring, now: number): HotLeadParts => {
   const engagement = lead.engagement ?? null;
-  const positive = positiveOf(lead, values);
+  const positive = positiveOf(lead, values.positive_labels);
   const automatic = repliesDiscounted(lead, values);
 
   // A vendor that only sets the status still says the lead replied once.

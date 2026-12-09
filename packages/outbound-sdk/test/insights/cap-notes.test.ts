@@ -89,6 +89,7 @@ const REQUIRED: Readonly<Record<string, Record<string, string>>> = {
   person_summary: { person: "person1@acme.example" },
   personalization_gaps: { campaign: "memory:agency:c1" },
   pipeline_forecast: { campaign: "memory:agency:c1" },
+  segment_signals: { campaign: "memory:agency:c1" },
   step_funnel: { campaign: "memory:agency:c1" },
   variant_test: { campaign: "memory:agency:c1" },
 };

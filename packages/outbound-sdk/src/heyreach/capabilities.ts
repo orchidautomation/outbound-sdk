@@ -128,6 +128,10 @@ export const fields: FieldDeclaration = {
     // LinkedIn has no bounce and no unsubscribe.
     bounced: false,
     engagement: false,
+    // Custom fields are name and value text pairs, so none is non-scalar.
+    customNonScalar: false,
+    // A campaign's lead row names no list.
+    listRef: false,
     meeting: false,
     phone: false,
     recipientMailProvider: false,

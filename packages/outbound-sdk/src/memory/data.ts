@@ -135,6 +135,8 @@ export interface MemoryMessage {
   readonly category?: ReplyCategory;
   /** Inbound only. */
   readonly isAuto?: boolean;
+  /** Inbound only: the reply says the person left the company. */
+  readonly leftCompany?: boolean;
   /** Inbound only. */
   readonly unread?: boolean;
 }
@@ -275,6 +277,12 @@ const standingOf = (seed: MemoryLead) => {
   };
 };
 
+const onlyList = (
+  identity: Identity,
+  listIds: readonly string[] | undefined
+): string | null =>
+  listIds?.length === 1 ? refOrNull(identity, listIds[0]) : null;
+
 export const toLead = (identity: Identity, seed: MemoryLead): Lead => ({
   ...base(identity, seed.id),
   ...standingOf(seed),
@@ -292,6 +300,8 @@ export const toLead = (identity: Identity, seed: MemoryLead): Lead => ({
   tags: [...(seed.tags ?? [])],
   lastName: seed.lastName ?? null,
   linkedinUrl: seed.linkedinUrl ?? null,
+  // The one list the lead is on, or null when it is on none or several.
+  listRef: onlyList(identity, seed.listIds),
   location: seed.location ?? null,
   meeting: seed.meeting ?? null,
   phone: seed.phone ?? null,
@@ -346,14 +356,22 @@ export const toReply = (
   seed: MemoryMessage,
   channel: Channel,
   includeBody: boolean
-): Reply => ({
-  ...messageFields(identity, seed, channel, includeBody),
-  category: seed.category ?? "unknown",
-  categorySource: seed.category === undefined ? null : "vendor",
-  direction: "in",
-  isAuto: seed.isAuto ?? null,
-  unread: seed.unread ?? null,
-});
+): Reply => {
+  const reply: Reply = {
+    ...messageFields(identity, seed, channel, includeBody),
+    category: seed.category ?? "unknown",
+    categorySource: seed.category === undefined ? null : "vendor",
+    direction: "in",
+    isAuto: seed.isAuto ?? null,
+    unread: seed.unread ?? null,
+  };
+
+  if (seed.leftCompany !== undefined) {
+    reply.leftCompany = seed.leftCompany;
+  }
+
+  return reply;
+};
 
 export interface MetricIdentity extends Identity {
   readonly scope: MetricRow["scope"];

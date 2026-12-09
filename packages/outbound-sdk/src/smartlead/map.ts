@@ -17,6 +17,7 @@ import type {
 } from "../internal/entities.ts";
 import {
   count,
+  customNonScalar,
   emailAddress,
   field,
   flag,
@@ -290,6 +291,7 @@ const leadRecord = (
   companyLinkedinUrl: null,
   createdAt: timestamp(place.createdAt),
   custom: stringMap(lead.custom_fields),
+  ...customNonScalar(lead.custom_fields),
   email: emailAddress(lead.email),
   // Smartlead documents no per-lead counts on a lead read.
   engagement: null,
@@ -298,6 +300,8 @@ const leadRecord = (
   interestCategory: place.interestCategory,
   lastName: text(lead.last_name),
   linkedinUrl: text(lead.linkedin_profile),
+  // A Smartlead campaign-lead row names no list.
+  listRef: null,
   location: text(lead.location),
   meeting: null,
   phone: text(lead.phone_number),
