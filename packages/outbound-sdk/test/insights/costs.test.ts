@@ -29,6 +29,7 @@ const INPUTS: Readonly<Record<string, Record<string, Json>>> = {
   person_summary: { person: "person1@acme.example" },
   personalization_gaps: { campaign: CAMPAIGN },
   pipeline_forecast: { campaign: CAMPAIGN },
+  segment_signals: { campaign: CAMPAIGN },
   step_funnel: { campaign: CAMPAIGN },
   thread_context: {
     leads: ["memory:agency:c1-l1", "memory:agency:c1-l2"],

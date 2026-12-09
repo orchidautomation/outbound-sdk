@@ -89,6 +89,7 @@ const REQUIRED: Readonly<Record<string, Record<string, string>>> = {
   person_summary: { person: "person1@acme.example" },
   personalization_gaps: { campaign: "memory:agency:c1" },
   pipeline_forecast: { campaign: "memory:agency:c1" },
+  segment_signals: { campaign: "memory:agency:c1" },
   step_funnel: { campaign: "memory:agency:c1" },
   variant_test: { campaign: "memory:agency:c1" },
 };
@@ -105,6 +106,20 @@ const DATA_FOR: Readonly<Record<string, MemoryData>> = {
         campaignId: "c1",
         counts: { contacted: 1000, sent: 1000 },
         date: daysAgo(day).slice(0, 10),
+      })),
+    ],
+  },
+  // variant_test reads messages only when a step has two variants to compare.
+  "variant_test max_messages": {
+    ...DATA,
+    stats: [
+      ...(DATA.stats ?? []),
+      ...["A", "B"].map((variantKey) => ({
+        campaignId: "c1",
+        counts: { replied: 20, sent: 500 },
+        date: daysAgo(5).slice(0, 10),
+        stepIndex: 0,
+        variantKey,
       })),
     ],
   },

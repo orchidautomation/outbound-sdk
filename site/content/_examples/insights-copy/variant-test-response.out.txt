@@ -4,6 +4,12 @@
     "campaign": "memory:acme:founders",
     "finding": "1 step with a real winner out of 2 tested.",
     "metric": "replied",
+    "senderSample": {
+      "complete": true,
+      "messagesRead": 12,
+      "oldestSentAt": "2026-11-09T09:00:00.000Z",
+      "sendsMatched": 0
+    },
     "steps": [
       {
         "leader": "A",
@@ -24,7 +30,14 @@
             "enoughData": true,
             "sent": 500,
             "variantKey": "A",
-            "pValueVsLeader": null
+            "pValueVsLeader": null,
+            "senderMix": {
+              "domainCount": 0,
+              "domains": [],
+              "senderCount": 0,
+              "senders": [],
+              "sendsRead": 0
+            }
           },
           {
             "basis": "sent",
@@ -36,10 +49,21 @@
             "enoughData": true,
             "sent": 500,
             "variantKey": "B",
-            "pValueVsLeader": 0.0077
+            "pValueVsLeader": 0.0077,
+            "senderMix": {
+              "domainCount": 0,
+              "domains": [],
+              "senderCount": 0,
+              "senders": [],
+              "sendsRead": 0
+            }
           }
         ],
-        "verdict": "winner"
+        "verdict": "winner",
+        "comparability": null,
+        "comparabilityReasons": [
+          "None of the 12 messages read names its sender, step and variant (0 sends matched), so which sender sent each variant is unknown."
+        ]
       },
       {
         "leader": "A",
@@ -60,7 +84,14 @@
             "enoughData": true,
             "sent": 400,
             "variantKey": "A",
-            "pValueVsLeader": null
+            "pValueVsLeader": null,
+            "senderMix": {
+              "domainCount": 0,
+              "domains": [],
+              "senderCount": 0,
+              "senders": [],
+              "sendsRead": 0
+            }
           },
           {
             "basis": "sent",
@@ -72,17 +103,29 @@
             "enoughData": true,
             "sent": 400,
             "variantKey": "B",
-            "pValueVsLeader": 0.3124
+            "pValueVsLeader": 0.3124,
+            "senderMix": {
+              "domainCount": 0,
+              "domains": [],
+              "senderCount": 0,
+              "senders": [],
+              "sendsRead": 0
+            }
           }
         ],
-        "verdict": "no_difference_yet"
+        "verdict": "no_difference_yet",
+        "comparability": null,
+        "comparabilityReasons": [
+          "None of the 12 messages read names its sender, step and variant (0 sends matched), so which sender sent each variant is unknown."
+        ]
       }
     ],
     "totals": {
       "noDifferenceYet": 1,
       "stepsTested": 2,
       "tooLittleData": 0,
-      "winners": 1
+      "winners": 1,
+      "winnersInDoubt": 0
     },
     "variantStatsReported": true
   },

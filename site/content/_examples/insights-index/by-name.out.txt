@@ -1,5 +1,5 @@
 tag_rollup complete: true
-insights: 30
+insights: 31
 bounce_watch needs [ 'stats.campaign' ]
 tools: [ 'hot_leads', 'client_report' ]
-handed to the model: 30
+handed to the model: 31

@@ -1,0 +1,16 @@
+industry=SaaS: 5 leads, 2 replied, 1 positive, 1 wrong person, 0 left company
+industry=Retail: 3 leads, 1 replied, 0 positive, 0 wrong person, 1 left company
+skipped opener: too_many_values
+skipped seats: sparse
+list Founders: 2 of 6 replied
+list Agencies: 1 of 4 replied
+totals: {
+  autoOnly: 1,
+  leadsRead: 10,
+  leftCompany: 1,
+  moreLeadsExist: false,
+  positive: 1,
+  repliesRead: 2,
+  replied: 3,
+  wrongPerson: 1
+}

@@ -117,6 +117,10 @@ export const fields: FieldDeclaration = {
     interest: "derived",
     interestCategory: "derived",
     linkedinUrl: false,
+    // Custom fields are name and value text pairs, so none is non-scalar.
+    customNonScalar: false,
+    // A campaign's lead row names no list.
+    listRef: false,
     location: false,
     meeting: false,
     phone: false,

@@ -18,7 +18,7 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | Which campaigns are best, fairly ranked at different volumes? | `campaigns` view `ranking` | `campaign_ranking` |
 | Which step or variant gets the replies? | `step_funnel` view `winners` | `winning_steps` |
 | Where in the sequence do replies come from? | `step_funnel` view `funnel` | `step_funnel` |
-| Is the A/B leader ahead by more than chance? | `copy_review` check `variants` | `variant_test` |
+| Is the A/B leader ahead by more than chance, and did the variants go out through the same senders? Read `comparability` before calling a winner. | `copy_review` check `variants` | `variant_test` |
 | Why is this campaign underperforming? | `campaign_diagnosis` | `campaign_diagnosis` |
 | How did this period compare with the one before? | `period_comparison` | `period_comparison` |
 | Which days broke from the trend? | `anomalies` | `anomalies` |
@@ -53,6 +53,7 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | Which replies has nobody answered? | `unanswered_replies` | `dropped_replies` |
 | How fast do people reply, and on which days and hours? | `reply_timing` | `reply_timing` |
 | Who should I call first? | `hot_leads` | `hot_leads` |
+| Which kinds of leads in this campaign reply: by custom-field value, list or company domain? (not offered while `redact` masks custom fields; needs `--no-redact`) | `segment_signals` | `segment_signals` |
 | Before following up: who wrote last in these conversations, is a meeting booked, and what does the latest message say? Takes lead refs or thread ids | `thread_context` | `thread_context` |
 | What has happened with this one person? Under `redact`, give a lead ref; email/profile lookup needs `--no-redact` | `person` view `summary` | `person_summary` |
 | Every record and message for one person, across tools (not offered while `redact` masks emails or LinkedIn; needs `--no-redact`) | `person` view `timeline` | `cross_channel_lead` |

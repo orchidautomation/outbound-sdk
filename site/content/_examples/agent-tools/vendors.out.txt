@@ -1,5 +1,5 @@
-instantly: 40 tools
-smartlead: 40 tools
-heyreach: 34 tools
+instantly: 41 tools
+smartlead: 41 tools
+heyreach: 35 tools
   winning_steps: not offered
   campaign_setup: not offered

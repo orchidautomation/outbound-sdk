@@ -20,6 +20,7 @@ import { COPY_CARDS } from "./copy-cards.ts";
 import { int, plural, safe, strings, words } from "./format.ts";
 import { OPS_CARDS } from "./ops-cards.ts";
 import { PEOPLE_CARDS } from "./people-cards.ts";
+import { SEGMENT_CARDS } from "./segment-cards.ts";
 import { SENDER_CARDS } from "./sender-cards.ts";
 import { buildSpec } from "./spec.ts";
 import type { CardNode, CardSpec } from "./spec.ts";
@@ -27,6 +28,7 @@ import { TOOL_CARDS } from "./tool-cards.ts";
 
 const INSIGHT_CARDS = new Map([
   ...PEOPLE_CARDS,
+  ...SEGMENT_CARDS,
   ...COPY_CARDS,
   ...SENDER_CARDS,
   ...OPS_CARDS,
