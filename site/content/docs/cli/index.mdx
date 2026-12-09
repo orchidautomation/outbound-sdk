@@ -63,10 +63,10 @@ Those shell lines are not run by the test suite. The CLI takes no key on the com
 A coding agent often runs commands in a shell that never read your profile, so a key you exported there is not set. Put your keys in a private env file instead and every shell sees them. A key comes from the first of these that has it, one variable at a time:
 
 1. The environment variable.
-2. The file named by `--env-file <path>`.
+2. The file named by `--keys-file <path>`.
 3. The default file, `$XDG_CONFIG_HOME/outbound/env` when `XDG_CONFIG_HOME` is an absolute path, otherwise `~/.config/outbound/env`.
 
-When `--env-file` is given, the default file is not read at all, so one client's file never picks up another client's key when you run several. A blank environment variable counts as unset.
+When `--keys-file` is given, the default file is not read at all, so one client's file never picks up another client's key when you run several. A blank environment variable counts as unset.
 
 ```sh
 mkdir -p ~/.config/outbound
@@ -82,7 +82,9 @@ The CLI refuses a file that other users can read, with the fix:
 Invalid: /home/you/.config/outbound/env can be read by other users (mode 644). Run: chmod 600 /home/you/.config/outbound/env
 ```
 
-Mode 600, 400 and 700 are accepted. On Windows the mode bits say nothing, so the check is skipped. A `--env-file` that does not exist is an error, with no fallback to another file: `run()` answers `Invalid`, and through the `outbound` executable Node itself refuses a missing `--env-file` path first (`node: <path>: not found`, exit 9), because Node reads that flag name too. The default file is read only when a variable is missing from the environment, and a missing default file just means there is none. No message prints a key. `outbound mcp` uses the same lookup. `outbound doctor` says where each key came from: `env`, `env-file` or `default-file`, with the file's path.
+Mode 600, 400 and 700 are accepted. On Windows the mode bits say nothing, so the check is skipped. A `--keys-file` that does not exist is an error, with no fallback to another file: `Invalid`, exit 1, naming `--keys-file`. The default file is read only when a variable is missing from the environment, and a missing default file just means there is none. No message prints a key. `outbound mcp` uses the same lookup. `outbound doctor` says where each key came from: `env`, `keys-file` or `default-file`, with the file's path.
+
+Never pass `--env-file` or `--env-file-if-exists` to `outbound`. Node reads those two flags itself, wherever they sit on the command line, before any outbound code runs, and applies a `NODE_OPTIONS=` line from the file, which can run code with all your keys. That is why the flag is `--keys-file`, which Node ignores and outbound reads only for the provider variables above. `outbound` refuses `--env-file` when it gets as far as parsing it, but the `outbound` executable never does, because Node has already acted.
 
 Keys never go in the [config file](/docs/cli/mcp#plugins) (`--config`), which holds settings you may commit or share.
 

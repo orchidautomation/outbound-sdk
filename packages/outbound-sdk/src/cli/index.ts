@@ -110,7 +110,7 @@ export const run = async (
     }
 
     if (name === "doctor") {
-      const keys = keyLookup(values["env-file"]);
+      const keys = keyLookup(values["keys-file"]);
       const deps = { ...io, hooks: monitor.hooks, keys, note: io.stderr };
       const answer = await runDoctor(values, { ...deps, plugins: [counter] });
 
@@ -135,7 +135,7 @@ export const run = async (
       configuredAdapter,
       values,
       leadFields,
-      keyLookup(values["env-file"]),
+      keyLookup(values["keys-file"]),
       io.stderr
     );
 

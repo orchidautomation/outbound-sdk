@@ -34,8 +34,8 @@ interface Row {
   readonly name: string;
   readonly envVar: string;
   readonly key: "found" | "missing";
-  /** Where the key came from: the environment, `--env-file`, or the default file. */
-  readonly source: "env" | "env-file" | "default-file" | null;
+  /** Where the key came from: the environment, `--keys-file`, or the default file. */
+  readonly source: "env" | "keys-file" | "default-file" | null;
   /** The key file's absolute path when the key came from one. */
   readonly file: string | null;
   readonly hint: string | null;
@@ -223,7 +223,7 @@ const notesFor = (
 
   if (file === undefined && rows.every((row) => row.key === "missing")) {
     notes.push(
-      `No key found. Set one in the environment, or put KEY=VALUE lines in ${keys.defaultFile} (chmod 600), or name a file with --env-file.`
+      `No key found. Set one in the environment, or put KEY=VALUE lines in ${keys.defaultFile} (chmod 600), or name a file with --keys-file.`
     );
   }
 
