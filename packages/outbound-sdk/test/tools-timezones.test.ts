@@ -6,7 +6,7 @@
 // worked out here from the epoch, not by the code under test.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 import { clients } from "../src/clients/index.ts";
 import { createOutbound } from "../src/index.ts";
@@ -177,6 +177,30 @@ test("both tools refuse a timezone that is not one", async () => {
     assert.equal(bad.ok, false);
     assert.equal(bad.ok ? "" : bad.error.code, "Invalid");
     assert.match(bad.ok ? "" : bad.error.message, /timezone/u);
+  }
+});
+
+test("a day that has ended in the zone but not in UTC leaves the answer incomplete", async () => {
+  // At noon UTC, UTC+14 is already on the next day, so UTC's today has ended there.
+  mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-01-01T12:00:00.000Z"),
+  });
+
+  try {
+    const result = await succeeded({ Acme: EAST }, "campaign_trend", {
+      from: "2025-12-31",
+      to: "2026-01-01",
+    });
+
+    assert.equal(result.meta.complete, false);
+    assert.equal(result.meta.evidence, "derived");
+    assert.match(
+      result.meta.notes.join("\n"),
+      /2026-01-01 has ended in UTC\+14:00 but not in UTC/u
+    );
+  } finally {
+    mock.timers.reset();
   }
 });
 
