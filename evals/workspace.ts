@@ -116,19 +116,21 @@ const HEYREACH_CAMPAIGNS = ids("heyreach", [
 const instantlyDay = (campaign: string, date: string): Counts => {
   const sent = 40 + pick(campaign, date, "sent", 60);
   const replies = pick(campaign, date, "replies", 6);
+  const clicks = pick(campaign, date, "clicks", 5);
+  const opportunities = pick(campaign, date, "opps", 2);
 
   return {
-    clicks: pick(campaign, date, "clicks", 5),
+    clicks,
     contacted: sent - pick(campaign, date, "repeat", 10),
     new_leads_contacted: Math.floor(sent / 3),
     opened: replies * 4 + pick(campaign, date, "opened", 9),
-    opportunities: pick(campaign, date, "opps", 2),
+    opportunities,
     replies,
     replies_automatic: Math.min(replies, pick(campaign, date, "auto", 2)),
     sent,
-    unique_clicks: pick(campaign, date, "clicks", 3),
+    unique_clicks: Math.min(clicks, pick(campaign, date, "unique-clicks", 3)),
     unique_opened: replies * 3,
-    unique_opportunities: pick(campaign, date, "opps", 2),
+    unique_opportunities: opportunities,
     unique_replies: replies,
     unique_replies_automatic: Math.min(
       replies,
@@ -152,7 +154,12 @@ const heyreachDay = (campaign: string, date: string): Counts => {
     profileViews: 0,
     totalInmailReplies: 0,
     totalInmailStarted: 0,
-    totalMessageReplies: pick(campaign, date, "replies", started / 3),
+    totalMessageReplies: pick(
+      campaign,
+      date,
+      "replies",
+      Math.floor(started / 3)
+    ),
     totalMessageStarted: started,
   };
 };
@@ -195,7 +202,10 @@ const mailboxes = (url: URL): string[] => {
     .flatMap((value) => value.split(","))
     .filter((email) => email !== "");
 
-  return named.length === 0 ? INSTANTLY_MAILBOXES : named;
+  // A mailbox the workspace does not have reports no days.
+  return named.length === 0
+    ? INSTANTLY_MAILBOXES
+    : named.filter((email) => INSTANTLY_MAILBOXES.includes(email));
 };
 
 /** Instantly's mailbox days: every day for each mailbox, an exact share of the workspace. */
@@ -204,7 +214,7 @@ const instantlyMailboxDays = (url: URL): unknown[] =>
     const whole = sum(INSTANTLY_CAMPAIGNS.map((id) => instantlyDay(id, date)));
 
     return mailboxes(url).map((email) => {
-      const part = Math.max(INSTANTLY_MAILBOXES.indexOf(email), 0);
+      const part = INSTANTLY_MAILBOXES.indexOf(email);
 
       return {
         ...Object.fromEntries(

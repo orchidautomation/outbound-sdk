@@ -87,6 +87,8 @@ test("Instantly's campaign days cover every day asked for and add up to the work
   );
 
   for (const [index, day] of workspace.entries()) {
+    assert.ok(Number(day.unique_clicks) <= Number(day.clicks));
+
     for (const metric of ["sent", "replies", "unique_opened"]) {
       assert.equal(
         parts.reduce((total, rows) => total + Number(rows[index]?.[metric]), 0),
@@ -118,6 +120,15 @@ test("Instantly's mailbox days split the workspace exactly, every day for every 
       day.sent
     );
   }
+
+  const unknown = await answer<Row[]>(
+    request(
+      "GET",
+      `${INSTANTLY}/accounts/analytics/daily?${window}&emails=nobody@example.com`
+    )
+  );
+
+  assert.deepEqual(unknown, []);
 });
 
 test("HeyReach's workspace, campaign and by-campaign days agree, and a one-day window is one row", async () => {
@@ -151,6 +162,10 @@ test("HeyReach's workspace, campaign and by-campaign days agree, and a one-day w
     const rows = byCampaign.byDayStats[day] ?? [];
 
     assert.equal(rows.length, 3);
+
+    for (const row of rows) {
+      assert.ok(Number.isInteger(row.totalMessageReplies));
+    }
 
     for (const metric of ["messagesSent", "totalMessageReplies"]) {
       assert.equal(
