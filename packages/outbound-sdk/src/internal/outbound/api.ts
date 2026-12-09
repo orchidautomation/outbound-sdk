@@ -177,6 +177,8 @@ export interface LeadFilters extends TimeRange {
   readonly interest?: "positive" | undefined;
   /** `active`: only the leads still in the sequence (`status` `active`). Needs `leads.byStatus`. Not together with `interest`. */
   readonly status?: "active" | undefined;
+  /** `true`: only the leads that clicked a link (at least one click). Needs `leads.byClick`. Not together with `interest` or `status`. */
+  readonly clicked?: true | undefined;
 }
 
 export interface WebhookFilters {

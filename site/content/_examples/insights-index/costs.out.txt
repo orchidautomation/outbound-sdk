@@ -4,7 +4,7 @@ account_summary: 34, 47, 35
 lead_collisions: 2774, 5292, 3023
 suppression_check: 2899, 5418, 3035
 dropped_replies: 15072, 17598, 12647
-hot_leads: 123, 185, 187
+hot_leads: 123, 237, 187
 thread_context: 20, 20, 20
 personalization_gaps: 29, 35, 30
 segment_signals: 105, 134, 182

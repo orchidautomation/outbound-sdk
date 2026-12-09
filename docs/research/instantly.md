@@ -169,6 +169,8 @@ Custom fields live in **`payload`**: an object with any keys whose values are "s
 
 `filter` values: `FILTER_VAL_CONTACTED`, `FILTER_VAL_NOT_CONTACTED`, `FILTER_VAL_COMPLETED`, `FILTER_VAL_UNSUBSCRIBED`, `FILTER_VAL_ACTIVE`, `FILTER_VAL_BOUNCED`, `FILTER_VAL_SKIPPED`, `FILTER_VAL_RISKY`, `FILTER_VAL_INVALID`, `FILTER_VAL_VALID`, `FILTER_VAL_CATCH_ALL`, `FILTER_VAL_NOT_VERIFIED`, `FILTER_VAL_IN_SUBSEQUENCE`, `FILTER_VAL_OPENED_NO_REPLY`, `FILTER_VAL_COMPLETED_NO_REPLY`, `FILTER_VAL_NO_OPENS`, `FILTER_VAL_REPLIED`, `FILTER_VAL_LINK_CLICKED`, `FILTER_LEAD_INTERESTED`, `FILTER_LEAD_NOT_INTERESTED`, `FILTER_LEAD_MEETING_BOOKED`, `FILTER_LEAD_MEETING_COMPLETED`, `FILTER_LEAD_CLOSED`, `FILTER_LEAD_OUT_OF_OFFICE`, `FILTER_LEAD_WRONG_PERSON`, `FILTER_LEAD_LOST`, `FILTER_LEAD_NO_SHOW`, `FILTER_LEAD_CUSTOM_LABEL_POSITIVE`, `FILTER_LEAD_CUSTOM_LABEL_NEGATIVE`.
 
+Re-read 2026-12-09 for OUT-36 (OpenAPI 2.0.0, `https://api.instantly.ai/openapi/api_v2.json`, `/api/v2/leads/list`): `FILTER_VAL_LINK_CLICKED` is among the `filter` values (`x-enumDescriptions`), described "Filter for leads that clicked a link". `filter` takes one value. The adapter sends it for the `clicked` lead filter (`leads.byClick`) and keeps only the leads whose `email_click_count` is above 0, so a server that counts differently (security scanners, say) still gives an exact answer. Not run against a live workspace: whether the server orders the result by id, and what it counts as a click.
+
 ## 5. Messages (emails sent and received)
 
 | Operation | Endpoint |

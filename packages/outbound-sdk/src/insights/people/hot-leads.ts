@@ -403,6 +403,10 @@ export const hotLeads = defineInsight({
       (!filtered || values.include_engagement_only
         ? price.list("leads.list", values.max_leads)
         : 0) +
+      // Skipped after a lead walk that saw every lead, so it may cost nothing.
+      (capabilities["leads.byClick"] === true
+        ? price.upTo(1) * price.list("leads.list", values.max_leads)
+        : 0) +
       (values.campaign === null
         ? 0
         : price.upTo(1) * price.one("campaigns.get")) +

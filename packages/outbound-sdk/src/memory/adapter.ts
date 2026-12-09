@@ -61,6 +61,7 @@ const FULL_CAPABILITIES: CapabilityDeclaration = {
   "campaigns.settings": true,
   "campaigns.status": "server",
   "leads.byCampaign": true,
+  "leads.byClick": true,
   "leads.byDomain": true,
   "leads.byStatus": true,
   "leads.engagement": true,
@@ -186,7 +187,8 @@ const selectedLeads = (store: Store, query: LeadQuery): Lead[] =>
       (lead) =>
         (query.status === undefined || lead.status === query.status) &&
         (query.interest === undefined ||
-          lead.interestCategory === query.interest)
+          lead.interestCategory === query.interest) &&
+        (query.clicked === undefined || (lead.engagement?.clicks ?? 0) > 0)
     );
 
 type Getters = Pick<
