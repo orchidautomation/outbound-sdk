@@ -182,6 +182,24 @@ test("tools/list stays under its byte ceiling, every tool short, with a scope an
   assert.doesNotMatch(instructions, /old name|still answer/u);
 });
 
+test("segment_signals is a tool only where redact leaves custom fields readable, and the catalog stays within 25 tools", async () => {
+  // The default redacts custom fields, which segment_signals groups by, so the ceiling above holds without it.
+  const redacted = await serve(both(), [initialize(), LIST]);
+
+  assert.equal(
+    redacted.at(1).result.tools.some((tool) => tool.name === "segment_signals"),
+    false
+  );
+
+  const open = await serve(both(), [initialize(), LIST], ["--no-redact"]);
+  const { tools } = open.at(1).result;
+  const listed = tools.find((tool) => tool.name === "segment_signals");
+
+  assert.ok(listed, "segment_signals is listed with --no-redact");
+  assert.ok(listed.description.length <= DESCRIPTION_CEILING);
+  assert.ok(tools.length <= 25, `${tools.length} tools`);
+});
+
 test("the size check fails a list over the ceiling", () => {
   const over = "x".repeat(TOOLS_LIST_CEILING + 1);
 

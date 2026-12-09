@@ -1,0 +1,231 @@
+{
+  "data": {
+    "campaign": "mailtool:acme:segments",
+    "domains": {
+      "groups": [
+        {
+          "base": 6,
+          "basis": "contacted",
+          "evidence": "derived",
+          "leads": 6,
+          "leftCompany": 0,
+          "positive": 1,
+          "positiveRate": {
+            "count": 1,
+            "high": 0.5635,
+            "low": 0.0301,
+            "of": 6,
+            "rate": 0.1667
+          },
+          "replied": 2,
+          "replyRate": {
+            "count": 2,
+            "high": 0.7,
+            "low": 0.0968,
+            "of": 6,
+            "rate": 0.3333
+          },
+          "status": "ok",
+          "value": "northwind.example.com",
+          "wrongPerson": 1
+        },
+        {
+          "base": 4,
+          "basis": "contacted",
+          "evidence": "derived",
+          "leads": 4,
+          "leftCompany": 1,
+          "positive": 0,
+          "positiveRate": {
+            "count": 0,
+            "high": 0.4899,
+            "low": 0,
+            "of": 4,
+            "rate": 0
+          },
+          "replied": 1,
+          "replyRate": {
+            "count": 1,
+            "high": 0.6994,
+            "low": 0.0456,
+            "of": 4,
+            "rate": 0.25
+          },
+          "status": "ok",
+          "value": "acme.example.com",
+          "wrongPerson": 0
+        }
+      ],
+      "groupsTotal": 2,
+      "insufficient": 0,
+      "ungrouped": 0
+    },
+    "fields": [
+      {
+        "coverage": {
+          "count": 8,
+          "of": 10,
+          "rate": 0.8
+        },
+        "key": "industry",
+        "groups": [
+          {
+            "base": 5,
+            "basis": "contacted",
+            "evidence": "derived",
+            "leads": 5,
+            "leftCompany": 0,
+            "positive": 1,
+            "positiveRate": {
+              "count": 1,
+              "high": 0.6245,
+              "low": 0.0362,
+              "of": 5,
+              "rate": 0.2
+            },
+            "replied": 2,
+            "replyRate": {
+              "count": 2,
+              "high": 0.7693,
+              "low": 0.1176,
+              "of": 5,
+              "rate": 0.4
+            },
+            "status": "ok",
+            "value": "SaaS",
+            "wrongPerson": 1
+          },
+          {
+            "base": 3,
+            "basis": "contacted",
+            "evidence": "derived",
+            "leads": 3,
+            "leftCompany": 1,
+            "positive": 0,
+            "positiveRate": {
+              "count": 0,
+              "high": 0.5615,
+              "low": 0,
+              "of": 3,
+              "rate": 0
+            },
+            "replied": 1,
+            "replyRate": {
+              "count": 1,
+              "high": 0.7923,
+              "low": 0.0615,
+              "of": 3,
+              "rate": 0.3333
+            },
+            "status": "ok",
+            "value": "Retail",
+            "wrongPerson": 0
+          }
+        ],
+        "groupsTotal": 2,
+        "insufficient": 0,
+        "ungrouped": 2
+      }
+    ],
+    "lists": {
+      "groups": [
+        {
+          "base": 6,
+          "basis": "contacted",
+          "evidence": "derived",
+          "leads": 6,
+          "leftCompany": 0,
+          "positive": 1,
+          "positiveRate": {
+            "count": 1,
+            "high": 0.5635,
+            "low": 0.0301,
+            "of": 6,
+            "rate": 0.1667
+          },
+          "replied": 2,
+          "replyRate": {
+            "count": 2,
+            "high": 0.7,
+            "low": 0.0968,
+            "of": 6,
+            "rate": 0.3333
+          },
+          "status": "ok",
+          "value": "mailtool:acme:founders",
+          "wrongPerson": 1,
+          "name": "Founders"
+        },
+        {
+          "base": 4,
+          "basis": "contacted",
+          "evidence": "derived",
+          "leads": 4,
+          "leftCompany": 1,
+          "positive": 0,
+          "positiveRate": {
+            "count": 0,
+            "high": 0.4899,
+            "low": 0,
+            "of": 4,
+            "rate": 0
+          },
+          "replied": 1,
+          "replyRate": {
+            "count": 1,
+            "high": 0.6994,
+            "low": 0.0456,
+            "of": 4,
+            "rate": 0.25
+          },
+          "status": "ok",
+          "value": "mailtool:acme:agencies",
+          "wrongPerson": 0,
+          "name": "Agencies"
+        }
+      ],
+      "groupsTotal": 2,
+      "insufficient": 0,
+      "ungrouped": 0
+    },
+    "maxValues": 5,
+    "minCoverage": 0.3,
+    "minGroupSize": 3,
+    "skippedFields": [
+      {
+        "coverage": 1,
+        "distinctValues": 10,
+        "key": "opener",
+        "leadsWithValue": 10,
+        "reason": "too_many_values"
+      },
+      {
+        "coverage": 0.2,
+        "distinctValues": 2,
+        "key": "seats",
+        "leadsWithValue": 2,
+        "reason": "sparse"
+      }
+    ],
+    "totals": {
+      "autoOnly": 1,
+      "leadsRead": 10,
+      "leftCompany": 1,
+      "moreLeadsExist": false,
+      "positive": 1,
+      "repliesRead": 2,
+      "replied": 3,
+      "wrongPerson": 1
+    }
+  },
+  "insight": "segment_signals",
+  "meta": {
+    "complete": true,
+    "evidence": "exact",
+    "notes": [],
+    "requests": 0,
+    "stale": false,
+    "computedAt": "2026-11-14T12:00:00.000Z",
+    "provider": "mailtool"
+  }
+}

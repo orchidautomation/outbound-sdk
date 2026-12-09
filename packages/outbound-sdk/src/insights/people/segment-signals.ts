@@ -251,7 +251,7 @@ const domainGroups = (
 
 export const segmentSignals = defineInsight({
   description:
-    "Which kinds of leads in one campaign reply. Groups the campaign's leads by the value of each usable custom field, by the list they came from and by company domain. Each group has its leads, the people who replied (an automatic reply is not a person replying), positive replies, wrong-person and left-company outcomes, and reply and positive rates with a 95% interval, or insufficient with counts and no rates when too small. Custom fields that are objects or arrays, set on few leads or unique per lead are listed as skipped with the reason. Costs one request per page of leads and of replies, and one for the lists.",
+    "Which kinds of leads in one campaign reply. Groups its leads by each usable custom field's values, by list and by company domain. Each group has leads, people who replied (automatic replies not counted), positive replies, wrong-person and left-company counts, and reply and positive rates with a 95% interval; a group under min_group_size is insufficient, with counts and no rates. Fields holding objects or arrays, set on few leads or unique per lead are skipped with the reason. Costs one request per page of leads and replies, plus one for lists.",
   inputSchema: input,
   key: "segmentSignals",
   // A masked custom value cannot be grouped on; a hash still tells values apart.

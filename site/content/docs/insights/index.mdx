@@ -1,6 +1,6 @@
 ---
 title: Insights
-description: The 29 computed answers in outbound-sdk/insights, what every answer carries, how inputs and capabilities are checked, and how to run one by name, as an agent tool, from the command line, or define your own.
+description: The 30 computed answers in outbound-sdk/insights, what every answer carries, how inputs and capabilities are checked, and how to run one by name, as an agent tool, from the command line, or define your own.
 sidebar:
   label: Overview
 related:
@@ -84,7 +84,7 @@ Every read an insight makes has a cap you can set. The defaults keep one call to
 | `max_campaigns` | 150 | `channelMix` |
 | `max_leads` | 500 | `personalizationGaps` |
 | `max_leads` | 1,000 | `accountSummary` |
-| `max_leads` | 2,000 | `hotLeads`, `pipelineForecast`, `campaignDiagnosis` |
+| `max_leads` | 2,000 | `hotLeads`, `pipelineForecast`, `campaignDiagnosis`, `segmentSignals` |
 | `max_leads_per_campaign` | 500 | `clientReport` |
 | `max_leads_per_campaign` | 1,000 | `leadCollisions`, `suppressionCheck` |
 | `max_block_entries` | 10,000 | `suppressionCheck` |
@@ -275,6 +275,7 @@ The tool and CLI name of each is the same words in snake case: `personSummary` i
 | `hotLeads` | Who to call first, scored from interest, replies, clicks, opens and recency | `leads.byInterest`, or else `leads.list` (`leads.byCampaign` with a campaign given) |
 | `threadContext` | The conversations behind given leads or threads: who wrote last, the meeting the vendor records, and a rule-based follow-up assessment | `messages.list`, with `leads.timeline` for leads and `messages.byThread` for threads |
 | `personalizationGaps` | Leads that will get broken copy because a merge variable has no value | `sequence`, `leads.byCampaign` |
+| `segmentSignals` | Which kinds of leads in one campaign reply, by custom-field value, list and company domain | `leads.byCampaign` |
 
 ### Copy and sequence
 
@@ -409,7 +410,7 @@ The arithmetic is exported from `outbound-sdk/insights` as plain functions:
 | `round(value)` | Four decimal places. `null` stays `null` |
 | `tally(values)` | How often each value occurs, as a `Map` in first-seen order |
 
-`defineInsight` does not add your insight to `outbound.insights`, `listInsights` or `insightTools`. Those hold the built-in 29.
+`defineInsight` does not add your insight to `outbound.insights`, `listInsights` or `insightTools`. Those hold the built-in 30.
 
 ## Things to know
 

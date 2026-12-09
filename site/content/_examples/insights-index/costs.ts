@@ -21,6 +21,7 @@ const REQUIRED = new Map<string, Json>([
   ["person_summary", { person: "person1@example.com" }],
   ["personalization_gaps", { campaign: "cmp_founders" }],
   ["pipeline_forecast", { campaign: "cmp_founders" }],
+  ["segment_signals", { campaign: "cmp_founders" }],
   ["step_funnel", { campaign: "cmp_founders" }],
   ["variant_test", { campaign: "cmp_founders" }],
 ]);

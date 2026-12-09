@@ -160,7 +160,7 @@ const describeLeftOut = (
     ? " (vendor_read returns unmasked vendor payloads)"
     : "";
 
-  return `${elsewhere} Left out while redact is on: ${names.join(", ")}. They match people by email or LinkedIn profile, which redact masks${native}. Start the server with --no-redact to offer them; personal fields are then not masked.`;
+  return `${elsewhere} Left out while redact is on: ${names.join(", ")}. They match people or group leads by email, LinkedIn profile or custom field, which redact masks${native}. Start the server with --no-redact to offer them; personal fields are then not masked.`;
 };
 
 interface WithRequestBudget {
