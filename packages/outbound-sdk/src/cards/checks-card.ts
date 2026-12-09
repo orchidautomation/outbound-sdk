@@ -49,7 +49,7 @@ interface Drawn {
 }
 
 const sectionOf = (
-  { key, tool }: CheckCard,
+  { tool }: CheckCard,
   data: Json | undefined,
   options: CardOptions
 ): Drawn => {
@@ -86,7 +86,7 @@ const sectionOf = (
         : content.title,
       type: "Section",
     },
-    notes: (content.notes ?? []).map((each) => `${key}: ${each}`),
+    notes: content.notes ?? [],
   };
 };
 
