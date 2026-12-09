@@ -158,6 +158,49 @@ test("a secret path with one letter percent-encoded sends nothing, on every vend
   }
 });
 
+test("a control character cannot split a percent-escape or a separator escape, on every vendor", async () => {
+  // `new URL()` deletes tab, carriage return and line feed, so these are sent
+  // as `%73` and `%2f`: the guard must judge them as typed, not as sent.
+  const cases: [string, () => Adapter<NativeCatalog>, string[]][] = [
+    ["smartlead", () => smartlead({ apiKey: KEY }), ["/client/api-key%7\t3"]],
+    [
+      "heyreach",
+      () => heyreach({ apiKey: KEY }),
+      ["/webhooks/GetWebhookB%7\r9Id?includeCustomHeaders=true"],
+    ],
+    ["instantly", () => instantly({ apiKey: KEY }), ["/api-key%7\n3"]],
+    ["emailbison", () => emailbison({ apiKey: KEY }), ["/api/workspace%7\t3"]],
+  ];
+
+  for (const [name, make, paths] of cases) {
+    // A separator escape split the same way, on every vendor.
+    paths.push("/x%2\tf", "/x%2\r\nf", "/x\u0000/y", "/x\u007f/y");
+
+    for (const allowWrites of [false, true]) {
+      const { outbound, requests } = client(make(), allowWrites);
+
+      for (const path of paths) {
+        // oxlint-disable-next-line no-await-in-loop -- one path at a time keeps the failure readable.
+        const result = await code(() => outbound.raw.get(path));
+
+        assert.equal(result, "Invalid", `${name} ${JSON.stringify(path)}`);
+      }
+
+      assert.equal(requests.length, 0, `${name}: nothing was sent`);
+    }
+  }
+});
+
+test("a control character in the query string of a raw path is refused too", async () => {
+  const { outbound, requests } = client(instantly({ apiKey: KEY }));
+
+  assert.equal(
+    await code(() => outbound.raw.get("/campaigns?search=a\tb")),
+    "Invalid"
+  );
+  assert.equal(requests.length, 0);
+});
+
 test("a percent-encoded value in the query string is still sent", async () => {
   const { outbound, requests } = client(instantly({ apiKey: KEY }));
 
