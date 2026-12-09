@@ -93,6 +93,18 @@ export const stoppedTools = (
   );
 
 /**
+ * Whether a request cap stopped a section before its first campaign: its own
+ * read came back at 0 of N, or the periods read 0 of the campaigns listed and
+ * left it nothing to read. A section the adapter cannot serve keeps its own
+ * reason.
+ */
+export const unreached = (
+  served: boolean,
+  phase: { readonly read: number; readonly of: number },
+  periodsCut: boolean
+): boolean => served && (periodsCut || (phase.of > 0 && phase.read === 0));
+
+/**
  * One note when a request cap stopped the report: the first phase that came
  * back short, and the campaigns whose stats it left out of the totals.
  */

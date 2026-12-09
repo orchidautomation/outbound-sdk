@@ -253,6 +253,42 @@ test("a section the cap never reached is null, not empty", async () => {
   );
 });
 
+test("a cap that stops the periods at 0 campaigns read leaves the later sections null", async () => {
+  const top = await costOf(ALL);
+  let empty = 0;
+
+  for (let cap = 1; cap < top; cap += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one instance each
+    const { outcome } = await report(ALL, { cap });
+    const answer = answerOf(outcome);
+
+    if (
+      answer !== null &&
+      answer.data.campaigns === 0 &&
+      answer.data.campaignsRead > 0
+    ) {
+      empty += 1;
+
+      const { data } = answer;
+
+      assert.equal(data.runningOutOfLeads, null, `cap ${cap} runway`);
+      assert.equal(data.stalled, null, `cap ${cap} stalled`);
+      assert.equal(data.manySkippedLeads, null, `cap ${cap} skipped`);
+      assert.ok(
+        data.leftOut.some((entry) =>
+          /running out of leads: not read/iu.test(entry)
+        ) &&
+          data.leftOut.some((entry) =>
+            /many skipped leads: not read/iu.test(entry)
+          ),
+        `cap ${cap}: ${data.leftOut.join("\n")}`
+      );
+    }
+  }
+
+  assert.ok(empty > 0, "some cap stops the periods before any campaign");
+});
+
 test("toolsLeftOut keeps a tool whose totals a cap stopped", async () => {
   const top = await costOf(["completed"]);
   let stopped = 0;

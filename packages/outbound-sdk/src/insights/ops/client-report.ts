@@ -19,6 +19,7 @@ import {
   leftOutOf,
   readAnomalies,
   stoppedTools,
+  unreached,
 } from "./client-report-cap.ts";
 import type { AnomaliesRead } from "./client-report-cap.ts";
 import { readRunways, runwayActions } from "./client-runway.ts";
@@ -438,8 +439,9 @@ export const clientReport = defineInsight({
     );
 
     // A section a request cap stopped before its first campaign is not read: `null`, never an empty list that reads as none.
-    const runwaysStopped = runways.of > 0 && runways.read === 0;
-    const skippedStopped = skipped.of > 0 && skipped.read === 0;
+    const cut = listed.items.length > 0 && periods.campaigns.length === 0;
+    const runwaysStopped = unreached(runways.runways !== null, runways, cut);
+    const skippedStopped = unreached(skipped.skipped !== null, skipped, cut);
 
     const sections: Sections = {
       anomalies: unusual.anomalies,
