@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { createOutbound } from "../../src/index.ts";
+import { insights } from "../../src/insights/index.ts";
+import { memory } from "../../src/memory/index.ts";
 import type { MemoryData } from "../../src/memory/index.ts";
 import { single } from "./helpers.ts";
 import { ref, refused } from "./senders-helpers.ts";
@@ -98,6 +101,43 @@ test("sender_campaigns stops at max_campaigns and says so", async () => {
   assert.equal(result.data.totals.campaigns, 2);
   assert.equal(result.meta.complete, false);
   assert.ok(result.meta.notes.some((note) => note.includes("max_campaigns")));
+});
+
+test("sender_campaigns reads a campaign the settings listing left out on its own", async () => {
+  const adapter = memory({ data: DATA, workspaceId: "agency" });
+  const { listCampaignSettings } = adapter;
+
+  const outbound = createOutbound({
+    adapter: {
+      ...adapter,
+      // A listing that leaves out "Running".
+      listCampaignSettings: async (query, ctx) => {
+        assert.ok(listCampaignSettings);
+        const page = await listCampaignSettings(query, ctx);
+
+        return {
+          ...page,
+          items: page.items.filter((each) => each.campaignRef !== ref("c1")),
+        };
+      },
+    },
+    plugins: [insights()],
+  });
+
+  const result = await outbound.insights.senderCampaigns({});
+
+  assert.deepEqual(
+    result.data.senders[0]?.campaigns.map((each) => [
+      each.campaignName,
+      each.via,
+    ]),
+    [
+      ["Running", "sender"],
+      ["On hold", "sender"],
+    ]
+  );
+  assert.equal(result.data.campaigns[0]?.selection, "senders");
+  assert.equal(result.meta.complete, true);
 });
 
 test("sender_campaigns maps from each campaign's senders when the provider reports no selection", async () => {
