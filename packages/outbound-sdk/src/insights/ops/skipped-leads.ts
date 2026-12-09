@@ -105,18 +105,27 @@ export interface SkippedLeads extends CampaignLabel {
   readonly share: number;
 }
 
+/** The campaigns with many skipped leads, and how many campaigns were checked. */
+export interface ManySkippedRead {
+  /** `null` when the instance cannot count skipped leads. */
+  readonly skipped: SkippedLeads[] | null;
+  /** Campaigns whose progress was read. */
+  readonly read: number;
+  /** Campaigns to read. A request cap can stop the run short of it. */
+  readonly of: number;
+}
+
 /**
  * The campaigns among `campaigns` with many skipped leads, highest share
- * first, at one progress read each. `null` when the instance cannot count
- * skipped leads.
+ * first, at one progress read each.
  */
 export const readManySkipped = async (
   context: InsightContext,
   campaigns: readonly Campaign[],
   limits: SkippedLimits
-): Promise<SkippedLeads[] | null> => {
+): Promise<ManySkippedRead> => {
   if (!canCountSkipped(context)) {
-    return null;
+    return { of: 0, read: 0, skipped: null };
   }
 
   const counted = await context.each(
@@ -156,7 +165,7 @@ export const readManySkipped = async (
     );
   }
 
-  return counted
+  const many = counted
     .flatMap(({ campaign, progress }) => {
       if (progress === null) {
         return [];
@@ -171,4 +180,6 @@ export const readManySkipped = async (
         : [{ ...labelOf(campaign), leads, share, skipped }];
     })
     .toSorted((left, right) => right.share - left.share);
+
+  return { of: campaigns.length, read: counted.length, skipped: many };
 };
