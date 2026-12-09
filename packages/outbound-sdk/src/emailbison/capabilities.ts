@@ -147,6 +147,9 @@ export const fields: FieldDeclaration = {
     leads: false,
     // No meetings count in the vendor's analytics.
     meetingsBooked: false,
+    // No stats or campaign field counts leads not started; total_leads less
+    // total_leads_contacted is undocumented and unchecked without a key.
+    notStarted: false,
     opportunities: false,
     opportunityValue: false,
     repliedAutoTotal: false,

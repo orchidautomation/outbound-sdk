@@ -94,3 +94,15 @@ test("instantly: daily rows leave leads, completed leads and opportunities null"
     opportunityValue: null,
   });
 });
+
+test("instantly: notStarted stays null even where leads_count and contacted_count would subtract", async () => {
+  // leads_count less contacted_count is negative here: contacted_count counts
+  // lead-step contacts and leads removed after starting stay in it. A guess
+  // from it would be wrong, so no count is read.
+  const { outbound, settle } = harness(suite, () => Response.json([LIVE]));
+
+  const { rows } = await settle(outbound.stats({ scope: "campaign" }));
+
+  assert.ok(rows.length > 0);
+  assert.ok(rows.every((row) => row.notStarted === null));
+});

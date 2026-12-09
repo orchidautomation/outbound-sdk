@@ -156,6 +156,9 @@ export const fields: FieldDeclaration = {
     leads: false,
     // No meetings count in the vendor's analytics.
     meetingsBooked: false,
+    // A campaign total only, from the campaign record's progressStats, not
+    // from the stats endpoints.
+    notStarted: "derived",
     opened: false,
     openedTotal: false,
     opportunities: false,
@@ -259,7 +262,10 @@ export const costs = {
   // A campaign's senders cost one more request, once, to read the campaign.
   "senders.list": { pageSize: PAGE_SIZE, perPage: 1, perWalk: 1 },
   "sequence.get": { perPage: 1 },
-  stats: { perPage: 1 },
+  // A campaign's total reads its campaign record for notStarted, one more
+  // request; every campaign's totals read the campaign list, one more per
+  // 100 campaigns. A daily read makes no extra request.
+  stats: { perPage: 1, perPageAtMost: 2 },
   "webhooks.list": { pageSize: PAGE_SIZE, perPage: 1 },
 } satisfies Record<string, OperationCost>;
 
@@ -294,6 +300,7 @@ export const caveats: readonly string[] = [
   "The step after a MESSAGE or INMAIL has no branch: a reply ends the sequence, so every later step already means the lead has not replied. A step's delayDays includes the wait of any CHECK_ node between it and its parent.",
   "Sequence variants come from payload.messages (or messageVersions), which the docs describe as A/B variants for MESSAGE nodes only; INMAIL and LIKE_POST payloads are not documented.",
   "Stats: replied is totalMessageReplies plus totalInmailReplies. contacted is uniqueLeadsContacted and positive is autoTaggedInterested; the live API returns both but the API reference lists neither, so they are null when absent. totalMessageStarted and totalInmailStarted are not defined in the docs and are not read.",
+  "notStarted is progressStats.totalUsersPending from the campaign record (GET /campaign/GetById, or POST /campaign/GetAll for every campaign's totals), not from the stats endpoints: a campaign total costs one more request, every campaign's totals one more per 100 campaigns, a daily read none. If that read fails the counts still return, notStarted is null and a note says why. The docs say pending leads can be inserted later, so the count can lag the lead list. Read from the documentation on 2026-12-09 only, not checked against a live workspace.",
   "Daily stats are keyed by UTC midnight; the docs do not say which timezone buckets a day or whether endDate is inclusive. A day's contacted is null: HeyReach reports uniqueLeadsContacted as 0 on every day and counts it only over the whole range (the 2026-11-16 stress test saw 0 on each of three days and 35 for the three together), so read the range's total instead of adding days. Stats take from and to, from alone (read up to the end of today, UTC, with a note) or neither; to alone is refused.",
   "Messages and replies are read from conversations. Checked against one live workspace on 2026-11-14: sender is ME or CORRESPONDENT, and each of 257 conversations carried its whole thread (longest read: 40 messages). Whether a longer thread is cut short is not known.",
   "Conversations are listed with GetConversationsV3, which pages by cursor and bounds a conversation by the time of its newest message. A since filter is sent as that lower bound and the older messages inside each conversation are then dropped, so a page can hold fewer messages than its conversations do. An until filter cannot be sent, because a conversation that continued past it still holds earlier messages; it is applied after fetching. A page marker saved from before the move to V3 (a number) is not valid and starts from the first page.",

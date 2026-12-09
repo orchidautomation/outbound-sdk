@@ -369,3 +369,11 @@ Fetched 2026-12-08: https://api.instantly.ai/openapi/api_v2.json (the spec the r
 - `limit` is 1 to 100 on all of them but two: `auditLogs` allows up to 1000, and `senderCampaigns` documents no maximum. The walk asks for 100 on every read.
 - `tagsOfResources` is a `POST` with `limit` and `starting_after` in the JSON body.
 - `deliverabilityAgentState` and `deliverabilityAgentStateById` take `starting_after` but answer one object (`agent`, `current_activity`, `schedule`, `run_summary`, `activity_feed`). Only the nested `activity_feed` is paged, with a nullable `next_starting_after`. They declare no `paging`, so `--all` refuses them.
+
+## Leads not yet started (2026-12-09, OUT-201)
+
+Fetched 2026-12-09 from the public OpenAPI spec, with no credentials and no API calls: <https://api.instantly.ai/openapi/api_v2.json>.
+
+- No analytics endpoint has a not-started count. `leads_count` is "The total number of leads" and `contacted_count` is "Number of leads for whom the sequence has started". `POST /leads/list` returns no total, so a `FILTER_VAL_NOT_CONTACTED` count cannot be read from it.
+- `leads_count - contacted_count` is not used. `contacted_count` was seen live counting lead-step contacts (1,404 against 383 leads, above) and leads removed after starting stay in it, so the difference can be negative or wrong.
+- Adapter: `notStarted` is always `null`, and `fields.metricRow.notStarted` is `false`.

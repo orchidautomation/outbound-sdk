@@ -382,3 +382,11 @@ HeyReach publishes no API changelog. Inferred from differences between the two d
 ## Step stats by day (2026-11-23, for OUT-216)
 
 Fetched 2026-11-23: https://docs.heyreach.io/openapi.json. The stats endpoints are still by workspace, campaign, account and day; none is by step. `stats.byStep` and `stats.byStepDay` are `false`.
+
+## Leads not yet started (2026-12-09, OUT-201)
+
+Fetched 2026-12-09 from the public OpenAPI spec, with no credentials and no API calls: <https://docs.heyreach.io/openapi.json>.
+
+- `progressStats.totalUsersPending` is on `GET /campaign/GetById` (integer) and on the items of `POST /campaign/GetAll`, where the spec types it as a **string**. It has no description. Neither `GetOverallStats` nor `GetOverallStatsByCampaign` carries it.
+- `GetLeadsFromCampaign` describes Pending leads as about to start executing actions, and says the system may insert more Pending leads from the lead list later, so the count can lag the list.
+- Adapter: a campaign's total row reads it from the campaign record, through the same mapping as `campaigns.progress` (`toCampaignProgress`), graded `derived`. One campaign's total costs one more request (`GetById`); every campaign's totals walk `GetAll` (one more request per 100 campaigns); a daily read makes none. If that read fails the counts still return, `notStarted` is `null` and a note says why. Not checked against a live workspace.

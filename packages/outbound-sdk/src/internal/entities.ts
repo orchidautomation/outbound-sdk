@@ -450,6 +450,14 @@ export const metricRowSchema = z.object({
    */
   meetingsBooked: count.optional(),
   /**
+   * Leads in the campaign whose sequence has not started: no step sent yet.
+   * A count of now, whatever the row's range, like `leads`. Only on a
+   * campaign's total row; `null` on daily, step, sender and workspace rows,
+   * and where the vendor does not report it (`fields.metricRow.notStarted`
+   * is `false`). Optional, like `completed`.
+   */
+  notStarted: count.optional(),
+  /**
    * Unique opens. `null` when a campaign behind the row had open tracking
    * off and recorded no opens, including when tracking is `mixed`.
    */

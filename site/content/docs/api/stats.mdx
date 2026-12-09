@@ -104,12 +104,21 @@ Every count on a `MetricRow` is a non-negative number, or `null` when the vendor
 | `leads` | Leads in the campaign now, whatever their progress. Optional. |
 | `completed` | Leads who reached the end of the sequence. Optional. |
 | `meetingsBooked` | Meetings booked: leads the vendor moved to its meeting-booked status in the range. Never opportunities or positive replies. Optional. |
+| `notStarted` | Leads whose sequence has not started: no step sent yet. A count of now, whatever the row's dates, and only on a campaign's total row. Optional. |
 | `opportunities` | Opportunities the vendor counts for the leads. Optional. |
 | `opportunityValue` | What those opportunities are worth, in the vendor workspace's own currency. Optional. |
 
 `replied` counts people and `repliedTotal` counts messages, the way `opened` and `openedTotal` do. Instantly's dashboard shows "Unique replies", which is `replied`, and "Replies", which is `repliedTotal` plus `repliedAutoTotal`. A [`Reply`](/docs/api/records#reply) record is one message, so a list of replies can be longer than `replied`. Today only Instantly fills `repliedTotal` and `repliedAutoTotal`; every other adapter sets them to `null`.
 
-`leads`, `completed`, `meetingsBooked`, `opportunities` and `opportunityValue` are optional: a row may leave them out, and the adapters in this package set them to `null` where the vendor does not report them. Today only Instantly fills them, on campaign and workspace totals; `leads` is only on the rows of `stats({ scope: "campaign" })`, and `meetingsBooked` only on one campaign's total and the workspace total, which Instantly reads from its analytics overview. `outbound.fields.metricRow.meetingsBooked` is `false` on a tool that records no meetings, so a `null` there means the tool has none to give, not that nobody booked one. `contacted` can be a little over `leads`, because a lead removed after its sequence started is still counted as contacted.
+`leads`, `completed`, `meetingsBooked`, `notStarted`, `opportunities` and `opportunityValue` are optional: a row may leave them out, and the adapters in this package set them to `null` where the vendor does not report them. Today Instantly fills all but `notStarted`, on campaign and workspace totals; `leads` is only on the rows of `stats({ scope: "campaign" })`, and `meetingsBooked` only on one campaign's total and the workspace total, which Instantly reads from its analytics overview. `outbound.fields.metricRow.meetingsBooked` is `false` on a tool that records no meetings, so a `null` there means the tool has none to give, not that nobody booked one. `notStarted` is filled by Smartlead (from the campaign analytics it already reads) and HeyReach (from the campaign record, which costs one more request on a campaign's total, and one per 100 campaigns for every campaign's totals); Instantly and EmailBison document no such count, so it is `null` there and `outbound.fields.metricRow.notStarted` is `false`. It is `null` on daily, step, sender and workspace rows, and on a dated Smartlead total, because it is a snapshot that adding up days would multiply. `contacted` can be a little over `leads`, because a lead removed after its sequence started is still counted as contacted.
+
+<include meta='title="not-started.ts"'>
+  ../../_examples/api-stats/not-started.ts
+</include>
+
+<include lang="text" meta='title="Output"'>
+  ../../_examples/api-stats/not-started.out.txt
+</include>
 
 The other fields say what the row is:
 

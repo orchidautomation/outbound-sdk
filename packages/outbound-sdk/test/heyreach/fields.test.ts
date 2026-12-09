@@ -197,11 +197,13 @@ test("heyreach: replies can be filtered by the category their lead's auto-tag me
   assert.deepEqual(negative.items, []);
 });
 
-test("heyreach: every campaign's totals come from one request, a row each", async () => {
+test("heyreach: every campaign's totals come from one stats request, a row each", async () => {
   const { outbound, requests, settle } = harness(suite);
   const stats = await settle(outbound.stats({ scope: "campaign" }));
 
-  assert.equal(requests.length, 1);
+  // The counts are one request; notStarted then walks the campaign list,
+  // which the fixtures hold in two pages.
+  assert.equal(requests.length, 3);
   assert.equal(
     new URL(requests[0]?.url ?? "").pathname,
     "/api/public/stats/GetOverallStatsByCampaign"

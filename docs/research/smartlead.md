@@ -375,3 +375,11 @@ Fetched 2026-11-23: https://api.smartlead.ai/llms-full.txt (the pages it carries
 
 - **Steps.** `GET /campaigns/{campaign_id}/sequence-analytics` takes `start_date`, `end_date` and `time_zone` ("used to bucket the dates") and returns one entry per step with `total_stats` and a per-variant breakdown: totals over the window, no days. `GET /analytics/campaign/follow-up-reply-rate` returns one rate. No read gives a step's counts by day, so `stats.byStepDay` is `false`.
 - **Every campaign by day.** `GET /analytics/day-wise-overall-stats` takes comma-separated `campaign_ids` and `client_ids`, but its documented response is `data.day_wise_stats[]` of `{ date, sent, opened, replied, bounced }` with no campaign id: the campaigns are added together. `GET /analytics/campaign/overall-stats` has a row per campaign (`campaign_wise_performance`) but for the whole window. No read keeps campaigns apart day by day, so daily stats for every campaign cost one request per campaign, and `stats.allCampaigns` stays `partial` (it grades the counts of the per-campaign totals, not days). A read of `campaign/overall-stats` per day would cost one request a day for every campaign, with that endpoint's fewer counts; the adapter does not do that.
+
+## Leads not yet started (2026-12-09, OUT-201)
+
+Fetched 2026-12-09 from the public OpenAPI spec, with no credentials and no API calls: <https://api.smartlead.ai/api-reference/openapi.json> (it is the real spec now; the 2026-11-14 fetch above saw a sample spec).
+
+- `GET /campaigns/{campaign_id}/analytics` returns `campaign_lead_stats.notStarted` (integer, example 200, no description), beside `total`, `inprogress`, `completed`, `blocked`, `paused` and `stopped`. The endpoint takes no dates, so the value is a snapshot of now.
+- The field is not in `analytics-by-date`, `top-level-analytics-by-date` or `/analytics/campaign/overall-stats`.
+- Adapter: `lifetimeRow` reads it into `MetricRow.notStarted` (`exact`) on a campaign's lifetime total only. No extra request. Not checked against a live workspace.

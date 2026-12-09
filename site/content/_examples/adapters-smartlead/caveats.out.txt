@@ -36,6 +36,8 @@
 
 - Daily rows have sent, total opens and replies, plus positive replies from a second request (GET /analytics/day-wise-positive-reply-stats); the daily endpoint always reports 0 bounces, so bounced is null.
 
+- notStarted is campaign_lead_stats.notStarted from GET /campaigns/{id}/analytics: a count of now, only on a campaign's total with no dates. Dated totals, every campaign's totals, daily, step, mailbox and workspace rows have it null. The field has no description in the API reference; read from the documentation on 2026-12-09 only, not checked against a live workspace.
+
 - Step statistics do not say whether opens and clicks are unique (mapped to openedTotal and clickedTotal). A step with variants has a row per variant and no total.
 
 - A sender is disconnected when is_smtp_success or is_imap_success is false, active when both are true, else unknown. warmup_reputation may be a number or a string such as 95%.

@@ -171,6 +171,10 @@ export const fields: FieldDeclaration = {
     contentHash: false,
     delivered: false,
     inmailsSent: false,
+    // No analytics endpoint counts leads not started. leads_count less
+    // contacted_count is not it: contacted_count has been seen counting
+    // lead-step contacts, and leads removed after starting stay in it.
+    notStarted: false,
   },
   // A test has a creation time and a next run, and no start or end date.
   placementTest: { endsAt: false, startsAt: false },

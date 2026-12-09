@@ -512,7 +512,12 @@ test("heyreach: campaign and sender stats filter the same endpoint by one id", a
     accountIds: [],
     campaignIds: [274_079],
   });
-  assert.deepEqual(bodyOf(requests[1]), {
+  // The campaign's total reads its campaign record next, for notStarted.
+  assert.equal(
+    pathOf(requests[1] ?? { url: "" }),
+    "/api/public/campaign/GetById"
+  );
+  assert.deepEqual(bodyOf(requests[2]), {
     accountIds: [1101],
     campaignIds: [],
   });

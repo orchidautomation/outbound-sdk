@@ -198,3 +198,12 @@ Fetched 2026-11-23: https://dedi.emailbison.com/api/reference.openapi (https://d
 
 - **Steps.** `POST /api/campaigns/{campaign_id}/stats` returns `sequence_step_stats[]` as totals between its required `start_date` and `end_date`. No read gives a step's counts by day, so `stats.byStepDay` is `false`.
 - **Every campaign by day.** `GET /api/campaign-events/stats` ("Breakdown of events by date") takes `campaign_ids` and `sender_email_ids` arrays, but returns one series per event label (`Replied`, `Sent`, ...) of `[day, count]` pairs with no campaign id: the campaigns are added together. `GET /api/campaigns/{campaign_id}/line-area-chart-stats` reads one campaign. `GET /api/events` lists raw events, up to 10 days, with cursor pagination; counting them is not a stats read. So daily stats for every campaign cost one request per campaign, and `stats.allCampaigns` stays `false`.
+
+## Leads not yet started (2026-12-09, OUT-201)
+
+Fetched 2026-12-09 from the public OpenAPI spec, with no credentials and no API calls: <https://dedi.emailbison.com/api/reference.openapi>.
+
+- No not-started count on `POST /api/campaigns/{id}/stats`, `GET /api/campaigns/{id}` or `GET /api/campaigns`. The spec documents `total_leads` and `total_leads_contacted`, both without descriptions.
+- `GET /api/campaigns/{id}/leads` takes `filters.lead_campaign_status=never_contacted` and returns `meta.total` with `length_aware` paging, but the spec does not say that total respects the filter. Without a key it cannot be checked. A follow-up once a key exists.
+- `total_leads - total_leads_contacted` is not used: undocumented and unchecked.
+- Adapter: `notStarted` is always `null`, and `fields.metricRow.notStarted` is `false`.

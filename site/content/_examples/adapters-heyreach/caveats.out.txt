@@ -58,6 +58,8 @@
 
 - Stats: replied is totalMessageReplies plus totalInmailReplies. contacted is uniqueLeadsContacted and positive is autoTaggedInterested; the live API returns both but the API reference lists neither, so they are null when absent. totalMessageStarted and totalInmailStarted are not defined in the docs and are not read.
 
+- notStarted is progressStats.totalUsersPending from the campaign record (GET /campaign/GetById, or POST /campaign/GetAll for every campaign's totals), not from the stats endpoints: a campaign total costs one more request, every campaign's totals one more per 100 campaigns, a daily read none. If that read fails the counts still return, notStarted is null and a note says why. The docs say pending leads can be inserted later, so the count can lag the lead list. Read from the documentation on 2026-12-09 only, not checked against a live workspace.
+
 - Daily stats are keyed by UTC midnight; the docs do not say which timezone buckets a day or whether endDate is inclusive. A day's contacted is null: HeyReach reports uniqueLeadsContacted as 0 on every day and counts it only over the whole range (the 2026-11-16 stress test saw 0 on each of three days and 35 for the three together), so read the range's total instead of adding days. Stats take from and to, from alone (read up to the end of today, UTC, with a note) or neither; to alone is refused.
 
 - Messages and replies are read from conversations. Checked against one live workspace on 2026-11-14: sender is ME or CORRESPONDENT, and each of 257 conversations carried its whole thread (longest read: 40 messages). Whether a longer thread is cut short is not known.

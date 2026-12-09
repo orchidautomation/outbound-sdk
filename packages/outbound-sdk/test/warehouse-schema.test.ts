@@ -135,6 +135,13 @@ test("duckdbTable types each column from the record's schema, an all-null column
   // A count no vendor has filled yet is still a number.
   assert.ok(duckdbTable("metricRow").includes('  "meetingsBooked" DOUBLE,'));
   assert.ok(duckdbTable("metricRow").includes('  "tracking" JSON,'));
+
+  // Optional in the schema, so a stored row without it stays valid: the
+  // column is a nullable number. An existing table needs ALTER TABLE.
+  assert.ok(duckdbTable("metricRow").includes('  "notStarted" DOUBLE,'));
+  assert.deepEqual(recordJsonSchema("metricRow").properties.notStarted, {
+    anyOf: [{ minimum: 0, type: "number" }, { type: "null" }],
+  });
 });
 
 test("duckdbTable refuses a name that is not a record", () => {

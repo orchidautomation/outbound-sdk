@@ -323,3 +323,15 @@ test("emailbison: reports sends tied to a step removed from the current sequence
     "EmailBison reported 18 sends tied to step 761, absent from the current sequence; these sends remain in campaign totals and are left out of step rows.",
   ]);
 });
+
+test("emailbison: notStarted stays null where total_leads and total_leads_contacted are present", async () => {
+  // Their difference is not documented as the leads not started, so it is not
+  // read.
+  const { outbound, settle } = harness(suite);
+
+  const one = await settle(outbound.campaign(CAMPAIGN).stats());
+
+  assert.equal(one.rows.length, 1);
+  assert.equal(one.rows[0]?.contacted, 40, "total_leads_contacted is read");
+  assert.equal(one.rows[0]?.notStarted, null);
+});

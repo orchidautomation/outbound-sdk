@@ -299,6 +299,17 @@ test("sumCounts adds what is reported and keeps the rest null", () => {
   assert.deepEqual(sumCounts([]), emptyCounts());
 });
 
+test("sumCounts adds notStarted over campaign totals and keeps it null when none reports it", () => {
+  const total = sumCounts([
+    { ...emptyCounts(), notStarted: 3 },
+    { ...emptyCounts(), notStarted: 4 },
+    emptyCounts(),
+  ]);
+
+  assert.equal(total.notStarted, 7);
+  assert.equal(sumCounts([emptyCounts(), emptyCounts()]).notStarted, null);
+});
+
 test("every metric has a written definition", () => {
   for (const [name, definition] of Object.entries(METRIC_DEFINITIONS)) {
     assert.ok(definition.name.length > 0, name);

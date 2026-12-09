@@ -1,0 +1,5 @@
+campaign total, not started: 200
+emailbison -> false
+heyreach -> derived
+instantly -> false
+smartlead -> exact

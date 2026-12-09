@@ -35,6 +35,25 @@ test("fields: an adapter that declares nothing reports every field as exact", ()
   assert.deepEqual(outbound.fields, coverage);
 });
 
+test("fields: each adapter says whether its metric rows carry notStarted", async () => {
+  const grade = async (name: string): Promise<unknown> => {
+    const module = (await import(`../src/${name}/index.ts`)) as Record<
+      string,
+      (options: { apiKey: string }) => never
+    >;
+
+    return createOutbound({
+      adapter: module[name]?.({ apiKey: "test_key_0123456789abcdef" }) as never,
+      fetch: offline,
+    }).fields.metricRow.notStarted;
+  };
+
+  assert.equal(await grade("smartlead"), "exact");
+  assert.equal(await grade("heyreach"), "derived");
+  assert.equal(await grade("instantly"), false);
+  assert.equal(await grade("emailbison"), false);
+});
+
 test("fields: a declaration grades one field, or a whole record", () => {
   const coverage = resolveFields({
     lead: { phone: false, website: "derived" },

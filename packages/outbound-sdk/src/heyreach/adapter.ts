@@ -8,12 +8,17 @@ import type {
 } from "../internal/adapter.ts";
 import type { MetricRow } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
+import { text } from "../internal/json.ts";
 import type { JsonObject } from "../internal/json.ts";
 import { mapPage } from "../internal/page.ts";
+import { makeRef } from "../internal/ref.ts";
+import { unlessFailed } from "../internal/tracking.ts";
 import { accountReaders, campaignSenders } from "./account.ts";
+import { PAGE_SIZE } from "./capabilities.ts";
 import type { HeyReachClient } from "./client.ts";
 import { inboxReaders } from "./inbox.ts";
 import { leadReaders } from "./leads.ts";
+import { toCampaignProgress } from "./map-account.ts";
 import { toSequence } from "./map-sequence.ts";
 import { campaignRows, dailyRows, totalRow } from "./map-stats.ts";
 import { listEnvelope, toCampaign, toSender, vendorStatuses } from "./map.ts";
@@ -92,6 +97,94 @@ const statsBody = (
   return body;
 };
 
+// The stats endpoints carry no count of leads not started, so a campaign's
+// total takes `progressStats.totalUsersPending` from the campaign record,
+// through the mapping `campaigns.progress` uses. A count of now, not of the
+// range. A failed read leaves the counts as they are and the count `null`.
+const notStartedByCampaign = async (
+  client: HeyReachClient,
+  ctx: AdapterContext,
+  campaignId: string | undefined
+): Promise<Map<string, number | null> | null> => {
+  const { identity } = client;
+  const found = new Map<string, number | null>();
+
+  const read = async (): Promise<Map<string, number | null>> => {
+    if (campaignId !== undefined) {
+      const path = "/campaign/GetById";
+
+      const raw = client.object(
+        await client.get(ctx, path, {
+          query: { campaignId },
+        }),
+        path
+      );
+
+      found.set(
+        makeRef(identity.provider, identity.workspaceId, campaignId),
+        toCampaignProgress(identity, campaignId, raw).notStarted
+      );
+
+      return found;
+    }
+
+    for (let offset: number | undefined = 0; offset !== undefined;) {
+      const envelope = listEnvelope(
+        await client.post(ctx, "/campaign/GetAll", {
+          limit: PAGE_SIZE,
+          offset,
+        }),
+        offset,
+        identity.provider,
+        "/campaign/GetAll"
+      );
+
+      for (const item of envelope.items) {
+        const id = text(item.id);
+
+        if (id !== null) {
+          found.set(
+            makeRef(identity.provider, identity.workspaceId, id),
+            toCampaignProgress(identity, id, item).notStarted
+          );
+        }
+      }
+
+      offset = envelope.next;
+    }
+
+    return found;
+  };
+
+  const result = await unlessFailed(read);
+
+  if (result === null) {
+    ctx.note(
+      "HeyReach's campaign read failed, so notStarted is null on these rows."
+    );
+  }
+
+  return result;
+};
+
+const withNotStarted = async (
+  client: HeyReachClient,
+  ctx: AdapterContext,
+  query: StatsQuery,
+  rows: MetricRow[]
+): Promise<MetricRow[]> => {
+  if (query.scope !== "campaign" || query.by === "day") {
+    return rows;
+  }
+
+  const counts = await notStartedByCampaign(client, ctx, query.scopeId);
+
+  return rows.map((row) => ({
+    ...row,
+    notStarted: counts?.get(row.scopeRef) ?? null,
+  }));
+};
+
 const readStats = async (
   client: HeyReachClient,
   ctx: AdapterContext,
@@ -99,7 +192,7 @@ const readStats = async (
 ): Promise<MetricRow[]> => {
   if (query.scope === "campaign" && query.scopeId === undefined) {
     // The same filters as GetOverallStats, answered with a row per campaign.
-    return campaignRows(
+    const rows = campaignRows(
       client.identity,
       await client.post(
         ctx,
@@ -108,6 +201,8 @@ const readStats = async (
       ),
       query.by
     );
+
+    return await withNotStarted(client, ctx, query, rows);
   }
 
   const body = await client.post(
@@ -122,7 +217,9 @@ const readStats = async (
     scopeId: query.scopeId ?? client.identity.workspaceId,
   };
 
-  return query.by === "day" ? dailyRows(scope, body) : [totalRow(scope, body)];
+  return query.by === "day"
+    ? dailyRows(scope, body)
+    : await withNotStarted(client, ctx, query, [totalRow(scope, body)]);
 };
 
 export const readers = (client: HeyReachClient): Readers => {

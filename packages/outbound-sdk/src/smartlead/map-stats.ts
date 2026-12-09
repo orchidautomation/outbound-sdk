@@ -35,6 +35,9 @@ const campaignCounts = (raw: JsonObject): MetricCounts => ({
 export const lifetimeRow = (scope: RowScope, raw: JsonObject): MetricRow =>
   metricRow(scope, {
     ...campaignCounts(raw),
+    // A count of now: this endpoint takes no dates, and no other Smartlead
+    // report carries it, so only this total row has it.
+    notStarted: count(field(raw.campaign_lead_stats, "notStarted")),
     positive: count(field(raw.campaign_lead_stats, "interested")),
   });
 
