@@ -12,6 +12,7 @@ import {
 } from "../../src/alerts/index.ts";
 import type { Alert, AlertRule } from "../../src/alerts/index.ts";
 import { createOutbound } from "../../src/index.ts";
+import type { OutboundPlugin } from "../../src/index.ts";
 import { memory } from "../../src/memory/index.ts";
 
 type Status = "active" | "disconnected" | "error" | "paused";
@@ -28,6 +29,23 @@ const setup = (rules: readonly AlertRule[], senders = ["s1"]) => {
     live: "disconnected" as Status,
     stale: false,
     served: "active" as Status,
+  };
+
+  const oldCopy: OutboundPlugin = {
+    name: "old-copy",
+    wrap: async (operation, next) => {
+      const output = await next(operation);
+      const status = state.stale ? state.served : state.live;
+
+      // Only `senders.list` runs here, so every item is a sender record.
+      const items = output.items.map(
+        (item) => ({ ...item, status }) as typeof item
+      );
+
+      return state.stale
+        ? { ...output, items, stale: true }
+        : { ...output, items };
+    },
   };
 
   const outbound = createOutbound({
@@ -50,18 +68,7 @@ const setup = (rules: readonly AlertRule[], senders = ["s1"]) => {
         resolved: true,
         rules,
       }),
-      {
-        name: "old-copy",
-        wrap: async (operation, next) => {
-          const output = await next(operation);
-          const status = state.stale ? state.served : state.live;
-          const items = output.items.map((item) => ({ ...item, status }));
-
-          return state.stale
-            ? { ...output, items, stale: true }
-            : { ...output, items };
-        },
-      },
+      oldCopy,
     ],
   });
 
