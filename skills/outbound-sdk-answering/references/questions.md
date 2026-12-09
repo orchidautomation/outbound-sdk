@@ -18,7 +18,7 @@ The test suite checks this page against the SDK. Every tool and insight appears 
 | Which campaigns are best, fairly ranked at different volumes? | `campaigns` view `ranking` | `campaign_ranking` |
 | Which step or variant gets the replies? | `step_funnel` view `winners` | `winning_steps` |
 | Where in the sequence do replies come from? | `step_funnel` view `funnel` | `step_funnel` |
-| Is the A/B leader ahead by more than chance? | `copy_review` check `variants` | `variant_test` |
+| Is the A/B leader ahead by more than chance, and did the variants go out through the same senders? Read `comparability` before calling a winner. | `copy_review` check `variants` | `variant_test` |
 | Why is this campaign underperforming? | `campaign_diagnosis` | `campaign_diagnosis` |
 | How did this period compare with the one before? | `period_comparison` | `period_comparison` |
 | Which days broke from the trend? | `anomalies` | `anomalies` |

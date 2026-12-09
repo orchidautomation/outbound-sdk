@@ -661,6 +661,13 @@ export interface InsightInputs {
     readonly to?: string | null | undefined;
 
     /**
+     * The most messages read to check each variant's senders. A page of messages costs 1 request. 0 skips the check.
+     *
+     * A whole number from 0 to 5000. Defaults to `500`.
+     */
+    readonly max_messages?: number | undefined;
+
+    /**
      * What variants are judged on. Replies divide by leads contacted, opens and clicks by messages delivered, else by sends.
      *
      * Defaults to `"replied"`.
