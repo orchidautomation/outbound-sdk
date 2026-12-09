@@ -22,7 +22,7 @@ The output shows what the CLI does with the demo data. It does not show what a v
 | `capabilities` | What the chosen adapter can do, its maturity and caveats | `outbound.capabilities`, `maturity`, `caveats` |
 | `campaigns` | Campaigns | `outbound.campaigns.listAll` |
 | `campaign <id or name>` | One campaign, or with a flag its stats, sequence, subsequences or settings | `outbound.campaign(id)` |
-| `senders` | Mailboxes and LinkedIn seats | `outbound.senders.listAll` |
+| `senders` | Mailboxes and LinkedIn seats. `--with-campaigns` gives each sender's campaigns of any status, in a few shared requests, with status names | `outbound.senders.listAll`, `outbound.insights.senderCampaigns` |
 | `health <sender id>` | One sender's DNS, sign-in and warmup state | `outbound.sender(id).health` |
 | `leads` | Leads, across the account or in one campaign or list | `outbound.leads.listAll` |
 | `lists` | Saved lead lists | `outbound.lists.listAll` |
@@ -91,7 +91,7 @@ A command takes only the arguments its usage line shows. `stats <campaign>`, `le
 | `--cache <seconds>` | all that need an adapter | Reuse an answer for this long, within this process. Each command is a new process, so only `mcp` reuses answers; a one-shot command says so on stderr. Use a store in a config file to persist. |
 | `--max-requests <n>` | all that need an adapter | The most vendor requests one command, or one MCP tool call, may make. |
 | `--config <file>` | all that need an adapter | Load plugins from a file. |
-| `--env-file <file>` | all that need an adapter | Read provider keys from this private env file (mode 600) when the environment lacks them, instead of the default file. `doctor` takes it too. A missing file is `Invalid`. See [where keys come from](/docs/cli#where-keys-come-from). |
+| `--keys-file <file>` | all that need an adapter | Read provider keys from this private env file (mode 600) when the environment lacks them, instead of the default file. `doctor` takes it too. A missing file is `Invalid`. See [where keys come from](/docs/cli#where-keys-come-from). |
 | `--time-budget <seconds>` | `mcp` | How long one tool call may take before it answers with what it read. Defaults to 50. See [`outbound mcp`](/docs/cli/mcp#a-time-budget-per-tool-call). |
 | `--tools <names>` | `mcp` | Offer only these tools, separated by commas. See [`outbound mcp`](/docs/cli/mcp#plugins). |
 
@@ -124,7 +124,7 @@ When `campaign` gets one of `--stats`, `--sequence`, `--subsequences` and `--set
 | `Unauthorized`, `NotFound`, `Invalid` | The vendor rejected the key, or the base URL is wrong. Fix it. | `1` |
 | `RateLimited`, `Provider`, `Error` | The key could not be checked: a 429, a 5xx or a network failure. Try again. `meta.complete` is `false` and `meta.notes` names the vendor. | `3` |
 
-When a key is rejected, `ok` is `false` and `data.items` still holds every row, so the good keys are visible beside the bad one. `error.message` lists the failing vendors, and standard error gets `<code>: <message>`. `--provider <id>` checks one vendor. Each found row's `source` says where the key came from: `env`, `env-file` (the file named by `--env-file`) or `default-file`, and `file` holds that file's absolute path (`null` for `env`). See [where keys come from](/docs/cli#where-keys-come-from). A name in the key file that looks like ours but isn't, such as `INSTANTLY_APIKEY`, is listed in `meta.notes` (the name, never the value).
+When a key is rejected, `ok` is `false` and `data.items` still holds every row, so the good keys are visible beside the bad one. `error.message` lists the failing vendors, and standard error gets `<code>: <message>`. `--provider <id>` checks one vendor. Each found row's `source` says where the key came from: `env`, `keys-file` (the file named by `--keys-file`) or `default-file`, and `file` holds that file's absolute path (`null` for `env`). See [where keys come from](/docs/cli#where-keys-come-from). A name in the key file that looks like ours but isn't, such as `INSTANTLY_APIKEY`, is listed in `meta.notes` (the name, never the value).
 
 <include meta='title="doctor.ts"'>
   ../../_examples/cli-commands/doctor.ts
@@ -202,7 +202,7 @@ Bulk rows belong to the CLI and the SDK. The MCP server's tools answer questions
 
 ## tools, tool and insight
 
-`tools` lists the [AI tools](/docs/tools) and the insights, as `outbound mcp` serves them, each with its inputs as JSON Schema in `parameters`, and `tool` runs any of them with the same input a model would send. Given no `--input`, a tool with a required input prints its `name`, `description` and `parameters` instead of failing. `insight` with no name lists the 30 insights with their input schemas, and with a name runs one.
+`tools` lists the [AI tools](/docs/tools) and the insights, as `outbound mcp` serves them, each with its inputs as JSON Schema in `parameters`, and `tool` runs any of them with the same input a model would send. Given no `--input`, a tool with a required input prints its `name`, `description` and `parameters` instead of failing. `insight` with no name lists the 31 insights with their input schemas, and with a name runs one.
 
 <include meta='title="agent.ts"'>../../_examples/cli-commands/agent.ts</include>
 

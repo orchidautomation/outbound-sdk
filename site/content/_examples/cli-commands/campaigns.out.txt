@@ -228,6 +228,7 @@ $ outbound campaign cmp_founders --settings
         "to": "17:00"
       }
     ],
+    "senderSelection": null,
     "startDate": "2026-10-24",
     "stopOnAutoReply": false,
     "stopOnReply": true,

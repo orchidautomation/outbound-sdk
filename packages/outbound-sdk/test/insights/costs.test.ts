@@ -130,10 +130,12 @@ const OVER_CEILING: Readonly<Record<string, string>> = {
     "every campaign in the statuses is read by default (OUT-148), up to 200 with up to 1,000 leads each; a workspace of 24 active campaigns reads a few hundred pages, and a call stopped at the ceiling leads with what it read",
   dropped_replies:
     "the whole window is read, up to 2,000 replies (OUT-115), and each could be its own conversation read in full and named; a window answered by hand on Instantly is a few requests",
+  sender_campaigns:
+    "where the tool cannot list every campaign's settings (Smartlead), each of up to 100 campaigns of every status has its senders listed on its own, 1 request per 100 senders",
   sender_capacity:
     "the default reads up to 50 active campaigns, and on Instantly each campaign's senders page through every mailbox of the workspace at 2 requests a page (OUT-112)",
   sender_load:
-    "the default reads up to 50 active campaigns, and on Instantly each campaign's senders page through every mailbox of the workspace at 2 requests a page (OUT-112)",
+    "the default reads up to 50 active campaigns and up to 50 more in other statuses; where the tool cannot list every campaign's settings (Smartlead), each has its senders listed on its own, 1 request per 100 senders",
   suppression_check:
     "every campaign in the statuses is checked by default (OUT-148), up to 200 with up to 1,000 leads each, against up to 10,000 block entries; a call stopped at the ceiling leads with what it checked",
 };

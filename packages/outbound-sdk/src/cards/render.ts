@@ -64,25 +64,28 @@ interface Drawn {
   readonly meta: CardMeta;
 }
 
-const draw = (name: string, result: ToolSuccess): Drawn => {
-  const insight = INSIGHT_CARDS.get(name);
+/** What a tool's card says about `data`. */
+export const contentFor = (name: string, data: Json): CardContent => {
+  const builder = INSIGHT_CARDS.get(name) ?? TOOL_CARDS.get(name);
 
-  const builder = insight ?? TOOL_CARDS.get(name);
-
-  return {
-    content:
-      builder === undefined ? generic(name, result.data) : builder(result.data),
-    meta: {
-      complete: result.meta.complete,
-      evidence: result.meta.evidence,
-      notes: [...result.meta.notes],
-      provider: result.meta.provider,
-      requests: result.meta.requests,
-    },
-  };
+  return builder === undefined ? generic(name, data) : builder(data);
 };
 
-const failureText = (name: string, result: ToolResult): string | null =>
+/** Where a result's numbers came from, as a card's footer shows it. */
+export const metaOf = (result: ToolSuccess): CardMeta => ({
+  complete: result.meta.complete,
+  evidence: result.meta.evidence,
+  notes: [...result.meta.notes],
+  provider: result.meta.provider,
+  requests: result.meta.requests,
+});
+
+const draw = (name: string, result: ToolSuccess): Drawn => ({
+  content: contentFor(name, result.data),
+  meta: metaOf(result),
+});
+
+export const failureText = (name: string, result: ToolResult): string | null =>
   result.ok
     ? null
     : `${result.error.code === "Unsupported" ? "⚪ Not available" : "🔴 Failed"}: ${safe(
@@ -158,7 +161,7 @@ const asToolResult = (input: CardInput): ToolResult | null => {
   };
 };
 
-const note = (name: string, content: string): CardSpec =>
+export const note = (name: string, content: string): CardSpec =>
   buildSpec({
     children: [{ content, style: "bold", type: "Text" }],
     title: words(name),

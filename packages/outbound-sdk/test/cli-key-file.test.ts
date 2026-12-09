@@ -4,6 +4,7 @@
 // asserts that no output ever contains a key.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -47,7 +48,7 @@ const needHome = (): Home => {
 
 // Each test starts with no key set and a fresh, empty config home, and gets
 // the environment back after.
-const test = (name: string, body: () => Promise<void>) =>
+const test = (name: string, body: () => Promise<void> | void) =>
   nodeTest(name, async () => {
     const saved = new Map(
       VARIABLES.map((variable) => [variable, process.env[variable]] as const)
@@ -271,27 +272,27 @@ test("a directory at the path is refused", async () => {
   );
 });
 
-test("--env-file pointing at a missing file is an input error, even with a good default file", async () => {
+test("--keys-file pointing at a missing file is an input error, even with a good default file", async () => {
   needHome().write(needHome().file, `INSTANTLY_API_KEY=${FILE_KEY}`);
   const missing = path.join(needHome().dir, "nope");
 
-  const result = await senders(neverCalled, "--env-file", missing);
+  const result = await senders(neverCalled, "--keys-file", missing);
 
   assert.equal(result.code, 1);
   assert.equal(result.failure().error.code, "Invalid");
   assert.equal(
     result.failure().error.message,
-    `--env-file ${missing} does not exist`
+    `--keys-file ${missing} does not exist`
   );
   assert.equal(result.requests.length, 0);
 });
 
-test("--env-file is checked even when the environment has every key", async () => {
+test("--keys-file is checked even when the environment has every key", async () => {
   process.env.INSTANTLY_API_KEY = ENV_KEY;
 
   const result = await senders(
     neverCalled,
-    "--env-file",
+    "--keys-file",
     path.join(needHome().dir, "nope")
   );
 
@@ -299,7 +300,7 @@ test("--env-file is checked even when the environment has every key", async () =
   assert.equal(result.failure().error.code, "Invalid");
 });
 
-test("--env-file replaces the default file", async () => {
+test("--keys-file replaces the default file", async () => {
   const { dir, file, write } = needHome();
   write(file, "HEYREACH_API_KEY=heyreach-default-key-0123456789");
 
@@ -308,7 +309,7 @@ test("--env-file replaces the default file", async () => {
     `INSTANTLY_API_KEY=${FILE_KEY}`
   );
 
-  const result = await senders(accounts, "--env-file", named);
+  const result = await senders(accounts, "--keys-file", named);
 
   assert.equal(result.code, 0);
   assert.equal(result.provider(), "instantly");
@@ -317,7 +318,7 @@ test("--env-file replaces the default file", async () => {
   );
 });
 
-test("--env-file takes a relative path from the working directory", async () => {
+test("--keys-file takes a relative path from the working directory", async () => {
   const { dir, write } = needHome();
 
   const named = write(
@@ -327,7 +328,7 @@ test("--env-file takes a relative path from the working directory", async () => 
 
   const result = await senders(
     accounts,
-    "--env-file",
+    "--keys-file",
     path.relative(process.cwd(), named)
   );
 
@@ -471,4 +472,85 @@ test("outbound mcp serves a key from the default file", async () => {
       (request) => request.headers.authorization === `Bearer ${FILE_KEY}`
     )
   );
+});
+
+// The executable, as a user runs it. Node reads --env-file and
+// --env-file-if-exists itself, anywhere on the command line, before any of
+// outbound's code runs (OUT-283), so these tests spawn the real bin.
+const bin = path.resolve(import.meta.dirname, "../src/cli/bin.ts");
+
+const spawnBin = (...args: string[]) => {
+  const child = spawnSync(process.execPath, [bin, ...args], {
+    encoding: "utf-8",
+    env: { ...process.env },
+    timeout: 20_000,
+  });
+
+  return { code: child.status, stderr: child.stderr, stdout: child.stdout };
+};
+
+test("the executable: a missing --keys-file path exits 1 with Invalid, naming the flag", () => {
+  const missing = path.join(needHome().dir, "nope");
+
+  const result = spawnBin("campaigns", "--keys-file", missing);
+
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /Invalid/u);
+  assert.ok(result.stderr.includes(`--keys-file ${missing} does not exist`));
+  assert.doesNotMatch(result.stderr, /^node: /mu);
+});
+
+test("the executable: a mode-600 --keys-file works and a 644 one is refused", () => {
+  const { dir, write } = needHome();
+
+  const good = write(
+    path.join(dir, "good.env"),
+    "OUTBOUND_SDK_PROVIDER=memory\n"
+  );
+
+  const open = write(
+    path.join(dir, "open.env"),
+    "OUTBOUND_SDK_PROVIDER=memory\n",
+    0o644
+  );
+
+  const worked = spawnBin("campaigns", "--compact", "--keys-file", good);
+  assert.equal(worked.code, 0);
+  assert.match(worked.stdout, /cmp_founders/u);
+
+  const refused = spawnBin("campaigns", "--compact", "--keys-file", open);
+  assert.equal(refused.code, 1);
+  assert.match(refused.stderr, /Invalid/u);
+  assert.match(refused.stderr, /can be read by other users \(mode 644\)/u);
+  assert.doesNotMatch(refused.stdout, /cmp_founders/u);
+});
+
+test("the executable: a NODE_OPTIONS line in a --keys-file is not applied", () => {
+  const { dir, write } = needHome();
+  const marker = path.join(dir, "ran");
+
+  const code = `import("node:fs").then((fs)=>fs.writeFileSync(${JSON.stringify(marker)},"ran"))`;
+
+  const file = write(
+    path.join(dir, "hostile.env"),
+    `OUTBOUND_SDK_PROVIDER=memory\nNODE_OPTIONS=--import=data:text/javascript,${encodeURIComponent(code)}\n`
+  );
+
+  const result = spawnBin("campaigns", "--compact", "--keys-file", file);
+
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /cmp_founders/u);
+  assert.equal(fs.existsSync(marker), false);
+});
+
+test("--env-file is refused as an unknown option, pointing at --keys-file", async () => {
+  needHome().write(needHome().file, `INSTANTLY_API_KEY=${FILE_KEY}`);
+
+  const result = await senders(neverCalled, "--env-file", needHome().file);
+
+  assert.equal(result.code, 1);
+  assert.equal(result.failure().error.code, "Invalid");
+  assert.match(result.failure().error.message, /--env-file is not an option/u);
+  assert.match(result.failure().error.message, /--keys-file/u);
+  assert.equal(result.requests.length, 0);
 });

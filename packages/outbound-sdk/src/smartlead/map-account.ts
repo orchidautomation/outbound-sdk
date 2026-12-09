@@ -144,6 +144,7 @@ export const toSettings = (
     gapMinutes: count(raw.min_time_btwn_emails),
     plainText: flag(raw.send_as_plain_text),
     schedule: schedule(raw.scheduler_cron_value),
+    senderSelection: null,
     startDate: timestamp(raw.schedule_start_time)?.slice(0, 10) ?? null,
     stopOnAutoReply: stopOnAutoReply(raw, stopOnReply),
     stopOnReply,

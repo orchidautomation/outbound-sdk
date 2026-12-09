@@ -370,6 +370,11 @@ export interface Adapter<Native extends NativeCatalog = NoNative> {
     campaignId: string,
     ctx: AdapterContext
   ) => Promise<CampaignSettings>;
+  /** A page of every campaign's settings, in the order `listCampaigns` lists the campaigns. */
+  readonly listCampaignSettings?: (
+    query: PageQuery,
+    ctx: AdapterContext
+  ) => Promise<Page<CampaignSettings>>;
   readonly getCampaignProgress?: (
     campaignId: string,
     ctx: AdapterContext

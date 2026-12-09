@@ -13,6 +13,7 @@ type AccountReads = Pick<
   | "getSenderHealth"
   | "getWebhook"
   | "listBlocklist"
+  | "listCampaignSettings"
   | "listLists"
   | "listPlacementTests"
   | "listSubsequences"
@@ -70,6 +71,10 @@ export const accountReads = (members: readonly Adapter[]): AccountReads => ({
   listBlocklist: (query, ctx) =>
     pageAcross(members, ctx, query, (member, memberCtx, next) =>
       need(member, "listBlocklist")({ ...query, next }, memberCtx)
+    ),
+  listCampaignSettings: (query, ctx) =>
+    pageAcross(members, ctx, query, (member, memberCtx, next) =>
+      need(member, "listCampaignSettings")({ ...query, next }, memberCtx)
     ),
   listLists: (query, ctx) =>
     pageAcross(members, ctx, query, (member, memberCtx, next) =>

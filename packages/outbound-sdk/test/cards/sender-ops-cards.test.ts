@@ -298,9 +298,25 @@ const load = (problems: boolean, senders: number): SenderLoad => ({
     campaigns: 4,
     campaignsAtRisk: problems ? 1 : 0,
     overused: problems ? 1 : 0,
+    overusedPools: problems ? 1 : 0,
+    pools: problems ? 1 : 0,
     senders,
     unused: problems ? 3 : 0,
+    unusedInStatuses: problems ? 3 : 0,
   },
+  pools: problems
+    ? [
+        {
+          campaignRefs: [],
+          campaigns: 9,
+          finding: "9 campaigns send from 2 senders tagged Pool A.",
+          overused: true,
+          perSender: 4.5,
+          senders: 2,
+          tag: "Pool A",
+        },
+      ]
+    : [],
   unused: problems
     ? [
         sender("b@example.com", null),
@@ -308,13 +324,15 @@ const load = (problems: boolean, senders: number): SenderLoad => ({
         sender(null, null),
       ]
     : [],
+  unusedInStatuses: [],
 });
 
 test("sender_load lists overused senders, thin campaigns and idle senders", () => {
   includes(
     read(cardFor("sender_load", insight(load(true, 12)))),
-    "1 sender overused, 1 campaign at risk.",
+    "1 sender overused, 1 tag pool overused, 1 campaign at risk.",
     "• 🔴 a@example.com sends for 5 campaigns.",
+    "• 🔴 9 campaigns send from 2 senders tagged Pool A.",
     "• 🟡 Founders Q4 has one sender.",
     "• ⚪ Not used by any campaign: b@example.com, Seat One, instantly:acme:s9"
   );

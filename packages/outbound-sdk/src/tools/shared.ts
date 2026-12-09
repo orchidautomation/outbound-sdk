@@ -8,6 +8,7 @@ import type { ZodObject, ZodType } from "zod";
 import type { Evidence, MetricRow } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import type { Json, JsonObject } from "../internal/json.ts";
+import { localTimezone } from "../internal/local-day.ts";
 import { computeRates } from "../internal/metrics.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
 
@@ -118,6 +119,27 @@ export const day = z
       new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value,
     "Use a real calendar date"
   );
+
+const knownZone = (value: string): boolean => {
+  try {
+    localTimezone(value);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** `timezone`: the calendar an insight's or a tool's days follow, over the client's own. */
+export const timezoneField = {
+  timezone: z
+    .union([
+      z.string().refine(knownZone, "Not an IANA timezone name"),
+      z.number().int().min(-720).max(840),
+    ])
+    .optional()
+    .describe("Timezone for days: IANA name or UTC offset minutes"),
+};
 
 /** An optional date range, the whole history when left out. */
 export const optionalRange = {

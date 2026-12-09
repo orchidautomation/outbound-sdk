@@ -1,6 +1,6 @@
 ---
 title: Insights
-description: The 30 computed answers in outbound-sdk/insights, what every answer carries, how inputs and capabilities are checked, and how to run one by name, as an agent tool, from the command line, or define your own.
+description: The 31 computed answers in outbound-sdk/insights, what every answer carries, how inputs and capabilities are checked, and how to run one by name, as an agent tool, from the command line, or define your own.
 sidebar:
   label: Overview
 related:
@@ -54,7 +54,7 @@ Pass `meta.notes` on with the numbers. An answer cut short by a cap looks like a
 
 Days are UTC days unless a timezone applies. A timezone is an IANA name, such as `America/New_York`, or whole minutes from UTC, such as `-300`.
 
-- The `timezone` input wins. The insights in the table below take it, on their methods, `runInsightByName` and `outbound insight`. Agent and MCP tool schemas leave it out, to keep the tool list small.
+- The `timezone` input wins. The insights in the table below take it, on their methods, `runInsightByName` and `outbound insight`. The agent and MCP schemas of the insights leave it out, to keep the tool list small; a call that passes it is still honored. The built-in tools `campaign_trend` and `lead_runway` list it, because they are the two that read a campaign over days and take a client's zone the same way: the pace window and the default `to` are local days, and their counts are the vendor's days, so the answer says so as above.
 - Otherwise the [clients](/docs/plugins/clients) plugin's `timezones` apply, to the client of the `campaign` input or of the campaigns a `campaign_ids`, `campaign_name` or `tag` scope covers.
 - A run with neither a campaign nor a scope names no client, so it stays on UTC. `settingsAudit` is the exception: it takes each campaign's own client.
 - Campaigns whose clients have different timezones, or some with none, stay on UTC, and a note says so.
@@ -80,6 +80,7 @@ Every read an insight makes has a cap you can set. The defaults keep one call to
 | `max_campaigns` | 20 | The [people](/docs/insights/people) insights and `copyReuse`, apart from `leadCollisions` and `suppressionCheck` |
 | `max_campaigns` | 200 | `leadCollisions`, `suppressionCheck`: every campaign in the statuses |
 | `max_campaigns` | 25 | `settingsAudit` |
+| `max_campaigns` | 100 | `senderCampaigns` |
 | `max_campaigns` | 50 | `bounceWatch`, `senderCapacity`, `senderLoad` and the [operations](/docs/insights/operations) insights that list campaigns, apart from `channelMix` |
 | `max_campaigns` | 150 | `channelMix` |
 | `max_leads` | 500 | `personalizationGaps` |
@@ -92,7 +93,7 @@ Every read an insight makes has a cap you can set. The defaults keep one call to
 | `max_messages` | 2,000 | `replyTiming` |
 | `max_senders` | 50 | `domainHealth` |
 | `max_senders` | 500 | `campaignDiagnosis` |
-| `max_senders` | 1,000 | `warmupReadiness`, `senderCapacity`, `senderLoad` |
+| `max_senders` | 1,000 | `warmupReadiness`, `senderCapacity`, `senderCampaigns`, `senderLoad` |
 
 The range of each cap is on the insight's own section.
 
@@ -301,7 +302,8 @@ The tool and CLI name of each is the same words in snake case: `personSummary` i
 | `bounceWatch` | Campaigns and senders over a bounce threshold | `stats.campaign` |
 | `bouncesByRecipientDomain` | Which recipient domains bounce, from the leads' bounce status | `leads.list` |
 | `warmupReadiness` | Senders that are not ready to send, with reasons | `senders.list` |
-| `senderLoad` | Senders on too many campaigns, and idle ones | `senders.list`, `senders.byCampaign` |
+| `senderCampaigns` | Which campaigns, of any status, each sender is on | `senders.list`, `campaigns.settingsList` or `senders.byCampaign` |
+| `senderLoad` | Senders on too many campaigns, tag pools, and idle senders | `senders.list`, `campaigns.settingsList` or `senders.byCampaign` |
 | `settingsAudit` | Risky schedules, tracking and stop rules | `campaigns.settings` |
 
 ### Campaign operations and reporting

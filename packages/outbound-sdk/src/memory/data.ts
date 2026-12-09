@@ -68,6 +68,10 @@ export interface MemoryCampaign {
   readonly tags?: readonly string[];
   readonly steps?: readonly MemoryStep[];
   readonly settings?: MemorySettings;
+  /** Mailbox addresses the campaign names as its senders. */
+  readonly senderAddresses?: readonly string[];
+  /** Sender tags the campaign sends from, by label (a tag's id is its label). */
+  readonly senderTags?: readonly string[];
   readonly subsequences?: readonly MemorySubsequence[];
 }
 

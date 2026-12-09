@@ -115,6 +115,7 @@ $ outbound capabilities
       "campaigns.byTag": "client",
       "campaigns.progress": true,
       "campaigns.settings": true,
+      "campaigns.settingsList": false,
       "campaigns.status": "server",
       "deletionDetection": false,
       "events.parse": false,

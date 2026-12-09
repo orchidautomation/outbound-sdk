@@ -54,6 +54,7 @@ export const capabilities: CapabilityDeclaration = {
   // skipped from POST /leads/list with filter FILTER_VAL_NOT_CONTACTED.
   "campaigns.progress": true,
   "campaigns.settings": true,
+  "campaigns.settingsList": true,
   // Draft and completed are filtered by Instantly. Active and paused each
   // cover several Instantly statuses, so the adapter matches those itself.
   "campaigns.status": "server",
@@ -221,7 +222,14 @@ export const costs = {
   // contacted, to count the skipped ones: usually one page, at most
   // SKIPPED_PAGES_AT_MOST.
   "campaigns.progress": { perPage: 2, perWalk: SKIPPED_PAGES_AT_MOST - 1 },
-  "campaigns.settings": { perPage: 1 },
+  // The campaign, then one read of the labels of the tags it names (none when it names none).
+  "campaigns.settings": { perPage: 1, perPageAtMost: 2 },
+  // A page of campaigns, then one read of the labels of the tags the page names.
+  "campaigns.settingsList": {
+    pageSize: PAGE_SIZE,
+    perPage: 1,
+    perPageAtMost: 2,
+  },
   // A custom interest label costs one more read of the label list, made only
   // when the lead or a page of leads holds one.
   "leads.get": { perPage: 1, perWalk: 1 },
@@ -289,6 +297,8 @@ export const caveats: readonly string[] = [
   "A page of campaigns whose tag assignments fill a page of 100 is read again in halves, down to one campaign, whose assignments are read up to 10 pages of 100. A campaign with more than that is refused with a Provider error, not returned with tags missing.",
   "A step's delay is documented as the wait before the next email, so a step's delayDays is the delay of the step before it; the first step of a campaign waits 0 and the first step of a subsequence waits its pre_delay.",
   "A campaign's settings, sequence and senders each read the whole campaign object. A sending window's days are assumed to be numbered 0 for Sunday to 6 for Saturday; the documentation only shows the keys 0 to 6.",
+  "A campaign's sender selection is its email_list (addresses) and email_tag_list (tag uuids). campaigns.settings reads the campaign and, when it names tags, one lookup of their labels (GET /custom-tags?tag_ids=); campaigns.settingsList reads GET /campaigns a page at a time with one such lookup per page. The documented campaign listing carries both fields; that was read in the API reference (2026-12-09) and not run against a live workspace. sender_campaigns and sender_load match a tag to a mailbox by label, ignoring case, so two tags that share a label count as one.",
+  "A mailbox's campaigns have no bulk read: GET /account-campaign-mappings/{email} takes one mailbox, and its status is a number. The native senderCampaigns read returns that number as Instantly sends it; sender(ref).campaigns and the sender_campaigns insight give the campaign status names (the reference does not say whether the mapping lists a campaign that reaches a mailbox only through a tag).",
   "A campaign's senders are found by reading every mailbox and keeping those named in the campaign's email_list or carrying a tag in its email_tag_list, at two requests per page of mailboxes. A campaign that names tags only is filtered by Instantly.",
   "Sender health is three reads: the account, POST /accounts/test/vitals (a live DNS test, which Instantly may throttle) and POST /accounts/warmup-analytics. The warmup window is not documented. blacklisted and checkedAt are not reported. A DNS record Instantly could not resolve is null, not false.",
   "Every mailbox's health (senderHealth) is read a page of 100 accounts at a time: the page, one POST /accounts/test/vitals naming one mailbox of each domain on it, and one POST /accounts/warmup-analytics naming every mailbox on it. The DNS test answers per domain, so each mailbox gets its domain's answer. Seen live on 2026-11-17: one test of 137 domains answered in about 2 seconds.",
