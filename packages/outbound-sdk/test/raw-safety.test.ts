@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { emailbison } from "../src/emailbison/index.ts";
 import { heyreach } from "../src/heyreach/index.ts";
 import { createOutbound, OutboundError } from "../src/index.ts";
 import type { Adapter, NativeCatalog } from "../src/index.ts";
@@ -116,6 +117,57 @@ test("a path that hides a separator in percent-encoding, or uses a backslash, is
   }
 
   assert.equal(requests.length, 0);
+});
+
+test("a secret path with one letter percent-encoded sends nothing, on every vendor", async () => {
+  const cases: [string, () => Adapter<NativeCatalog>, string[]][] = [
+    ["smartlead", () => smartlead({ apiKey: KEY }), ["/client/api-key%73"]],
+    [
+      "heyreach",
+      () => heyreach({ apiKey: KEY }),
+      [
+        "/webhooks/GetWebhookB%79Id?includeCustomHeaders=true",
+        "/li_account/GetAccountPr%6fxy/1",
+      ],
+    ],
+    [
+      "instantly",
+      () => instantly({ apiKey: KEY }),
+      ["/api-key%73", "/%61pi-keys"],
+    ],
+    [
+      "emailbison",
+      () => emailbison({ apiKey: KEY }),
+      ["/api/workspaces%2fx", "/api/workspace%73"],
+    ],
+  ];
+
+  for (const [name, make, paths] of cases) {
+    for (const allowWrites of [false, true]) {
+      const { outbound, requests } = client(make(), allowWrites);
+
+      for (const path of paths) {
+        // oxlint-disable-next-line no-await-in-loop -- one path at a time keeps the failure readable.
+        const result = await code(() => outbound.raw.get(path));
+
+        assert.equal(result, "Invalid", `${name} ${path}`);
+      }
+
+      assert.equal(requests.length, 0, `${name}: nothing was sent`);
+    }
+  }
+});
+
+test("a percent-encoded value in the query string is still sent", async () => {
+  const { outbound, requests } = client(instantly({ apiKey: KEY }));
+
+  await outbound.raw.get("/campaigns?search=a%20b");
+
+  assert.equal(requests.length, 1);
+  assert.equal(
+    new URL(requests[0]?.url ?? "").searchParams.get("search"),
+    "a b"
+  );
 });
 
 test("a secret that a parameter switches on is refused, and the same read without it is sent", async () => {

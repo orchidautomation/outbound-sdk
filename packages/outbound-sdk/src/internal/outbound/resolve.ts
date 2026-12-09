@@ -11,6 +11,11 @@ import type { Core } from "./core.ts";
 // vendor than the one the path was checked as.
 const ENCODED_SEPARATOR = /%(?:2f|5c|2e)|\\/iu;
 
+// Any other escape can spell a letter of a secret endpoint (`api-key%73`) that
+// the rules, which match the text as typed, would then not recognise. Only the
+// path part counts: an escape in the query string is a value, not a route.
+const ENCODED_CHARACTER = /%[0-9a-f]{2}/iu;
+
 export interface Target {
   /** The URL that will be sent. */
   readonly url: string;
@@ -25,14 +30,17 @@ export const refuse = (core: Core, message: string): OutboundError =>
   });
 
 /**
- * A raw path may not hide a separator: it is typed by the caller, and the
- * vendor may decode it into a different endpoint than the one it was judged as.
+ * A raw path may not hide anything in percent-encoding: it is typed by the
+ * caller, and the vendor may decode it into a different endpoint than the one
+ * the rules judged. Spell the characters out; a query value may stay encoded.
  */
 export const refuseHiddenSeparator = (core: Core, path: string): void => {
-  if (ENCODED_SEPARATOR.test(path)) {
+  const [route = ""] = path.split(/[?#]/u, 1);
+
+  if (ENCODED_SEPARATOR.test(path) || ENCODED_CHARACTER.test(route)) {
     throw new OutboundError(
       "Invalid",
-      "A raw path may not contain a backslash or an encoded slash, backslash or dot",
+      "A raw path may not contain a backslash or a percent-encoded character: write the character itself",
       { provider: core.adapter.name }
     );
   }
