@@ -6,6 +6,7 @@ import type { ToolResult } from "../tools/index.ts";
 import { Answer, coverageOf } from "./envelope.ts";
 import type { Printed } from "./envelope.ts";
 import type { CommandInput } from "./inputs.ts";
+import type { CardPlan } from "./offered.ts";
 
 const asJson = toJson;
 
@@ -14,6 +15,19 @@ const CARD_FLAGS = ["card", "slack", "slack-text"] as const;
 export const wantsCard = (input: CommandInput): boolean =>
   CARD_FLAGS.some((flag) => input.flags[flag] === true);
 
+// Loaded on demand, so the other commands do not pay for the cards.
+const cardOf = async (plan: CardPlan, result: ToolResult) => {
+  if ("tool" in plan) {
+    const { cardFor } = await import("../cards/index.ts");
+
+    return cardFor(plan.tool, result);
+  }
+
+  const { checksCard } = await import("../cards/checks-card.ts");
+
+  return checksCard(plan.name, result, plan.checks);
+};
+
 /**
  * A tool result as it should be printed: itself, or with `--card` its card
  * as text, with `--slack-text` that text in Slack's mrkdwn, ready to paste
@@ -21,7 +35,7 @@ export const wantsCard = (input: CommandInput): boolean =>
  * ready to post with `chat.postMessage`. The last three print no envelope.
  */
 export const drawn = async (
-  name: string,
+  plan: CardPlan,
   result: ToolResult,
   input: CommandInput
 ): Promise<Printed> => {
@@ -39,9 +53,9 @@ export const drawn = async (
   }
 
   // Loaded on demand, so the other commands do not pay for the cards.
-  const { cardFor, toSlackMessage, toText } = await import("../cards/index.ts");
+  const { toSlackMessage, toText } = await import("../cards/index.ts");
 
-  const card = cardFor(name, result);
+  const card = await cardOf(plan, result);
   // The card covers what the result covered.
   const coverage = coverageOf(asJson(result));
 
