@@ -367,7 +367,16 @@ export const memory = (options: MemoryOptions = {}): Adapter => {
   };
 
   const data = options.data ?? {};
-  const capabilities = { ...FULL_CAPABILITIES, ...options.capabilities };
+  // Settings list only for data that names senders: a vendor with no selection has no such list.
+  const capabilities = {
+    ...FULL_CAPABILITIES,
+    "campaigns.settingsList": (data.campaigns ?? []).some(
+      (campaign) =>
+        campaign.senderAddresses !== undefined ||
+        campaign.senderTags !== undefined
+    ),
+    ...options.capabilities,
+  };
 
   const channels = new Map(
     (data.campaigns ?? []).map((seed) => [seed.id, seed.channel ?? "email"])

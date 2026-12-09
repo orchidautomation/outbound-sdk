@@ -46,6 +46,28 @@ export const settingsGet = (core: Core): GetSpec<CampaignSettings> => ({
   what: "Settings for campaign",
 });
 
+export const settingsList = (
+  core: Core
+): ListSpec<CampaignSettings, NoFilters> => ({
+  action: "campaigns.settingsList",
+  takes: {},
+  keyOf: refOf,
+  prepare: () => {
+    requireCapability(
+      core.gate,
+      "campaigns.settingsList",
+      "Listing every campaign's settings"
+    );
+
+    return {};
+  },
+  schema: campaignSettingsSchema,
+  toOperation: (_filters, page) => ({
+    kind: "campaigns.settingsList",
+    query: page,
+  }),
+});
+
 export const progressGet = (core: Core): GetSpec<CampaignProgress> => ({
   action: "campaigns.progress",
   prepare: () => {

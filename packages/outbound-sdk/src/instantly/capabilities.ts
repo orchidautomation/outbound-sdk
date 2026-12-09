@@ -53,6 +53,7 @@ export const capabilities: CapabilityDeclaration = {
   // skipped from POST /leads/list with filter FILTER_VAL_NOT_CONTACTED.
   "campaigns.progress": true,
   "campaigns.settings": true,
+  "campaigns.settingsList": true,
   // Draft and completed are filtered by Instantly. Active and paused each
   // cover several Instantly statuses, so the adapter matches those itself.
   "campaigns.status": "server",
@@ -222,6 +223,12 @@ export const costs = {
   "campaigns.progress": { perPage: 2, perWalk: SKIPPED_PAGES_AT_MOST - 1 },
   // The campaign, then one read of the labels of the tags it names (none when it names none).
   "campaigns.settings": { perPage: 1, perPageAtMost: 2 },
+  // A page of campaigns, then one read of the labels of the tags the page names.
+  "campaigns.settingsList": {
+    pageSize: PAGE_SIZE,
+    perPage: 1,
+    perPageAtMost: 2,
+  },
   // A custom interest label costs one more read of the label list, made only
   // when the lead or a page of leads holds one.
   "leads.get": { perPage: 1, perWalk: 1 },

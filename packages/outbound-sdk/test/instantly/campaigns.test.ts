@@ -352,6 +352,61 @@ test("instantly: a tag Instantly no longer has keeps its id with a null label", 
   );
 });
 
+test("instantly: every campaign's settings are listed from one campaigns page and one tag lookup", async () => {
+  const { outbound, requests, settle } = harness(suite);
+  const settings = await settle(outbound.campaignSettings.list());
+
+  assert.deepEqual(requests.map(pathOf), [
+    "GET /api/v2/campaigns",
+    "GET /api/v2/custom-tags",
+  ]);
+  assert.deepEqual(
+    new URL(requests[1]?.url ?? "").searchParams.get("tag_ids")?.split(","),
+    [
+      "01a1d77f-5e57-7861-bab6-41dac7e7804b",
+      "01a1d77f-5e23-7a9a-9112-a6f85488b00d",
+    ],
+    "each tag id any campaign names is asked for once"
+  );
+  assert.deepEqual(
+    settings.items.map((item) => item.campaignRef),
+    [
+      `instantly:client-a:${CAMPAIGN}`,
+      "instantly:client-a:01a1d77f-5e23-7a9a-9112-a6f7089f3290",
+    ],
+    "in the order the campaigns are listed"
+  );
+  assert.deepEqual(settings.items[0]?.senderSelection, {
+    senders: ["person1@example.com"],
+    tags: [{ id: "01a1d77f-5e57-7861-bab6-41dac7e7804b", label: "Warm pool" }],
+  });
+  assert.deepEqual(
+    settings.items[1]?.senderSelection?.senders,
+    ["person11@example.com"],
+    "a repeated address is kept once"
+  );
+});
+
+test("instantly: a page of campaigns that names no tag makes no tag lookup", async () => {
+  const { outbound, requests, settle } = harness(suite, (request) =>
+    new URL(request.url).pathname === "/api/v2/campaigns"
+      ? Response.json({
+          items: [
+            campaignWith({ email_list: ["a@example.com"], email_tag_list: [] }),
+          ],
+        })
+      : undefined
+  );
+
+  const settings = await settle(outbound.campaignSettings.list());
+
+  assert.deepEqual(requests.map(pathOf), ["GET /api/v2/campaigns"]);
+  assert.deepEqual(settings.items[0]?.senderSelection, {
+    senders: ["a@example.com"],
+    tags: [],
+  });
+});
+
 test("instantly: subsequences are listed for one campaign, and the first step waits its pre_delay", async () => {
   const { outbound, requests, settle } = harness(suite);
 

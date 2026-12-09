@@ -27,6 +27,7 @@ type AccountReaders = Pick<
   Adapter,
   | "getCampaignProgress"
   | "getCampaignSettings"
+  | "listCampaignSettings"
   | "getList"
   | "getSenderHealth"
   | "getWebhook"
@@ -141,6 +142,19 @@ export const accountReaders = (client: InstantlyClient): AccountReaders => {
         identity,
         await client.getObject(ctx, `/webhooks/${encodeURIComponent(id)}`)
       ),
+    // The campaigns listing again, kept whole: each item holds the campaign's
+    // email_list and email_tag_list. One read of the tag labels per page.
+    listCampaignSettings: async (query, ctx) => {
+      const page = await listPage(client, ctx, "/campaigns", query);
+      const labels = await tagLabels(client, ctx, page.items);
+
+      return {
+        items: page.items.map((item) =>
+          toCampaignSettings(identity, item, ctx.note, labels)
+        ),
+        next: page.next,
+      };
+    },
     listBlocklist: async (query, ctx) => {
       const page = await listPage(client, ctx, "/block-lists-entries", query);
 

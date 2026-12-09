@@ -13,6 +13,7 @@ import type {
   BlockEntry,
   LeadList,
   PlacementTest,
+  CampaignSettings,
   SenderHealth,
   Tag,
   WebhookSubscription,
@@ -79,6 +80,7 @@ import { makeRawClient } from "./raw.ts";
 import {
   blocklistList,
   healthList,
+  settingsList,
   listGet,
   listList,
   placementTestList,
@@ -195,6 +197,10 @@ export class Outbound<
   readonly campaigns: Collection<Campaign, CampaignFilters>;
   readonly senders: Collection<Sender, SenderFilters>;
   readonly senderHealth: ReadCollection<SenderHealth, SenderFilters>;
+  readonly campaignSettings: ReadCollection<
+    CampaignSettings,
+    Record<never, never>
+  >;
   readonly leads: Collection<Lead, LeadFilters>;
   readonly messages: ReadCollection<Message, MessageFilters>;
   readonly replies: ReadCollection<Reply, ReplyFilters>;
@@ -265,6 +271,10 @@ export class Outbound<
       senderGet(this.#core)
     );
     this.senderHealth = makeReadCollection(this.#core, healthList(this.#core));
+    this.campaignSettings = makeReadCollection(
+      this.#core,
+      settingsList(this.#core)
+    );
     this.leads = makeCollection(
       this.#core,
       leadList(this.#core),

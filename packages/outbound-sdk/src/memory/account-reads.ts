@@ -22,6 +22,7 @@ type AccountReads = Pick<
   | "getCampaignProgress"
   | "getCampaignSettings"
   | "getList"
+  | "listCampaignSettings"
   | "getSenderHealth"
   | "getWebhook"
   | "listBlocklist"
@@ -88,6 +89,13 @@ export const accountReads = (store: Store): AccountReads => {
         ? Promise.reject(notFound(identity.provider, "Sender", id))
         : Promise.resolve(toHealth(identity, seed, seed.health ?? {}));
     },
+    listCampaignSettings: (query) =>
+      page(
+        (data.campaigns ?? []).map((campaign) =>
+          toSettings(identity, campaign.id, campaign.settings ?? {}, campaign)
+        ),
+        query
+      ),
     listBlocklist: (query) =>
       page(
         (data.blocklist ?? []).map((seed) => toBlockEntry(identity, seed)),
