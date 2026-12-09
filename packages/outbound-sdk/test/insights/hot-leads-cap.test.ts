@@ -138,10 +138,7 @@ const CLICKER: MemoryLead = {
 
 const behind = (count: number): MemoryData => ({
   campaigns: [{ id: "c1", name: "Agency owners" }],
-  leads: [
-    ...Array.from({ length: count }, (_, index) => cold(index)),
-    CLICKER,
-  ],
+  leads: [...Array.from({ length: count }, (_, index) => cold(index)), CLICKER],
 });
 
 test("hot_leads finds a lead that only clicked when the tool filters by interest and by clicks", async () => {
@@ -161,10 +158,7 @@ test("hot_leads finds a lead that only clicked when the tool filters by interest
 });
 
 test("hot_leads finds a lead that only clicked past the walk's max_leads cap", async () => {
-  const result = await single(behind(2500)).insights.hotLeads(
-    {},
-    { now: NOW }
-  );
+  const result = await single(behind(2500)).insights.hotLeads({}, { now: NOW });
 
   assert.deepEqual(
     result.data.leads.map((each) => each.email),

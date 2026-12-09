@@ -267,6 +267,7 @@ const checkClicked = (
     "Listing only the leads that clicked a link"
   );
 
+  // SAFETY: widened to unknown only to compare; untyped callers can pass any value.
   if ((filters.clicked as unknown) !== true) {
     throw new OutboundError(
       "Invalid",
