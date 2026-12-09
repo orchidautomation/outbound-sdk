@@ -138,13 +138,25 @@ for (const name of ["sender_capacity", "sender_load"] as const) {
       result.meta.notes.join("\n")
     );
 
-    // Every active campaign's senders are listed: 4 pages of mailboxes,
-    // each also reading the campaign again.
     const listings = http.requests.filter(
       (request) => new URL(request.url).pathname === "/api/v2/accounts"
     ).length;
 
-    assert.ok(listings >= ACTIVE * 4, `${listings} mailbox pages`);
+    if (name === "sender_capacity") {
+      // Every active campaign's senders are listed: 4 pages of mailboxes,
+      // each also reading the campaign again.
+      assert.ok(listings >= ACTIVE * 4, `${listings} mailbox pages`);
+    } else {
+      // sender_load reads the mailboxes once, and every campaign's sender
+      // selection from the campaign listing: no campaign is read on its own.
+      assert.equal(listings, 4, `${listings} mailbox pages`);
+      assert.ok(
+        !http.requests.some((request) =>
+          /^\/api\/v2\/campaigns\/[\w-]+$/u.test(new URL(request.url).pathname)
+        ),
+        "no campaign was read on its own"
+      );
+    }
   });
 }
 

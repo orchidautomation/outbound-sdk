@@ -67,7 +67,8 @@ test("sender_load finds overused senders, unused senders and campaigns on thin o
       status: "active",
     },
   ]);
-  // s5 is not active, so it is not "unused"; s6 is only on a paused campaign.
+  // s5 is not active, so it is not "unused". s6 is only on a paused campaign:
+  // not unused, but unused in the active campaigns the default statuses read.
   assert.deepEqual(data.unused, [
     {
       address: "idle@example.com",
@@ -76,14 +77,28 @@ test("sender_load finds overused senders, unused senders and campaigns on thin o
       sender: ref("s3"),
       status: "active",
     },
+  ]);
+  assert.deepEqual(data.unusedInStatuses, [
+    {
+      address: "idle@example.com",
+      campaigns: [],
+      dailyLimit: 43,
+      name: "Idle",
+      sender: ref("s3"),
+      status: "active",
+    },
     {
       address: "held@example.com",
+      campaigns: [
+        { campaign: ref("c5"), campaignName: "On hold", status: "paused" },
+      ],
       dailyLimit: null,
       name: null,
       sender: ref("s6"),
       status: "active",
     },
   ]);
+  assert.deepEqual(data.pools, []);
   assert.deepEqual(data.campaigns, [
     {
       campaign: ref("c7"),
@@ -156,8 +171,11 @@ test("sender_load finds overused senders, unused senders and campaigns on thin o
     campaigns: 6,
     campaignsAtRisk: 5,
     overused: 1,
+    overusedPools: 0,
+    pools: 0,
     senders: 8,
-    unused: 2,
+    unused: 1,
+    unusedInStatuses: 2,
   });
   assert.equal(data.maxCampaignsPerSender, 3);
   assert.equal(result.meta.complete, true);
@@ -207,7 +225,9 @@ test("sender_load counts only campaigns in the statuses asked for", async () => 
   });
 
   assert.equal(paused.data.totals.campaigns, 1);
-  assert.equal(paused.data.totals.unused, 3);
+  // s3 is on no campaign at all; s1 and s2 are only on active ones.
+  assert.equal(paused.data.totals.unused, 1);
+  assert.equal(paused.data.totals.unusedInStatuses, 3);
 });
 
 test("sender_load filters by status itself when the vendor cannot", async () => {
@@ -216,7 +236,8 @@ test("sender_load filters by status itself when the vendor cannot", async () => 
   }).insights.senderLoad({});
 
   assert.equal(filtered.data.totals.campaigns, 6);
-  assert.equal(filtered.data.totals.unused, 2);
+  assert.equal(filtered.data.totals.unused, 1);
+  assert.equal(filtered.data.totals.unusedInStatuses, 2);
   assert.equal(filtered.meta.complete, true);
 
   // Without a status filter the cap counts every campaign read, paused or not.
@@ -235,15 +256,20 @@ test("sender_load has nothing to report in an empty workspace", async () => {
     campaigns: [],
     maxCampaignsPerSender: 3,
     overused: [],
+    pools: [],
     totals: {
       activeSenders: 0,
       campaigns: 0,
       campaignsAtRisk: 0,
       overused: 0,
+      overusedPools: 0,
+      pools: 0,
       senders: 0,
       unused: 0,
+      unusedInStatuses: 0,
     },
     unused: [],
+    unusedInStatuses: [],
   });
   assert.equal(result.meta.complete, true);
 });
@@ -342,4 +368,118 @@ test("sender_load keeps the senders of two tools apart", async () => {
     ]
   );
   assert.equal(data.totals.senders, 3);
+});
+
+const pool = (campaigns: number, senders: number): MemoryData => ({
+  campaigns: Array.from({ length: campaigns }, (_, index) => ({
+    id: `p${index + 1}`,
+    name: `Pool campaign ${index + 1}`,
+    settings: { senderTags: ["Pool A"] },
+  })),
+  senders: Array.from({ length: senders }, (_, index) => ({
+    address: `box${index + 1}@example.com`,
+    id: `b${index + 1}`,
+    tags: ["pool a"],
+  })),
+});
+
+test("sender_load: a sender used only by a paused campaign is not unused, but is unused in active campaigns", async () => {
+  const { data } = await single({
+    campaigns: [
+      { id: "a1", name: "Running" },
+      { id: "c5", name: "On hold", status: "paused" },
+      { id: "d1", name: "Not started", status: "draft" },
+    ],
+    senders: [
+      { address: "busy@example.com", campaignIds: ["a1"], id: "s1" },
+      { address: "held@example.com", campaignIds: ["c5"], id: "s2" },
+      { address: "draft@example.com", campaignIds: ["d1"], id: "s3" },
+      { address: "idle@example.com", id: "s4" },
+    ],
+  }).insights.senderLoad({});
+
+  assert.deepEqual(
+    data.unused.map((sender) => sender.address),
+    ["idle@example.com"]
+  );
+  assert.deepEqual(
+    data.unusedInStatuses.map((sender) => [
+      sender.address,
+      sender.campaigns.map((used) => [used.campaignName, used.status]),
+    ]),
+    [
+      ["held@example.com", [["On hold", "paused"]]],
+      ["draft@example.com", [["Not started", "draft"]]],
+      ["idle@example.com", []],
+    ]
+  );
+  assert.equal(data.totals.campaigns, 1);
+});
+
+test("sender_load says unused may be wrong when campaigns in other statuses were left unread", async () => {
+  const result = await single({
+    campaigns: [
+      { id: "a1", name: "Running" },
+      { id: "c5", name: "On hold one", status: "paused" },
+      { id: "c6", name: "On hold two", status: "paused" },
+    ],
+    senders: [{ address: "held@example.com", campaignIds: ["c6"], id: "s1" }],
+  }).insights.senderLoad({ max_campaigns: 1 });
+
+  assert.equal(result.meta.complete, false);
+  assert.ok(
+    result.meta.notes.some(
+      (note) =>
+        note.includes("max_campaigns") && note.includes("listed as unused")
+    )
+  );
+});
+
+test("sender_load: five campaigns on one tag of 40 senders are one pool, not 40 overused senders", async () => {
+  const { data } = await single(pool(5, 40)).insights.senderLoad({});
+
+  assert.deepEqual(data.overused, []);
+  assert.deepEqual(data.unused, []);
+  assert.equal(data.pools.length, 1);
+
+  const [only] = data.pools;
+
+  assert.equal(only?.tag, "Pool A");
+  assert.equal(only?.senders, 40);
+  assert.equal(only?.campaigns, 5);
+  // 5 campaigns over 40 senders, by hand.
+  assert.equal(only?.perSender, 0.125);
+  assert.equal(only?.overused, false);
+  assert.equal(data.totals.pools, 1);
+  assert.equal(data.totals.overusedPools, 0);
+});
+
+test("sender_load: a pool of one sender on five campaigns is overused", async () => {
+  const { data } = await single(pool(5, 1)).insights.senderLoad({});
+
+  assert.deepEqual(data.overused, []);
+  assert.equal(data.pools[0]?.overused, true);
+  assert.equal(data.pools[0]?.perSender, 5);
+  assert.ok(data.pools[0]?.finding.includes("Pool A"));
+  assert.equal(data.totals.overusedPools, 1);
+});
+
+test("sender_load: a sender a campaign names is still counted when it also carries a pool's tag", async () => {
+  const { data } = await single({
+    campaigns: [
+      ...(pool(1, 0).campaigns ?? []),
+      ...[1, 2, 3, 4].map((index) => ({
+        id: `n${index}`,
+        name: `Names it ${index}`,
+        settings: { senderAddresses: ["box1@example.com"] },
+      })),
+    ],
+    senders: pool(0, 2).senders ?? [],
+  }).insights.senderLoad({});
+
+  assert.deepEqual(
+    data.overused.map((sender) => [sender.address, sender.campaigns]),
+    [["box1@example.com", 4]]
+  );
+  assert.equal(data.pools[0]?.campaigns, 1);
 });

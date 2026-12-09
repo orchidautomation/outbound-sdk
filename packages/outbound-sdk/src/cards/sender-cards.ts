@@ -201,10 +201,12 @@ const senderLoad: CardBuilder = (data) => {
   const overused = rows(data, "overused");
   const risky = rows(data, "campaigns");
   const unused = rows(data, "unused");
+  const pools = rows(data, "pools").filter((pool) => pool["overused"] === true);
 
   return {
     bullets: [
       ...overused.map((sender) => `🔴 ${show(sender, "finding")}`),
+      ...pools.map((pool) => `🔴 ${show(pool, "finding")}`),
       ...risky.map((campaign) => `🟡 ${show(campaign, "finding")}`),
       ...(unused.length > 0
         ? [
@@ -217,12 +219,11 @@ const senderLoad: CardBuilder = (data) => {
     ],
     finding: verdict(
       num(totals, "senders"),
-      overused.length + risky.length === 0
+      overused.length + pools.length + risky.length === 0
         ? null
-        : `${plural(overused.length, "sender")} overused, ${plural(
-            risky.length,
-            "campaign"
-          )} at risk.`,
+        : `${plural(overused.length, "sender")} overused${
+            pools.length > 0 ? `, ${plural(pools.length, "pool")} overused` : ""
+          }, ${plural(risky.length, "campaign")} at risk.`,
       "No sender is overused and no campaign is short of senders."
     ),
     stats: [
@@ -230,6 +231,7 @@ const senderLoad: CardBuilder = (data) => {
       ["Active", int(num(totals, "activeSenders"))],
       ["Overused", int(num(totals, "overused"))],
       ["Unused", int(num(totals, "unused"))],
+      ["Unused in these statuses", int(num(totals, "unusedInStatuses"))],
       ["Campaigns at risk", int(num(totals, "campaignsAtRisk"))],
     ],
     title: "Sender load",

@@ -1245,14 +1245,14 @@ export interface InsightInputs {
   /** The input of `senderLoad` (the `sender_load` tool). */
   readonly senderLoad: {
     /**
-     * The most campaigns to read. Each costs one listing of its senders.
+     * The most campaigns to read in the statuses asked for. Without sender selection in campaign settings, each costs one listing of its senders.
      *
-     * A whole number from 1 to 200. Defaults to `50`.
+     * A whole number from 1 to 1000. Defaults to `50`.
      */
     readonly max_campaigns?: number | undefined;
 
     /**
-     * A sender attached to more campaigns than this is overused
+     * A sender attached to more campaigns than this is overused. A tag's campaigns per sender is judged against it too
      *
      * A whole number from 1 to 9,007,199,254,740,991. Defaults to `3`.
      */
@@ -1273,6 +1273,43 @@ export interface InsightInputs {
     readonly statuses?:
       | ("active" | "archived" | "completed" | "draft" | "paused" | "unknown")[]
       | undefined;
+
+    /**
+     * Read only these campaigns, by ref or vendor id. With tag or campaign_name, a campaign must match every one given
+     *
+     * At least 1 item. Defaults to `null`.
+     */
+    readonly campaign_ids?: string[] | undefined;
+
+    /**
+     * Read only campaigns whose whole name matches after NFKC normalization: exact names and globs with * and ? ignore case; /regex/ uses flags i, m, s or u. Names are matched after listing campaigns
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly campaign_name?: string | undefined;
+
+    /**
+     * Read only the campaigns that carry this tag, ignoring case, such as one client's. Unsupported where campaigns carry no tags
+     *
+     * Not empty. Defaults to `null`.
+     */
+    readonly tag?: string | undefined;
+  };
+  /** The input of `senderCampaigns` (the `sender_campaigns` tool). */
+  readonly senderCampaigns: {
+    /**
+     * The most campaigns to read, of any status. Without sender selection in campaign settings, each costs one listing of its senders.
+     *
+     * A whole number from 1 to 1000. Defaults to `100`.
+     */
+    readonly max_campaigns?: number | undefined;
+
+    /**
+     * The most senders to read: 1 request per 100
+     *
+     * A whole number from 1 to 1000. Defaults to `1000`.
+     */
+    readonly max_senders?: number | undefined;
 
     /**
      * Read only these campaigns, by ref or vendor id. With tag or campaign_name, a campaign must match every one given

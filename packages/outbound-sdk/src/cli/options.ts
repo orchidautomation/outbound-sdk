@@ -50,4 +50,5 @@ export const OPTIONS = {
   to: { type: "string" },
   tools: { type: "string" },
   version: { short: "v", type: "boolean" },
+  "with-campaigns": { type: "boolean" },
 } as const;

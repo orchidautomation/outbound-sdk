@@ -4,6 +4,7 @@
 import { bounceWatch } from "./bounce-watch.ts";
 import { bouncesByRecipientDomain } from "./bounces-by-recipient-domain.ts";
 import { domainHealth } from "./domain-health.ts";
+import { senderCampaigns } from "./sender-campaigns.ts";
 import { senderCapacity } from "./sender-capacity.ts";
 import { senderLoad } from "./sender-load.ts";
 import { settingsAudit } from "./settings-audit.ts";
@@ -16,6 +17,7 @@ export const SENDERS_INSIGHTS = [
   bouncesByRecipientDomain,
   warmupReadiness,
   senderLoad,
+  senderCampaigns,
   settingsAudit,
 ] as const;
 
@@ -51,6 +53,13 @@ export type {
   SenderCapacity,
   ShortCampaign,
 } from "./sender-capacity.ts";
+
+export type {
+  MappedCampaign,
+  MappedSender,
+  SenderCampaign,
+  SenderCampaigns,
+} from "./sender-campaigns.ts";
 
 export type {
   CampaignSenderIssue,

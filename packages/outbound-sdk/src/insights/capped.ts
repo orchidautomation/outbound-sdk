@@ -302,7 +302,8 @@ const readOne = async (
 const readShared = async (
   context: InsightContext,
   wanted: readonly CampaignStatus[],
-  cap: Cap
+  cap: Cap,
+  quiet: boolean
 ): Promise<CampaignsIn> => {
   const { outbound } = context;
   const tools = await context.all(outbound.workspaces.listAll());
@@ -324,7 +325,7 @@ const readShared = async (
     })
   );
 
-  if (read.some((each) => each.read.items.length > 0)) {
+  if (!quiet && read.some((each) => each.read.items.length > 0)) {
     const notes = await Promise.all(
       read
         .filter((each) => each.read.items.length === 0 && !each.read.capped)
@@ -386,26 +387,32 @@ const readShared = async (
 
 /**
  * The campaigns in the given states, up to `max` in all. On a combined
- * instance `max` is shared among its tools, so each gets its share.
+ * instance `max` is shared among its tools, so each gets its share. A
+ * `quiet` read is a second read beside one that already did the checks: it
+ * says nothing when no campaign is in those states and does not count them
+ * as the campaigns the run found.
  */
 export const readCampaignsIn = async (
   context: InsightContext,
   statuses: readonly CampaignStatus[],
   max: number,
-  input = "max_campaigns"
+  input = "max_campaigns",
+  quiet = false
 ): Promise<CampaignsListed> => {
   const wanted = [...new Set(statuses)];
   const cap: Cap = { input, max, what: "campaigns" };
 
   const read =
     context.outbound.provider === "combined"
-      ? await readShared(context, wanted, cap)
+      ? await readShared(context, wanted, cap, quiet)
       : await readOne(context, wanted, cap);
 
-  context.campaignsFound(read.items.length);
+  if (!quiet) {
+    context.campaignsFound(read.items.length);
+  }
 
   const noneInStatuses =
-    read.items.length === 0 && !read.capped
+    !quiet && read.items.length === 0 && !read.capped
       ? await countOthers(context, wanted, read.every)
       : null;
 

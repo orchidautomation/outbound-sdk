@@ -81,6 +81,7 @@ export const accountReaders = (client: InstantlyClient): AccountReaders => {
     // one lookup names the tags of the whole page.
     listCampaignSettings: async (query, ctx) => {
       const page = await listPage(client, ctx, "/campaigns", query);
+
       const labels = await readTagLabels(
         client,
         ctx,

@@ -485,3 +485,64 @@ test("instantly: campaigns are read 100 to a page, the most Instantly allows", a
     ["100", "100"]
   );
 });
+
+// OpenAPI `AccountCampaignMapping.status` is the `Campaign.status` enum
+// (-99, -2, -1, 0, 1, 2, 3, 4). The grouping is documented in
+// docs/research/instantly.md.
+const MAPPED_STATUSES: [number, string][] = [
+  [-99, "paused"],
+  [-2, "paused"],
+  [-1, "paused"],
+  [0, "draft"],
+  [1, "active"],
+  [2, "paused"],
+  [3, "completed"],
+  [4, "active"],
+];
+
+const mappings = (request: RecordedRequest): Response | undefined =>
+  new URL(request.url).pathname.startsWith("/api/v2/account-campaign-mappings/")
+    ? Response.json({
+        items: MAPPED_STATUSES.map(([status], index) => ({
+          campaign_id: `01a1d77f-5e23-7a9a-9112-00000000000${index}`,
+          campaign_name: `Campaign ${index}`,
+          status,
+          timestamp_created: "2026-11-14T00:40:11.043Z",
+        })),
+      })
+    : undefined;
+
+test("instantly: a sender's campaigns name every Instantly status", async () => {
+  const { outbound, settle } = harness(suite, mappings);
+
+  const page = await settle(
+    outbound.sender("person1@example.com").campaigns.list()
+  );
+
+  assert.deepEqual(
+    page.items.map((campaign) => campaign.status),
+    MAPPED_STATUSES.map(([, name]) => name)
+  );
+  assert.deepEqual(
+    page.items.map(
+      (campaign) => (campaign.raw as { status: number } | null)?.status
+    ),
+    MAPPED_STATUSES.map(([number]) => number),
+    "the number stays available in raw"
+  );
+});
+
+test("instantly: native senderCampaigns returns Instantly's numbers", async () => {
+  const { outbound, settle } = harness(suite, mappings);
+
+  const result = await settle(
+    outbound.native.read("senderCampaigns", { email: "person1@example.com" })
+  );
+
+  const { items } = result.data as { items: { status: number }[] };
+
+  assert.deepEqual(
+    items.map((item) => item.status),
+    MAPPED_STATUSES.map(([number]) => number)
+  );
+});

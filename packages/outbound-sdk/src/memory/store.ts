@@ -75,3 +75,35 @@ export const sendsFrom = (
     )
   );
 };
+
+/** The addresses of the senders that list the campaign; those with no address cannot be named in a selection. */
+export const listedAddresses = (
+  data: MemoryData,
+  campaignId: string
+): string[] =>
+  (data.senders ?? []).flatMap((sender) =>
+    sender.address !== undefined &&
+    (sender.campaignIds ?? []).includes(campaignId)
+      ? [sender.address]
+      : []
+  );
+
+/** The senders a campaign sends from, or every sender when none is asked for. */
+export const sendersOf = (
+  data: MemoryData,
+  campaignId: string | undefined
+): MemorySender[] => {
+  if (campaignId === undefined) {
+    return [...(data.senders ?? [])];
+  }
+
+  const campaign = (data.campaigns ?? []).find(
+    (each) => each.id === campaignId
+  );
+
+  return (data.senders ?? []).filter((sender) =>
+    campaign === undefined
+      ? (sender.campaignIds ?? []).includes(campaignId)
+      : sendsFrom(campaign, sender)
+  );
+};

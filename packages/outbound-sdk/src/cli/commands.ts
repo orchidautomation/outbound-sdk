@@ -36,7 +36,7 @@ import {
   walkOptions,
 } from "./inputs.ts";
 import type { CommandInput } from "./inputs.ts";
-import { runInsight } from "./insight-command.ts";
+import { runInsight, sendersWithCampaigns } from "./insight-command.ts";
 import {
   listedReplies,
   listing,
@@ -419,11 +419,17 @@ const COMMAND_TABLE = {
     },
   },
   senders: {
-    flags: ["cursor", "jsonl", "limit"],
-    help: "senders [--limit N] [--cursor C] [--jsonl]",
+    flags: ["cursor", "jsonl", "limit", "with-campaigns"],
+    help: "senders [--limit N] [--cursor C] [--jsonl] [--with-campaigns]  --with-campaigns gives each sender's campaigns, of any status, from the campaigns' own settings in a few shared reads; --limit counts senders, and --cursor cannot be used with it",
     positionals: 0,
-    run: (outbound, input) =>
-      listing(outbound.senders.listAll(walkOptions(input)), input, "sender"),
+    run: async (outbound, input) =>
+      input.flags["with-campaigns"] === true
+        ? await sendersWithCampaigns(outbound, input)
+        : await listing(
+            outbound.senders.listAll(walkOptions(input)),
+            input,
+            "sender"
+          ),
   },
   stats: {
     flags: ["by", "from", "jsonl", "scope", "sender", "to"],

@@ -298,9 +298,13 @@ const load = (problems: boolean, senders: number): SenderLoad => ({
     campaigns: 4,
     campaignsAtRisk: problems ? 1 : 0,
     overused: problems ? 1 : 0,
+    overusedPools: 0,
+    pools: 0,
     senders,
     unused: problems ? 3 : 0,
+    unusedInStatuses: problems ? 3 : 0,
   },
+  pools: [],
   unused: problems
     ? [
         sender("b@example.com", null),
@@ -308,6 +312,7 @@ const load = (problems: boolean, senders: number): SenderLoad => ({
         sender(null, null),
       ]
     : [],
+  unusedInStatuses: [],
 });
 
 test("sender_load lists overused senders, thin campaigns and idle senders", () => {

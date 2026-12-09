@@ -30,7 +30,13 @@ import type {
   MemoryMessage,
 } from "./data.ts";
 import { queryStats } from "./stats.ts";
-import { findCampaign, notFound, paginate, sendsFrom } from "./store.ts";
+import {
+  findCampaign,
+  notFound,
+  paginate,
+  sendersOf,
+  sendsFrom,
+} from "./store.ts";
 import type { Store } from "./store.ts";
 
 export interface MemoryOptions {
@@ -58,7 +64,7 @@ const FULL_CAPABILITIES: CapabilityDeclaration = {
   "campaigns.byTag": "client",
   "campaigns.progress": true,
   "campaigns.settings": true,
-  "campaigns.settingsList": true,
+  "campaigns.settingsList": false,
   "campaigns.status": "server",
   "leads.byCampaign": true,
   "leads.byDomain": true,
@@ -319,17 +325,7 @@ const listers = (store: Store): Listers => {
         )
       ),
     listSenders: (query) => {
-      const campaign = (data.campaigns ?? []).find(
-        (each) => each.id === query.campaignId
-      );
-
-      const seeds = (data.senders ?? []).filter(
-        (sender) =>
-          query.campaignId === undefined ||
-          (campaign === undefined
-            ? (sender.campaignIds ?? []).includes(query.campaignId)
-            : sendsFrom(campaign, sender))
-      );
+      const seeds = sendersOf(data, query.campaignId);
 
       return Promise.resolve(
         paginate(
@@ -373,7 +369,20 @@ export const memory = (options: MemoryOptions = {}): Adapter => {
   };
 
   const data = options.data ?? {};
-  const capabilities = { ...FULL_CAPABILITIES, ...options.capabilities };
+
+  // Campaign settings list the senders a campaign names only when the data
+  // names some, so data without a selection exercises the per-campaign path.
+  const namesSenders = (data.campaigns ?? []).some(
+    (seed) =>
+      (seed.settings?.senderAddresses?.length ?? 0) > 0 ||
+      (seed.settings?.senderTags?.length ?? 0) > 0
+  );
+
+  const capabilities = {
+    ...FULL_CAPABILITIES,
+    "campaigns.settingsList": namesSenders,
+    ...options.capabilities,
+  };
 
   const channels = new Map(
     (data.campaigns ?? []).map((seed) => [seed.id, seed.channel ?? "email"])

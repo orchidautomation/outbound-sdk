@@ -15,7 +15,7 @@ import {
 } from "./account.ts";
 import { toLead, toSubsequence } from "./data.ts";
 import type { MemoryCampaign } from "./data.ts";
-import { findCampaign, notFound, paginate, sendsFrom } from "./store.ts";
+import { findCampaign, listedAddresses, notFound, paginate } from "./store.ts";
 import type { Store } from "./store.ts";
 
 type AccountReads = Pick<
@@ -45,18 +45,13 @@ export const accountReads = (store: Store): AccountReads => {
     (data.leads ?? []).filter((lead) => (lead.listIds ?? []).includes(listId))
       .length;
 
-  // The senders that list the campaign are the ones it names; any of those
-  // with no address cannot be named in a selection, so are left out.
+  // The senders that list the campaign are the ones it names.
   const settingsOf = (campaign: MemoryCampaign) =>
     toSettings(
       identity,
       campaign.id,
       campaign.settings ?? {},
-      (data.senders ?? []).flatMap((sender) =>
-        sender.address !== undefined && sendsFrom(campaign, sender)
-          ? [sender.address]
-          : []
-      )
+      listedAddresses(data, campaign.id)
     );
 
   return {
