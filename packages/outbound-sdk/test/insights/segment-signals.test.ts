@@ -199,6 +199,27 @@ test("segment_signals gives null, never 0, where the tool reports no reply state
   assert.equal(data.totals.replied, null);
 });
 
+test("segment_signals divides by all leads when engagement has no contact time", async () => {
+  // EmailBison's shape: engagement counts on every lead, no contact time on any.
+  const undated: MemoryData = {
+    campaigns: DATA.campaigns ?? [],
+    leads: Array.from({ length: 4 }, (_, index) => ({
+      campaignId: "c1",
+      custom: { industry: "SaaS" },
+      engagement: { replies: index === 0 ? 1 : 0 },
+      id: `x${index}`,
+    })),
+  };
+
+  const { data } = await run({ min_group_size: 1 }, undated);
+  const group = data.fields[0]?.groups[0];
+  assert.ok(group);
+  assert.equal(group.basis, "leads");
+  assert.equal(group.base, 4);
+  assert.equal(group.replied, 1);
+  assert.equal(group.replyRate?.rate, 0.25);
+});
+
 test("segment_signals skips sparse and free-text custom fields with a reason", async () => {
   const { data } = await run({ max_values: 5, min_group_size: 3 });
 

@@ -140,7 +140,17 @@ export interface GroupOptions {
   readonly min: number;
   /** `true` when `max_leads` stopped the lead read, so every group is a sample. */
   readonly sampled: boolean;
+  /**
+   * `true` when some lead of the whole read has a contact time, so the tool
+   * says who was contacted. A vendor that reports engagement without contact
+   * times (EmailBison) would otherwise count only the leads that replied.
+   */
+  readonly contactKnown: boolean;
 }
+
+/** Whether any lead read reports when it was last contacted. */
+export const contactReported = (leads: readonly Lead[]): boolean =>
+  leads.some((lead) => (lead.engagement?.lastContactedAt ?? null) !== null);
 
 /** One group's counts, rates and evidence. */
 export const groupOf = (
@@ -151,7 +161,9 @@ export const groupOf = (
   name?: string | null
 ): SegmentGroup => {
   const own = leads.flatMap((lead) => outcomes.get(lead.ref) ?? []);
-  const known = leads.every((lead) => lead.engagement !== null);
+
+  const known =
+    options.contactKnown && leads.every((lead) => lead.engagement !== null);
 
   const base = known
     ? own.filter((each) => each.contacted).length

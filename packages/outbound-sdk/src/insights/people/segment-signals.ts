@@ -13,9 +13,15 @@ import { refOf } from "../ref.ts";
 import { groupLeads } from "../senders/recipient-domains.ts";
 import { hasReplied, positiveLabelsField, readCappedFlag } from "./read.ts";
 import { analyseFields, domainOf } from "./segment-fields.ts";
-import type { DomainSources, SkippedField } from "./segment-fields.ts";
-import { dimensionOf, groupOf, outcomesOf } from "./segment-groups.ts";
+import type { DomainSources, SkippedField, Usable } from "./segment-fields.ts";
+import {
+  contactReported,
+  dimensionOf,
+  groupOf,
+  outcomesOf,
+} from "./segment-groups.ts";
 import type {
+  GroupOptions,
   Outcome,
   SegmentDimension,
   SegmentGroup,
@@ -82,8 +88,6 @@ const input = z.object({
   positive_labels: positiveLabelsField,
 });
 
-type Input = z.infer<typeof input>;
-
 export interface SegmentField extends SegmentDimension {
   readonly key: string;
   /** Leads with a value for the field, over leads read. */
@@ -125,15 +129,12 @@ export interface SegmentSignals {
 interface Read {
   readonly leads: readonly Lead[];
   readonly outcomes: ReadonlyMap<string, Outcome>;
-  readonly options: { readonly min: number; readonly sampled: boolean };
+  readonly options: GroupOptions;
   readonly limit: number;
 }
 
-const fieldGroups = (read: Read, values: Input): SegmentField[] =>
-  analyseFields(read.leads, {
-    maxValues: values.max_values,
-    minCoverage: values.min_coverage,
-  }).usable.map((usable) => ({
+const fieldGroups = (read: Read, usables: readonly Usable[]): SegmentField[] =>
+  usables.map((usable) => ({
     coverage: {
       count: usable.leadsWithValue,
       of: read.leads.length,
@@ -295,24 +296,30 @@ export const segmentSignals = defineInsight({
     const state: Read = {
       leads: read.items,
       limit: values.limit,
-      options: { min: values.min_group_size, sampled: read.capped },
+      options: {
+        contactKnown: contactReported(read.items),
+        min: values.min_group_size,
+        sampled: read.capped,
+      },
       outcomes,
     };
 
     const total = groupOf("all", read.items, outcomes, state.options);
 
+    const analysis = analyseFields(read.items, {
+      maxValues: values.max_values,
+      minCoverage: values.min_coverage,
+    });
+
     const answer: SegmentSignals = {
       campaign: refOf(outbound, values.campaign),
       domains: domainGroups(context, state),
-      fields: fieldGroups(state, values),
+      fields: fieldGroups(state, analysis.usable),
       lists: await listGroups(context, state),
       maxValues: values.max_values,
       minCoverage: values.min_coverage,
       minGroupSize: values.min_group_size,
-      skippedFields: analyseFields(read.items, {
-        maxValues: values.max_values,
-        minCoverage: values.min_coverage,
-      }).skipped,
+      skippedFields: analysis.skipped,
       totals: {
         autoOnly: read.items.filter(
           (lead) =>
