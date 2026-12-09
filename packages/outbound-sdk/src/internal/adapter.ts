@@ -3,6 +3,7 @@
 // unsupported feature. The wrapper does all of that.
 
 import type { CapabilityDeclaration } from "./capabilities.ts";
+import type { CountUnits } from "./count-units.ts";
 import type {
   BlockEntry,
   CampaignProgress,
@@ -290,6 +291,12 @@ export interface Adapter<Native extends NativeCatalog = NoNative> {
    * field is one the vendor reports.
    */
   readonly fields?: FieldDeclaration | undefined;
+  /**
+   * What each reply count of a `MetricRow` counts on this vendor: people or
+   * messages, and whether automatic replies are in `replied`. Omitted: the
+   * CLI says the adapter does not declare it.
+   */
+  readonly countUnits?: CountUnits | undefined;
   /**
    * Set by `combine()` in place of `fields`: the coverage of the members read
    * as one.

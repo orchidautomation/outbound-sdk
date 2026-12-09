@@ -5,6 +5,7 @@
 
 import type { OperationCost } from "../internal/adapter.ts";
 import type { CapabilityDeclaration } from "../internal/capabilities.ts";
+import type { CountUnits } from "../internal/count-units.ts";
 import type { FieldDeclaration } from "../internal/fields.ts";
 import type { LimitDeclaration } from "../internal/limits.ts";
 
@@ -275,3 +276,16 @@ export const caveats: readonly string[] = [
   "Block list entries with an @ are emails, the rest domains.",
   "A message's or reply's url is null: Smartlead documents no link to one master inbox conversation. The app_url and ui_master_inbox_link of its webhooks are documented with the master inbox page only (https://app.smartlead.ai/app/master-inbox), and no read returns a link.",
 ];
+
+/**
+ * What each reply count of a stats row counts on this vendor, kept equal to
+ * the Unit column of `docs/metric-glossary.md` by `metric-glossary-doc.test.ts`.
+ */
+export const countUnits: CountUnits = {
+  automaticInReplied: "excludedInRange",
+  positive: { unit: "people", verified: true },
+  replied: { unit: "messages", verified: true },
+  repliedAuto: { unit: "messages", verified: true },
+  repliedAutoTotal: null,
+  repliedTotal: null,
+};

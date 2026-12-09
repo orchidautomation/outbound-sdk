@@ -71,7 +71,7 @@ test("a listing stopped at --limit says so on stderr and in stdout's meta", asyn
   assert.equal(listed.data.items.length, 2);
   assert.match(
     two.err,
-    /^Stopped at 2 leads; more exist\. Pass --limit to read more\.\nTo resume, pass --cursor \S+\.$/u
+    /^Stopped at 2 leads; more exist\. Pass --limit to read more\.\nTo resume, pass --cursor \S+\.\n\d+ of 2 leads? ha(?:s|ve) replied: true\./u
   );
   assert.equal(listed.meta.complete, false);
   assert.deepEqual(listed.meta.notes, two.err.split("\n"));

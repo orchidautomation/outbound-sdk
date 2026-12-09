@@ -446,15 +446,22 @@ test("a partial campaign name says which campaign it matched, an exact one does 
     numbered()
   );
 
-  assert.deepEqual(exact.json().meta.notes, []);
-  assert.equal(exact.err, "");
+  // Only the sentence saying what the stats count, no name-match note.
+  assert.deepEqual(
+    exact.json().meta.notes.filter((each) => !each.startsWith("Reply counts")),
+    []
+  );
+  assert.equal(exact.err.includes("matched"), false);
 
   const byId = await cli(
     ["campaign", "102", "--stats", "--compact"],
     numbered()
   );
 
-  assert.deepEqual(byId.json().meta.notes, []);
+  assert.deepEqual(
+    byId.json().meta.notes.filter((each) => !each.startsWith("Reply counts")),
+    []
+  );
 });
 
 test("a tool given a partial campaign name says which campaign it matched", async () => {

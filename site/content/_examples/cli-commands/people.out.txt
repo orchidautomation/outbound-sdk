@@ -86,6 +86,7 @@ $ outbound health mbx_1
 $ outbound leads --campaign cmp_founders --limit 1
 Stopped at 1 lead; more exist. Pass --limit to read more.
 To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjoiaWQ2MnNoeWMzdHciLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9.
+1 of 1 lead has replied: true. replied is the vendor's own flag on the lead, not counted from reply messages; `outbound replies` lists the reply messages the tool's inbox holds, which can cover fewer leads (automatic replies, emails the tool no longer lists, replies matched to no lead).
 {
   "data": {
     "items": [
@@ -139,7 +140,8 @@ To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjo
     "complete": false,
     "notes": [
       "Stopped at 1 lead; more exist. Pass --limit to read more.",
-      "To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjoiaWQ2MnNoeWMzdHciLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9."
+      "To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjoiaWQ2MnNoeWMzdHciLCJ2IjoyLCJ3IjoiZGVmYXVsdCJ9.",
+      "1 of 1 lead has replied: true. replied is the vendor's own flag on the lead, not counted from reply messages; `outbound replies` lists the reply messages the tool's inbox holds, which can cover fewer leads (automatic replies, emails the tool no longer lists, replies matched to no lead)."
     ],
     "provider": "memory",
     "requests": 0,
@@ -152,7 +154,8 @@ To resume, pass --cursor eyJhIjoibGVhZHMubGlzdCIsIm4iOjEsInAiOiJtZW1vcnkiLCJxIjo
 (exit code 3)
 
 $ outbound leads --list lst_founders --compact
-{"data":{"items":[{"provider":"memory","ref":"memory:default:lead_1","schemaVersion":1,"sourceId":"lead_1","workspaceId":"default","bounced":null,"progress":"unknown","replied":true,"status":"replied","unsubscribed":null,"campaignRef":"memory:default:cmp_founders","company":"Example Co","companyLinkedinUrl":null,"createdAt":"2026-10-30T10:00:00.000Z","custom":{},"email":"person1@example.com","engagement":{"clicks":null,"lastContactedAt":"2026-11-11T14:00:00.000Z","lastOpenedAt":null,"lastRepliedAt":"2026-11-12T09:30:00.000Z","opens":2,"repliedStepIndex":null,"replies":1,"stepIndex":0},"firstName":"Alex","interest":"Interested","interestCategory":null,"tags":[],"lastName":"Example","linkedinUrl":null,"location":null,"meeting":null,"phone":null,"recipientMailProvider":null,"title":"Founder","website":null,"personKey":"email:person1@example.com","personKeys":["email:person1@example.com"]},{"provider":"memory","ref":"memory:default:lead_2","schemaVersion":1,"sourceId":"lead_2","workspaceId":"default","bounced":null,"progress":"active","replied":null,"status":"active","unsubscribed":null,"campaignRef":"memory:default:cmp_founders","company":"Sample Ltd","companyLinkedinUrl":null,"createdAt":"2026-10-31T10:00:00.000Z","custom":{},"email":"person2@example.com","engagement":null,"firstName":"Sam","interest":null,"interestCategory":null,"tags":[],"lastName":"Sample","linkedinUrl":null,"location":null,"meeting":null,"phone":null,"recipientMailProvider":null,"title":"CEO","website":null,"personKey":"email:person2@example.com","personKeys":["email:person2@example.com"]}]},"meta":{"complete":true,"notes":[],"provider":"memory","requests":0,"throttledMs":0},"ok":true}
+1 of 2 leads has replied: true. replied is the vendor's own flag on the lead, not counted from reply messages; `outbound replies` lists the reply messages the tool's inbox holds, which can cover fewer leads (automatic replies, emails the tool no longer lists, replies matched to no lead).
+{"data":{"items":[{"provider":"memory","ref":"memory:default:lead_1","schemaVersion":1,"sourceId":"lead_1","workspaceId":"default","bounced":null,"progress":"unknown","replied":true,"status":"replied","unsubscribed":null,"campaignRef":"memory:default:cmp_founders","company":"Example Co","companyLinkedinUrl":null,"createdAt":"2026-10-30T10:00:00.000Z","custom":{},"email":"person1@example.com","engagement":{"clicks":null,"lastContactedAt":"2026-11-11T14:00:00.000Z","lastOpenedAt":null,"lastRepliedAt":"2026-11-12T09:30:00.000Z","opens":2,"repliedStepIndex":null,"replies":1,"stepIndex":0},"firstName":"Alex","interest":"Interested","interestCategory":null,"tags":[],"lastName":"Example","linkedinUrl":null,"location":null,"meeting":null,"phone":null,"recipientMailProvider":null,"title":"Founder","website":null,"personKey":"email:person1@example.com","personKeys":["email:person1@example.com"]},{"provider":"memory","ref":"memory:default:lead_2","schemaVersion":1,"sourceId":"lead_2","workspaceId":"default","bounced":null,"progress":"active","replied":null,"status":"active","unsubscribed":null,"campaignRef":"memory:default:cmp_founders","company":"Sample Ltd","companyLinkedinUrl":null,"createdAt":"2026-10-31T10:00:00.000Z","custom":{},"email":"person2@example.com","engagement":null,"firstName":"Sam","interest":null,"interestCategory":null,"tags":[],"lastName":"Sample","linkedinUrl":null,"location":null,"meeting":null,"phone":null,"recipientMailProvider":null,"title":"CEO","website":null,"personKey":"email:person2@example.com","personKeys":["email:person2@example.com"]}]},"meta":{"complete":true,"notes":["1 of 2 leads has replied: true. replied is the vendor's own flag on the lead, not counted from reply messages; `outbound replies` lists the reply messages the tool's inbox holds, which can cover fewer leads (automatic replies, emails the tool no longer lists, replies matched to no lead)."],"provider":"memory","requests":0,"throttledMs":0},"ok":true}
 
 $ outbound lists
 {
