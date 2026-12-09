@@ -5,7 +5,6 @@ import { z } from "zod";
 import type { MetricRow } from "../../internal/entities.ts";
 import type { MetricCounts } from "../../internal/metrics.ts";
 import { plural } from "../../internal/numbers.ts";
-import { noun } from "../../internal/plural.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
 import { rangeFields, timezoneField } from "../fields.ts";
@@ -21,6 +20,18 @@ import {
   splitStats,
 } from "./shared.ts";
 import type { Base, Measured, RateBasis } from "./shared.ts";
+import {
+  checkSteps,
+  inDoubt,
+  leftOut,
+  reasonInDoubt,
+  whyNoSenders,
+} from "./variant-senders.ts";
+import type {
+  Comparability,
+  SenderMix,
+  SenderSample,
+} from "./variant-senders.ts";
 
 const METRICS = ["replied", "positive", "opened", "clicked"] as const;
 
@@ -43,6 +54,15 @@ const input = z.object({
       "The campaign's ref, for example `instantly:acme:abc123`, or its name"
     ),
   ...rangeFields,
+  max_messages: z
+    .number()
+    .int()
+    .min(0)
+    .max(5000)
+    .default(500)
+    .describe(
+      "The most messages read to check each variant's senders. A page of messages costs 1 request. 0 skips the check."
+    ),
   metric: z
     .enum(METRICS)
     .default("replied")
@@ -78,6 +98,11 @@ export interface TestedVariant {
   readonly enoughData: boolean;
   /** Two-sided p-value against the leader. `null` for the leader, a variant not compared, and two rates that are both 0 or both 1. */
   readonly pValueVsLeader: number | null;
+  /**
+   * Where this variant's sampled sends came from. `null` when the senders were
+   * not checked or the variant was not compared.
+   */
+  readonly senderMix: SenderMix | null;
 }
 
 export interface VariantStepTest extends StepPosition {
@@ -89,8 +114,26 @@ export interface VariantStepTest extends StepPosition {
   /** A rough number of further sends, over all variants, before there can be a verdict. `null` when it cannot be estimated or there is a winner. */
   readonly moreSendsNeeded: number | null;
   readonly reason: string;
+  /**
+   * Whether the compared variants went out through the same senders and
+   * domains in similar proportions: `spillover` when one sender or domain
+   * carries far more of one variant's sends, `not_comparable` when on top of
+   * that they share hardly a domain. A `winner` that is not `comparable` is
+   * not a clear winner; the gap may come from deliverability, not copy. `null`
+   * when the senders could not be checked, with the reason in
+   * `comparabilityReasons`; never `comparable` then.
+   */
+  readonly comparability: Comparability | null;
+  /** The gaps found, at most three, or why `comparability` is `null`. */
+  readonly comparabilityReasons: readonly string[];
   readonly variants: readonly TestedVariant[];
 }
+
+/** A step before its senders are checked. */
+type Bare = Omit<
+  VariantStepTest,
+  "comparability" | "comparabilityReasons" | "variants"
+> & { readonly variants: readonly Omit<TestedVariant, "senderMix">[] };
 
 export interface VariantTest {
   readonly campaign: string;
@@ -109,11 +152,19 @@ export interface VariantTest {
   readonly finding: string;
   /** Winners first, then steps with no difference yet, then steps with too little data. */
   readonly steps: readonly VariantStepTest[];
+  /**
+   * What the sender check read. `null` when it read no messages: the tool does
+   * not name each message's sender and variant, `max_messages` is 0, or no
+   * step was compared.
+   */
+  readonly senderSample: SenderSample | null;
   readonly totals: {
     readonly stepsTested: number;
     readonly winners: number;
     readonly noDifferenceYet: number;
     readonly tooLittleData: number;
+    /** Winners whose variants did not go out through the same senders. */
+    readonly winnersInDoubt: number;
   };
 }
 
@@ -225,7 +276,7 @@ const tooLittle = (
   candidates: readonly Candidate[],
   settings: Settings,
   comparable: boolean
-): VariantStepTest => ({
+): Bare => ({
   leader: null,
   // More sends do not give variants with different bases a common one.
   moreSendsNeeded: comparable ? shortfall(candidates, settings.minSent) : null,
@@ -241,7 +292,7 @@ const testStep = (
   candidates: readonly Candidate[],
   settings: Settings,
   comparable: boolean
-): VariantStepTest => {
+): Bare => {
   if (!comparable) {
     return tooLittle(step, candidates, settings, false);
   }
@@ -276,10 +327,7 @@ const testStep = (
   const beatsAll = [...tests.values()].every((test) => test?.significant);
   const skipped = candidates.length - ready.length;
 
-  const aside =
-    skipped === 0
-      ? ""
-      : ` ${plural(skipped, "variant")} with too little data ${noun(skipped, "was", "were")} left out.`;
+  const aside = leftOut(skipped);
 
   const variants = candidates.map((each) => ({
     ...each,
@@ -321,7 +369,7 @@ const stepTest = (
   step: number,
   variants: ReadonlyMap<string, MetricCounts>,
   settings: Settings
-): VariantStepTest => {
+): Bare => {
   const entries = [...variants];
 
   const { bases, comparable } = sharedBases(
@@ -380,26 +428,39 @@ const findingOf = (
     return "The vendor does not report results by variant for this campaign, so there is nothing to compare.";
   }
 
-  return totals.stepsTested === 0
-    ? "No step has two variants to compare: every step with stats has one variant."
-    : `${plural(totals.winners, "step")} with a real winner out of ${totals.stepsTested} tested.`;
+  if (totals.stepsTested === 0) {
+    return "No step has two variants to compare: every step with stats has one variant.";
+  }
+
+  return totals.winnersInDoubt === 0
+    ? `${plural(totals.winners, "step")} with a real winner out of ${totals.stepsTested} tested.`
+    : `${plural(totals.winners, "step")} with a winner out of ${totals.stepsTested} tested; ${totals.winnersInDoubt} of them went out through uneven senders, so ${totals.winnersInDoubt === 1 ? "it is" : "they are"} not a clear winner.`;
 };
 
 const countOf = (
-  steps: readonly VariantStepTest[],
+  steps: readonly { readonly verdict: VariantVerdict }[],
   verdict: VariantVerdict
 ): number => steps.filter((step) => step.verdict === verdict).length;
 
 export const variantTest = defineInsight({
   description:
-    "Whether a campaign's A/B winner is real. For each step with two or more variants, tests every variant against the leader by a two-proportion test and returns the rates with 95% intervals, the leader and a verdict: winner, no_difference_yet or too_little_data, with the p-value and a rough number of sends still needed. Use it before pausing a variant. Costs 1 request. A null count or rate is not reported, never 0.",
+    "Whether a campaign's A/B winner is real. For each step with two or more variants, tests every variant against the leader by a two-proportion test and returns the rates with 95% intervals, the leader and a verdict: winner, no_difference_yet or too_little_data, with the p-value and a rough number of sends still needed. Also checks, from a capped read of the campaign's sent messages, whether each step's variants went out through the same senders and domains: comparability is comparable, spillover or not_comparable, and a winner on uneven senders is not called clear because the gap may be deliverability, not copy. It is null with a reason where the tool's messages do not name their sender and variant. Use it before pausing a variant. Costs 1 request, plus 1 per page of messages up to max_messages where the tool's sent messages name their sender and variant. A null count or rate is not reported, never 0.",
   inputSchema: input,
   key: "variantTest",
-  cost: (_input, price) => price.one("stats"),
+  cost: (values, price) =>
+    price.one("stats") +
+    (values.max_messages > 0 &&
+    whyNoSenders(price.capabilities, price.fields) === null
+      ? price.upTo(1) * price.list("messages.list", values.max_messages)
+      : 0),
+  scales: "max_messages",
   name: "variant_test",
   needs: ["stats.byStep"],
   next: "Use step_funnel to see how much of the campaign's replies the tested step brings, or copy_audit to check the losing variant's copy.",
-  run: async (context, { alpha, campaign, from, metric, min_sent, to }) => {
+  run: async (
+    context,
+    { alpha, campaign, from, max_messages, metric, min_sent, to }
+  ) => {
     await context.vendorDays({ from, to });
 
     const rows = context.rows(
@@ -411,12 +472,38 @@ export const variantTest = defineInsight({
     const split = splitStats(rows);
     const settings: Settings = { alpha, metric, minSent: min_sent };
 
-    const steps = [...split.steps]
-      .flatMap(([step, stats]) =>
-        stats.variants.size < 2
-          ? []
-          : [stepTest(step, stats.variants, settings)]
-      )
+    const bare = [...split.steps].flatMap(([step, stats]) =>
+      stats.variants.size < 2 ? [] : [stepTest(step, stats.variants, settings)]
+    );
+
+    const { found, sample } = await checkSteps(
+      context,
+      { campaign, from, max: max_messages, to },
+      bare
+    );
+
+    const steps = bare
+      .map((step): VariantStepTest => {
+        // SAFETY: checkSteps gives every step it was passed a result.
+        const checked = found.get(step.stepIndex) as NonNullable<
+          ReturnType<typeof found.get>
+        >;
+
+        return {
+          ...step,
+          comparability: checked.comparability,
+          comparabilityReasons: checked.comparabilityReasons,
+          reason:
+            checked.comparability === "spillover" ||
+            checked.comparability === "not_comparable"
+              ? reasonInDoubt(step, checked, alpha)
+              : step.reason,
+          variants: step.variants.map((each) => ({
+            ...each,
+            senderMix: checked.mixes.get(each.variantKey) ?? null,
+          })),
+        };
+      })
       .toSorted(
         (left, right) =>
           ORDER[left.verdict] - ORDER[right.verdict] ||
@@ -430,6 +517,9 @@ export const variantTest = defineInsight({
       stepsTested: steps.length,
       tooLittleData: countOf(steps, "too_little_data"),
       winners: countOf(steps, "winner"),
+      winnersInDoubt: steps.filter((step) =>
+        inDoubt(step.verdict, step.comparability)
+      ).length,
     };
 
     const result: VariantTest = {
@@ -437,6 +527,7 @@ export const variantTest = defineInsight({
       campaign: refOf(context.outbound, campaign),
       finding: findingOf(reported, totals),
       metric,
+      senderSample: sample,
       steps,
       totals,
       variantStatsReported: reported,

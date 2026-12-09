@@ -8,7 +8,7 @@ import { createOutbound, makeRef } from "../../src/index.ts";
 import type { Adapter, MetricRow } from "../../src/index.ts";
 import { insights } from "../../src/insights/index.ts";
 import { memory } from "../../src/memory/index.ts";
-import type { MemoryData } from "../../src/memory/index.ts";
+import type { MemoryData, MemoryOptions } from "../../src/memory/index.ts";
 
 export const WORKSPACE = "agency";
 
@@ -66,9 +66,10 @@ const toRow = (provider: string, seed: StepRow): MetricRow => ({
 export const toolWithRows = (
   data: MemoryData,
   rows: readonly StepRow[],
-  name = "memory"
+  name = "memory",
+  options: Omit<MemoryOptions, "data" | "name" | "workspaceId"> = {}
 ): Adapter => {
-  const base = memory({ data, name, workspaceId: WORKSPACE });
+  const base = memory({ ...options, data, name, workspaceId: WORKSPACE });
 
   return {
     ...base,
@@ -84,9 +85,13 @@ export const toolWithRows = (
 };
 
 /** An instance over one tool with hand-written step stats. */
-export const withRows = (data: MemoryData, rows: readonly StepRow[]) =>
+export const withRows = (
+  data: MemoryData,
+  rows: readonly StepRow[],
+  options: Omit<MemoryOptions, "data" | "name" | "workspaceId"> = {}
+) =>
   createOutbound({
-    adapter: toolWithRows(data, rows),
+    adapter: toolWithRows(data, rows, "memory", options),
     plugins: [insights()],
   });
 

@@ -108,6 +108,20 @@ const DATA_FOR: Readonly<Record<string, MemoryData>> = {
       })),
     ],
   },
+  // variant_test reads messages only when a step has two variants to compare.
+  "variant_test max_messages": {
+    ...DATA,
+    stats: [
+      ...(DATA.stats ?? []),
+      ...["A", "B"].map((variantKey) => ({
+        campaignId: "c1",
+        counts: { replied: 20, sent: 500 },
+        date: daysAgo(5).slice(0, 10),
+        stepIndex: 0,
+        variantKey,
+      })),
+    ],
+  },
   // copy_audit reads leads only when copy is written per lead in variables.
   "copy_audit max_leads": {
     ...DATA,

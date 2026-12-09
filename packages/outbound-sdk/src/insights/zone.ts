@@ -3,6 +3,7 @@
 // UTC. Event times are re-bucketed with it. A vendor's daily counts are
 // already cut at the vendor's midnight, so `vendorDays` says so.
 
+import type { TimeRange } from "../internal/adapter.ts";
 import type { Campaign } from "../internal/entities.ts";
 import { localTimezone } from "../internal/local-day.ts";
 import type { LocalTimezone, TimezoneValue } from "../internal/local-day.ts";
@@ -180,5 +181,27 @@ export const dayZones = (run: ZoneRun): DayZones => {
 
       return value === null ? null : localTimezone(value);
     },
+  };
+};
+
+/** The instants `from` and `to` cover: local days in `zone`, UTC days without one. */
+export const dayInstants = (
+  from: string | null | undefined,
+  to: string | null | undefined,
+  zone: LocalTimezone | null
+): TimeRange => {
+  const start = (day: string): string =>
+    zone === null
+      ? `${day}T00:00:00.000Z`
+      : new Date(zone.bounds(day).start).toISOString();
+
+  const end = (day: string): string =>
+    zone === null
+      ? `${day}T23:59:59.999Z`
+      : new Date(zone.bounds(day).end - 1).toISOString();
+
+  return {
+    since: from === null || from === undefined ? undefined : start(from),
+    until: to === null || to === undefined ? undefined : end(to),
   };
 };
