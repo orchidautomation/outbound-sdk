@@ -335,3 +335,20 @@ test("segment_signals says so when no lead names its list", async () => {
   assert.equal(data.lists?.ungrouped, 10);
   assert.ok(meta.notes.includes("No lead read names the list it came from."));
 });
+
+test("segment_signals says so when the tool cannot list a campaign's replies, and leaves left-company unknown", async () => {
+  const { data, meta } = await single(DATA, {
+    "replies.list": false,
+  }).insights.segmentSignals(
+    { campaign: CAMPAIGN, max_values: 5, min_group_size: 3 },
+    { now: NOW }
+  );
+
+  assert.equal(data.totals.repliesRead, null);
+  assert.equal(data.totals.leftCompany, null);
+  // The vendor's per-lead counts stand, and its out-of-office label still keeps l4 out.
+  assert.equal(data.totals.replied, 3);
+  assert.ok(
+    meta.notes.some((note) => note.includes("cannot list a campaign's replies"))
+  );
+});
