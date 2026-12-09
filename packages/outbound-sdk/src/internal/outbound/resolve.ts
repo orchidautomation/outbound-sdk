@@ -16,6 +16,12 @@ const ENCODED_SEPARATOR = /%(?:2f|5c|2e)|\\/iu;
 // path part counts: an escape in the query string is a value, not a route.
 const ENCODED_CHARACTER = /%[0-9a-f]{2}/iu;
 
+// The URL parser silently deletes tab, carriage return and line feed, so
+// `%7<TAB>3` passes the two checks above as typed and is sent as `%73`. No
+// control character belongs in a path, so none is let through.
+// oxlint-disable-next-line no-control-regex -- matching control characters is the point.
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/u;
+
 export interface Target {
   /** The URL that will be sent. */
   readonly url: string;
@@ -33,14 +39,20 @@ export const refuse = (core: Core, message: string): OutboundError =>
  * A raw path may not hide anything in percent-encoding: it is typed by the
  * caller, and the vendor may decode it into a different endpoint than the one
  * the rules judged. Spell the characters out; a query value may stay encoded.
+ * Control characters are refused first: the URL parser would drop them and
+ * rejoin the halves of an escape the checks never saw whole.
  */
 export const refuseHiddenSeparator = (core: Core, path: string): void => {
   const [route = ""] = path.split(/[?#]/u, 1);
 
-  if (ENCODED_SEPARATOR.test(path) || ENCODED_CHARACTER.test(route)) {
+  if (
+    CONTROL_CHARACTER.test(path) ||
+    ENCODED_SEPARATOR.test(path) ||
+    ENCODED_CHARACTER.test(route)
+  ) {
     throw new OutboundError(
       "Invalid",
-      "A raw path may not contain a backslash or a percent-encoded character: write the character itself",
+      "A raw path may not contain a control character, a backslash or a percent-encoded character: write the character itself",
       { provider: core.adapter.name }
     );
   }
