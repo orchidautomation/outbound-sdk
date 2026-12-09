@@ -90,7 +90,7 @@ With a stateful `dedupe` store, `await outbound.alerts.snooze(alert, seconds)` s
 
 ## Resolved alerts
 
-Set `resolved: true` to get a copy of a previously delivered alert when its rule stops returning that key for the same observed source record. The copy has `event: "resolved"`; firing alerts remain unchanged, with no `event` field. In a notifier, check `alert.event === "resolved"` to identify a resolution; an absent field means the alert is firing. A record missing from a read does not resolve its alerts, because that read did not observe the condition clearing. The store keeps an alert snapshot to produce the resolved copy, including the same message and subject fields your notifier received.
+Set `resolved: true` to get a copy of a previously delivered alert when its rule stops returning that key for the same observed source record. The copy has `event: "resolved"`; firing alerts remain unchanged, with no `event` field. In a notifier, check `alert.event === "resolved"` to identify a resolution; an absent field means the alert is firing. A record missing from a read does not resolve its alerts, because that read did not observe the condition clearing. Nor does a stale read (one served from an older copy, as `failover()` does): it can still fire an alert, but it never resolves or clears one. The next fresh read does. The store keeps an alert snapshot to produce the resolved copy, including the same message and subject fields your notifier received.
 
 ## What it adds
 

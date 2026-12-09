@@ -91,7 +91,8 @@ export const createNotifyRead = (
   statefulEnabled: () => boolean
 ): ((
   fired: readonly FiredAlert[],
-  observations: readonly AlertObservation[]
+  observations: readonly AlertObservation[],
+  clears: boolean
 ) => void) => {
   const notifyAll = (fired: readonly Alert[]): void => {
     queue.track(
@@ -107,14 +108,20 @@ export const createNotifyRead = (
 
   const notifyStateful = (
     dedupe: AlertDedupe,
-    observations: readonly AlertObservation[]
+    observations: readonly AlertObservation[],
+    clears: boolean
   ): void => {
     void queue.enqueue(async () => {
       try {
         await notifyWithState(
           dedupe,
           observations,
-          { now, resolved: options.resolved === true, ttl: options.ttl },
+          {
+            clears,
+            now,
+            resolved: options.resolved === true,
+            ttl: options.ttl,
+          },
           options.notify
         );
       } catch {
@@ -141,7 +148,7 @@ export const createNotifyRead = (
     });
   };
 
-  return (fired, observations) => {
+  return (fired, observations, clears) => {
     if (options.dedupe === undefined) {
       if (fired.length > 0) {
         notifyAll(fired.map((each) => each.alert));
@@ -152,7 +159,7 @@ export const createNotifyRead = (
 
     if (statefulDedupe !== undefined && statefulEnabled()) {
       if (fired.length > 0 || options.resolved === true) {
-        notifyStateful(statefulDedupe, observations);
+        notifyStateful(statefulDedupe, observations, clears);
       }
 
       return;
