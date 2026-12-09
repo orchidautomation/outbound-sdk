@@ -62,9 +62,9 @@ risk:
 # the merge gate demands it even where branch protection doesn't.
 review:
   pullfrog: required
-# Agents may merge their own Routine pull requests once every required check
-# passes on the head (orchid-pr's merge gate). Brandon merges everything else,
-# and every release.
+# Agents may merge their own pull requests whose size `sizes` lists, once
+# every required check passes on the head (orchid-pr's merge gate). Brandon
+# merges everything else, and every release.
 merge:
   agents: true
   sizes: [Routine, Elevated]
