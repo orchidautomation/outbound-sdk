@@ -65,8 +65,11 @@ export type {
   CampaignSenderIssue,
   CampaignSenderRisk,
   LoadedSender,
+  OtherCampaign,
   OverusedSender,
   SenderLoad,
+  SenderPool,
+  UnusedSender,
 } from "./sender-load.ts";
 
 export type {

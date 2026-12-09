@@ -33,6 +33,34 @@ type AccountReads = Pick<
   | "listWebhooks"
 >;
 
+/** A campaign's settings, and every campaign's, with the senders each names. */
+const settingsReads = (
+  store: Store
+): Pick<Adapter, "getCampaignSettings" | "listCampaignSettings"> => ({
+  getCampaignSettings: (id) => {
+    const campaign = findCampaign(store, id);
+
+    return Promise.resolve(
+      toSettings(store.identity, id, campaign.settings ?? {}, campaign)
+    );
+  },
+  listCampaignSettings: (query) =>
+    Promise.resolve(
+      paginate(
+        (store.data.campaigns ?? []).map((campaign) =>
+          toSettings(
+            store.identity,
+            campaign.id,
+            campaign.settings ?? {},
+            campaign
+          )
+        ),
+        query,
+        store.pageSize
+      )
+    ),
+});
+
 export const accountReads = (store: Store): AccountReads => {
   const { data, identity, pageSize } = store;
 
@@ -45,6 +73,7 @@ export const accountReads = (store: Store): AccountReads => {
       .length;
 
   return {
+    ...settingsReads(store),
     // Counted from the seeded leads of the campaign, by their progress.
     getCampaignProgress: (id) => {
       findCampaign(store, id);
@@ -68,13 +97,6 @@ export const accountReads = (store: Store): AccountReads => {
         stopped: counted("paused"),
       });
     },
-    getCampaignSettings: (id) => {
-      const campaign = findCampaign(store, id);
-
-      return Promise.resolve(
-        toSettings(identity, id, campaign.settings ?? {}, campaign)
-      );
-    },
     getList: (id) => {
       const seed = data.lists?.find((list) => list.id === id);
 
@@ -89,13 +111,6 @@ export const accountReads = (store: Store): AccountReads => {
         ? Promise.reject(notFound(identity.provider, "Sender", id))
         : Promise.resolve(toHealth(identity, seed, seed.health ?? {}));
     },
-    listCampaignSettings: (query) =>
-      page(
-        (data.campaigns ?? []).map((campaign) =>
-          toSettings(identity, campaign.id, campaign.settings ?? {}, campaign)
-        ),
-        query
-      ),
     listBlocklist: (query) =>
       page(
         (data.blocklist ?? []).map((seed) => toBlockEntry(identity, seed)),

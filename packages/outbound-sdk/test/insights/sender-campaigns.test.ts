@@ -174,6 +174,7 @@ test("sender_campaigns is refused before any request when the tool can neither l
 
 // Instantly, with 270 mailboxes and 12 campaigns: AC1.
 const MAILBOXES = 270;
+
 const account = (
   fixture("instantly", "listAccounts.json") as {
     items: Record<string, unknown>[];
@@ -186,7 +187,9 @@ const campaign = fixture("instantly", "getCampaign.json") as Record<
 >;
 
 const address = (index: number) => `person${index + 1}@example.com`;
+
 const POOL = "01a1d77f-5e57-7861-bab6-41dac7e7804b";
+
 // Statuses 0, 1, 2, 3, 4 and -1 twice each.
 const STATUSES = [0, 1, 2, 3, 4, -1, 0, 1, 2, 3, 4, -1];
 

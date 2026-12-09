@@ -22,7 +22,7 @@ The output shows what the CLI does with the demo data. It does not show what a v
 | `capabilities` | What the chosen adapter can do, its maturity and caveats | `outbound.capabilities`, `maturity`, `caveats` |
 | `campaigns` | Campaigns | `outbound.campaigns.listAll` |
 | `campaign <id or name>` | One campaign, or with a flag its stats, sequence, subsequences or settings | `outbound.campaign(id)` |
-| `senders` | Mailboxes and LinkedIn seats | `outbound.senders.listAll` |
+| `senders` | Mailboxes and LinkedIn seats. `--with-campaigns` gives each sender's campaigns of any status, in a few shared requests, with status names | `outbound.senders.listAll`, `outbound.insights.senderCampaigns` |
 | `health <sender id>` | One sender's DNS, sign-in and warmup state | `outbound.sender(id).health` |
 | `leads` | Leads, across the account or in one campaign or list | `outbound.leads.listAll` |
 | `lists` | Saved lead lists | `outbound.lists.listAll` |
@@ -197,7 +197,7 @@ Bulk rows belong to the CLI and the SDK. The MCP server's tools answer questions
 
 ## tools, tool and insight
 
-`tools` lists the [AI tools](/docs/tools) and the insights, as `outbound mcp` serves them, each with its inputs as JSON Schema in `parameters`, and `tool` runs any of them with the same input a model would send. Given no `--input`, a tool with a required input prints its `name`, `description` and `parameters` instead of failing. `insight` with no name lists the 29 insights with their input schemas, and with a name runs one.
+`tools` lists the [AI tools](/docs/tools) and the insights, as `outbound mcp` serves them, each with its inputs as JSON Schema in `parameters`, and `tool` runs any of them with the same input a model would send. Given no `--input`, a tool with a required input prints its `name`, `description` and `parameters` instead of failing. `insight` with no name lists the 30 insights with their input schemas, and with a name runs one.
 
 <include meta='title="agent.ts"'>../../_examples/cli-commands/agent.ts</include>
 

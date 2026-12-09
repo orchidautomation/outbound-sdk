@@ -118,7 +118,9 @@ export const readCampaignMap = async (
   maxSenders: number
 ): Promise<MappedCampaign[]> => {
   const { capabilities } = context.outbound;
+
   const listing = capabilities["campaigns.settingsList"];
+
   const settings = listing
     ? await readSettings(context)
     : new Map<string, CampaignSettings>();
@@ -186,11 +188,9 @@ export const readCampaignMap = async (
   const unnamed = campaigns.flatMap((campaign) => {
     const selection = settings.get(campaign.ref)?.senderSelection;
 
-    return selection === null || selection === undefined
-      ? []
-      : selection.tags.some((tag) => tag.label === null)
-        ? [campaign.name]
-        : [];
+    const nameless = selection?.tags.some((tag) => tag.label === null);
+
+    return nameless === true ? [campaign.name] : [];
   });
 
   if (unnamed.length > 0) {

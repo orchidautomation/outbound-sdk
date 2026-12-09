@@ -114,6 +114,7 @@ export type {
   LinkedinSeat,
   LoadedSender,
   MappedSender,
+  OtherCampaign,
   OverusedSender,
   ReadinessCounts,
   ReadinessReason,
@@ -123,6 +124,7 @@ export type {
   SenderCampaigns,
   SenderCapacity,
   SenderLoad,
+  SenderPool,
   SettingsAudit,
   SettingsCheck,
   SettingsCheckCounts,
@@ -131,5 +133,6 @@ export type {
   ShortCampaign,
   UnknownProvider,
   UnreadySender,
+  UnusedSender,
   WarmupReadiness,
 } from "./senders/index.ts";

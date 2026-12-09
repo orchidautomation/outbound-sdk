@@ -367,6 +367,7 @@ export const memory = (options: MemoryOptions = {}): Adapter => {
   };
 
   const data = options.data ?? {};
+
   // Settings list only for data that names senders: a vendor with no selection has no such list.
   const capabilities = {
     ...FULL_CAPABILITIES,

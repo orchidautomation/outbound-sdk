@@ -289,17 +289,17 @@ test("instantly: a setting the campaign leaves out is null, and a malformed time
   ]);
 });
 
+const reading = (fields: Record<string, unknown>) =>
+  harness(suite, (request) =>
+    new URL(request.url).pathname === `/api/v2/campaigns/${CAMPAIGN}`
+      ? Response.json(campaignWith(fields))
+      : undefined
+  );
+
 test("instantly: settings show the senders and tags a campaign sends from", async () => {
   const TAG = "01a1d77f-5e57-7861-bab6-41dac7e7804b";
 
-  const read = (fields: Record<string, unknown>) =>
-    harness(suite, (request) =>
-      new URL(request.url).pathname === `/api/v2/campaigns/${CAMPAIGN}`
-        ? Response.json(campaignWith(fields))
-        : undefined
-    );
-
-  const byAddress = read({
+  const byAddress = reading({
     email_list: ["One@Example.com"],
     email_tag_list: [],
   });
@@ -311,7 +311,7 @@ test("instantly: settings show the senders and tags a campaign sends from", asyn
   );
   assert.equal(byAddress.requests.length, 1, "no tag, no label lookup");
 
-  const byTag = read({ email_list: [], email_tag_list: [TAG] });
+  const byTag = reading({ email_list: [], email_tag_list: [TAG] });
 
   assert.deepEqual(
     (await byTag.settle(byTag.outbound.campaign(CAMPAIGN).settings()))
@@ -349,6 +349,64 @@ test("instantly: a tag Instantly no longer has keeps its id with a null label", 
   assert.ok(
     settings.meta.notes.some((note) => note.includes("not email addresses")),
     "the entry that is no address is noted"
+  );
+});
+
+// Status values and names from the API reference's x-enumDescriptions, with the
+// grouping documented in docs/research/instantly.md: the negative values are
+// Instantly pausing the campaign, and 4 (running subsequences) is still active.
+const MAPPED = [
+  [-99, "paused"],
+  [-2, "paused"],
+  [-1, "paused"],
+  [0, "draft"],
+  [1, "active"],
+  [2, "paused"],
+  [3, "completed"],
+  [4, "active"],
+] as const;
+
+const mappingsOf = (request: RecordedRequest): Response | undefined =>
+  new URL(request.url).pathname.startsWith("/api/v2/account-campaign-mappings/")
+    ? Response.json({
+        items: MAPPED.map(([status], index) => ({
+          campaign_id: `01a1d77f-5e23-7a9a-9112-00000000000${index}`,
+          campaign_name: `Campaign ${index}`,
+          status,
+          timestamp_created: "2026-11-14T00:40:11.043Z",
+        })),
+      })
+    : undefined;
+
+test("instantly: a sender's campaigns name every Instantly status, and keep the number in raw", async () => {
+  const { outbound, settle } = harness(suite, mappingsOf);
+
+  const page = await settle(
+    outbound.sender("person1@example.com").campaigns.list()
+  );
+
+  assert.deepEqual(
+    page.items.map((item) => item.status),
+    MAPPED.map(([, name]) => name)
+  );
+  assert.deepEqual(
+    page.items.map((item) => (item.raw as { status: number }).status),
+    MAPPED.map(([status]) => status)
+  );
+});
+
+test("instantly: native senderCampaigns returns Instantly's numbers unchanged", async () => {
+  const { outbound, settle } = harness(suite, mappingsOf);
+
+  const answer = await settle(
+    outbound.native.read("senderCampaigns", { email: "person1@example.com" })
+  );
+
+  const { items } = answer.data as { items: { status: number }[] };
+
+  assert.deepEqual(
+    items.map((item) => item.status),
+    MAPPED.map(([status]) => status)
   );
 });
 

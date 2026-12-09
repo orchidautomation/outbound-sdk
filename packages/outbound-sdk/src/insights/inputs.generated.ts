@@ -1282,9 +1282,9 @@ export interface InsightInputs {
   /** The input of `senderLoad` (the `sender_load` tool). */
   readonly senderLoad: {
     /**
-     * The most campaigns to read. Each costs one listing of its senders.
+     * The most campaigns to read in the given statuses, and the most more in other statuses, to tell which senders are unused. Where the tool lists every campaign's settings they are read together; otherwise each campaign costs one listing of its senders.
      *
-     * A whole number from 1 to 200. Defaults to `50`.
+     * A whole number from 1 to 1000. Defaults to `50`.
      */
     readonly max_campaigns?: number | undefined;
 
