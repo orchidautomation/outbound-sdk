@@ -5,6 +5,7 @@
 
 import type { OperationCost } from "../internal/adapter.ts";
 import type { CapabilityDeclaration } from "../internal/capabilities.ts";
+import type { CountUnits } from "../internal/count-units.ts";
 import type { FieldDeclaration } from "../internal/fields.ts";
 import type { LimitDeclaration } from "../internal/limits.ts";
 
@@ -239,3 +240,16 @@ export const caveats: readonly string[] = [
   "A lead list's size is leads_succeeded.",
   "A message's or reply's url is null: EmailBison documents no link to one master inbox conversation, and no read returns one.",
 ];
+
+/**
+ * What each reply count of a stats row counts on this vendor, kept equal to
+ * the Unit column of `docs/metric-glossary.md` by `metric-glossary-doc.test.ts`.
+ */
+export const countUnits: CountUnits = {
+  automaticInReplied: null,
+  positive: { unit: "people", verified: true },
+  replied: { unit: "people", verified: true },
+  repliedAuto: null,
+  repliedAutoTotal: null,
+  repliedTotal: null,
+};

@@ -146,7 +146,7 @@ What the vendor knows about a sender's deliverability. Its `sourceId` is the sen
 | `linkedinUrl` | `string` or `null` |  |
 | `firstName`, `lastName`, `company`, `title` | `string` or `null` |  |
 | `progress` | `"active"`, `"paused"`, `"completed"`, `"skipped"`, `"unknown"` | Where the lead is in its sequence, whatever came back from it. `skipped` is a lead the vendor decided never to send to, for example a duplicate or one over a domain limit. |
-| `replied`, `bounced`, `unsubscribed` | boolean or `null` | What came back. `null` when the vendor does not say. |
+| `replied`, `bounced`, `unsubscribed` | boolean or `null` | What came back. `null` when the vendor does not say. `replied` is the vendor's own flag on the lead, not counted from reply messages, so the leads it marks can outnumber the people `replies` holds a message from (an automatic reply, an email the tool no longer lists, or a reply matched to no lead). `outbound leads` says so when a listed lead has it. |
 | `status` | `"active"`, `"paused"`, `"completed"`, `"skipped"`, `"replied"`, `"bounced"`, `"unsubscribed"`, `"unknown"` | The headline: `unsubscribed`, `bounced` or `replied` when one of them is known to be true, in that order, and `progress` otherwise. |
 | `phone`, `location` | `string` or `null` | As the vendor stores them. |
 | `website` | `string` or `null` | The company's website or domain, as the vendor stores it. |

@@ -3,6 +3,7 @@
 
 import type { TimeRange } from "../adapter.ts";
 import type { Capabilities } from "../capabilities.ts";
+import type { CountUnits } from "../count-units.ts";
 import type { LimitsSnapshot, OperationOptions } from "../engine/engine.ts";
 import type {
   BlockEntry,
@@ -438,6 +439,12 @@ export interface OutboundApi {
    * such field.
    */
   readonly fields: FieldCoverage;
+  /**
+   * What each reply count of a stats row counts, by provider: people or
+   * messages, whether the vendor documents it, and whether automatic replies
+   * are in `replied`. `null` for an adapter that declares nothing.
+   */
+  readonly countUnits: Readonly<Record<string, CountUnits | null>>;
   readonly campaigns: Collection<Campaign, CampaignFilters>;
   readonly senders: Collection<Sender, SenderFilters>;
   /**

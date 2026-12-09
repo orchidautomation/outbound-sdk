@@ -18,6 +18,7 @@ import {
   searchCampaigns,
   withMatches,
 } from "./by-name.ts";
+import { listedLeads, withCountNotes } from "./count-notes.ts";
 import { drawn, wantsCard } from "./drawn.ts";
 import { Answer, coverageOf, sections } from "./envelope.ts";
 import type { Printed } from "./envelope.ts";
@@ -129,11 +130,15 @@ const COMMAND_TABLE = {
         settings: async () => asJson(await campaign.settings()),
         stats: async () =>
           asJson(
-            await campaign.stats({
-              by,
-              from: dayFlag(input, "from"),
-              to: dayFlag(input, "to"),
-            })
+            withCountNotes(
+              outbound,
+              await campaign.stats({
+                by,
+                from: dayFlag(input, "from"),
+                to: dayFlag(input, "to"),
+              }),
+              input.note
+            )
           ),
         subsequences: () =>
           listing(campaign.subsequences.listAll(), input, "subsequence"),
@@ -280,11 +285,9 @@ const COMMAND_TABLE = {
         since,
       });
 
-      const answer = await listing(
+      const answer = await listedLeads(
         walk,
         input,
-        "lead",
-        undefined,
         windowed ? WINDOW_STOP : undefined
       );
 
@@ -440,13 +443,17 @@ const COMMAND_TABLE = {
         );
       }
 
-      const result = await outbound.stats({
-        by: choice(input, "by", BY),
-        from: dayFlag(input, "from"),
-        scope: sender === undefined ? scope : "sender",
-        scopeId: sender,
-        to: dayFlag(input, "to"),
-      });
+      const result = withCountNotes(
+        outbound,
+        await outbound.stats({
+          by: choice(input, "by", BY),
+          from: dayFlag(input, "from"),
+          scope: sender === undefined ? scope : "sender",
+          scopeId: sender,
+          to: dayFlag(input, "to"),
+        }),
+        input.note
+      );
 
       // A row per line, so a load reads the rows as it reads any listing.
       return input.flags.jsonl === true

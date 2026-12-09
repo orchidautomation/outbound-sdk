@@ -249,7 +249,7 @@ export const leadSchema = z.object({
    * or stored before the field existed still matches the schema.
    */
   recipientMailProvider: recipientMailProviderSchema.nullable().optional(),
-  /** `true` once the lead replied. `null` when the vendor does not say. */
+  /** `true` once the lead replied: the vendor's own flag, not counted from reply messages. `null` when the vendor does not say. */
   replied: z.boolean().nullable(),
   /**
    * The headline: `unsubscribed`, `bounced` or `replied` when one of them is
@@ -465,8 +465,8 @@ export const metricRowSchema = z.object({
   positive: count,
   provider: z.string().min(1),
   /**
-   * People who replied, auto-replies left out: each lead is counted once,
-   * however many replies they sent. Auto-replies are counted in `repliedAuto`.
+   * People who replied, auto-replies left out (those are in `repliedAuto`).
+   * A vendor whose field counts messages fills it anyway: `outbound.countUnits`.
    */
   replied: count,
   /** People whose replies were automatic, counted once each. */

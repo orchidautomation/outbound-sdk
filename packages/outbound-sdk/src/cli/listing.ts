@@ -105,7 +105,11 @@ const listed = async <Item>(
   walk: ListAll<Item>,
   input: ListingInput,
   names: Names,
-  options: Stopped & { readonly stream: boolean }
+  options: Stopped & {
+    readonly stream: boolean;
+    /** Sees every record as it arrives, streamed or held. */
+    readonly observe?: ((item: Item) => void) | undefined;
+  }
 ): Promise<{
   readonly items: Item[];
   readonly coverage: Coverage;
@@ -129,6 +133,7 @@ const listed = async <Item>(
 
       records += 1;
       pending += 1;
+      options.observe?.(item);
 
       if (emit === undefined) {
         items.push(item);
@@ -194,10 +199,12 @@ export const listingOf = async <Item>(
   walk: ListAll<Item>,
   input: ListingInput,
   names: Names,
-  stopped: Stopped
+  stopped: Stopped,
+  observe?: (item: Item) => void
 ): Promise<Answer> => {
   const { coverage, items, walked } = await listed(walk, input, names, {
     ...stopped,
+    observe,
     stream: streams(input),
   });
 

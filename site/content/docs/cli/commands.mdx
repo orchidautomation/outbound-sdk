@@ -155,6 +155,8 @@ A campaign id can be the vendor's id or a `ref` from any record. Other text, suc
   ../../_examples/cli-commands/people.out.txt
 </include>
 
+`leads` adds a note, in `meta.notes` and on standard error, when a listed lead has `replied: true`: how many of the leads listed have it, and that `replied` is the vendor's own flag on the lead, not counted from reply messages, so `outbound replies` can cover fewer people. With `--jsonl` the leads are counted as they stream and the note is on the trailer, not in a record.
+
 ## replies and thread
 
 Each record `replies` prints is one message, not one person: a lead who writes twice is two records. `meta.notes` and standard error say how many people and threads sent them, for example "40 messages from 21 people in 9 threads." A count is left out when a reply has no lead or no thread. `--by person` prints one row per `leadRef` instead, with its `messages`, `firstAt`, `lastAt`, `categories` and `threadIds`; replies with no lead are grouped by thread, with `leadRef` `null`. In this mode `--limit` counts rows (people), not messages. The walk stops when it sees the first reply from a person beyond the limit, so a vendor feed that interleaves replies can omit later replies from a listed person; the result is partial and has no resumable message cursor.
@@ -178,6 +180,8 @@ Each record `replies` prints is one message, not one person: a lead who writes t
 <include lang="text" meta='title="Output"'>
   ../../_examples/cli-commands/account.out.txt
 </include>
+
+`stats` and `campaign --stats` add one sentence per tool in the rows to `meta.notes` and standard error, saying what its reply counts count: which are people and which are messages, what the tool does not document, and whether automatic replies are in `replied`. See [which reply number to report](/docs/api/stats#which-reply-number-to-report). With `--jsonl` the sentence is on the trailer, not in a row.
 
 `webhooks` lists the subscriptions that exist at the vendor. The CLI registers none. `limits` on the in-memory adapter reports a budget that is not a vendor's; on a real adapter it is the adapter's declared [rate limit](/docs/rate-limits) and how much of it this process has used.
 

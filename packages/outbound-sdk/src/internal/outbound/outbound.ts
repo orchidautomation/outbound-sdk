@@ -4,6 +4,7 @@
 import type { Adapter } from "../adapter.ts";
 import { resolveCapabilities } from "../capabilities.ts";
 import type { Capabilities } from "../capabilities.ts";
+import type { CountUnits } from "../count-units.ts";
 import { credentialFingerprint } from "../credential.ts";
 import { RequestEngine } from "../engine/engine.ts";
 import type { LimitsSnapshot, OperationOptions } from "../engine/engine.ts";
@@ -328,6 +329,17 @@ export class Outbound<
     const { adapter } = this.#core;
 
     return adapter.fieldCoverage ?? resolveFields(adapter.fields);
+  }
+
+  get countUnits(): Readonly<Record<string, CountUnits | null>> {
+    const { adapter } = this.#core;
+
+    return Object.fromEntries(
+      (adapter.members ?? [adapter]).map((member) => [
+        member.name,
+        member.countUnits ?? null,
+      ])
+    );
   }
 
   /** The plugins on this instance, outermost first. */

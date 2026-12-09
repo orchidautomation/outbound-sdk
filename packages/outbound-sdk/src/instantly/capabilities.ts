@@ -5,6 +5,7 @@
 
 import type { OperationCost } from "../internal/adapter.ts";
 import type { CapabilityDeclaration } from "../internal/capabilities.ts";
+import type { CountUnits } from "../internal/count-units.ts";
 import type { FieldDeclaration } from "../internal/fields.ts";
 import type { LimitDeclaration } from "../internal/limits.ts";
 
@@ -306,3 +307,16 @@ export const caveats: readonly string[] = [
   "A message's or reply's url opens its thread in the Unibox: https://app.instantly.ai/app/unibox?thread_search=thread:<thread_id>&selected_wks=<organization_id>. Instantly documents unibox_url on reply webhooks (\"URL to view the conversation in Unibox\") but not how it is built; on 2026-11-17 the unibox_url of four live reply_received deliveries, all naming one email, was exactly this, from that email's thread_id and organization_id. The link needs a signed-in Instantly session, and was not opened in a browser. An email without a thread_id or organization_id has a null url.",
   "A sender's stats over more than 31 days are read in windows of at most 31 days and merged (GET /accounts/analytics/daily refuses a longer range). That both ends of a window are included is read from the API reference's example, and a long range was not run against a live workspace.",
 ];
+
+/**
+ * What each reply count of a stats row counts on this vendor, kept equal to
+ * the Unit column of `docs/metric-glossary.md` by `metric-glossary-doc.test.ts`.
+ */
+export const countUnits: CountUnits = {
+  automaticInReplied: "excluded",
+  positive: { unit: "people", verified: true },
+  replied: { unit: "people", verified: true },
+  repliedAuto: { unit: "people", verified: true },
+  repliedAutoTotal: { unit: "messages", verified: true },
+  repliedTotal: { unit: "messages", verified: true },
+};

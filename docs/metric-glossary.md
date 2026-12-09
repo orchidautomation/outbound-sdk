@@ -66,8 +66,8 @@ Campaign totals are `GET /campaigns/{id}/analytics` (lifetime) and `GET /campaig
 | `opportunities` | not reported | not captured | — |
 | `opportunityValue` | not reported | not captured | — |
 | `positive` | `campaign_lead_stats.interested`; workspace and by day `positive_replied`; per step `positive_reply_count` | not captured | people |
-| `replied` | `reply_count`; in a window `non_ooo_reply_count`; workspace and by day `replied` | not captured | people (unverified) |
-| `repliedAuto` | in a window `total_reply_count` minus `non_ooo_reply_count` | not captured | messages (unverified) |
+| `replied` | `reply_count`; in a window `non_ooo_reply_count`; workspace and by day `replied` | not captured | messages |
+| `repliedAuto` | in a window `total_reply_count` minus `non_ooo_reply_count` | not captured | messages |
 | `repliedAutoTotal` | not reported | not captured | — |
 | `repliedTotal` | not reported | not captured | — |
 | `sent` | `sent_count`; workspace and by day `sent` | not captured | messages |

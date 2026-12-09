@@ -142,6 +142,8 @@ export type { RetriesOption, RetryPolicy } from "./internal/engine/retry.ts";
 
 export type { Runtime } from "./internal/engine/runtime.ts";
 
+export type { CountUnit, CountUnits } from "./internal/count-units.ts";
+
 export { DEFAULT_SHARE } from "./internal/limits.ts";
 
 export type {
