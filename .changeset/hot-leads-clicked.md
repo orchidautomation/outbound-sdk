@@ -1,5 +1,0 @@
----
-"outbound-sdk": minor
----
-
-`hotLeads` (`hot_leads`) now finds the leads that only clicked a link, wherever the tool can list them. New lead filter `clicked: true` (`outbound.leads.list({ clicked: true })`) behind the new capability `leads.byClick`: Instantly sends `filter: "FILTER_VAL_LINK_CLICKED"` and keeps only the leads with clicks, and the memory adapter filters exactly. It is `Invalid` together with `interest` or `status`, and `Unsupported` before any request on a tool without `leads.byClick`. `hot_leads` reads the clicked leads, up to `max_leads`, on every default call where `leads.byClick` is declared, except after a lead walk that was not cut short; the read is priced in its cost, and `totals.moreLeadsExist` covers it. On Instantly the default call was 13 requests in the stress-test shape and is now 14. Before, Instantly's default `hot_leads` never read a lead that only clicked, however few leads the account had, and still said its answer was complete. Open-only leads still need `include_engagement_only`. (OUT-36)
