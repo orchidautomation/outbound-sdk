@@ -108,6 +108,34 @@ test("readAll walks every page", async () => {
   assert.equal(requests.length, 3);
 });
 
+test("readAll names audit log codes and carries the search note on every page", async () => {
+  const http = createFetch((request: RecordedRequest) => {
+    const first =
+      new URL(request.url).searchParams.get("starting_after") === null;
+
+    return json({
+      items: [{ activity_type: first ? 9 : 999, id: first ? "x1" : "x2" }],
+      next_starting_after: first ? "p2" : undefined,
+    });
+  });
+
+  const outbound = createOutbound({
+    adapter: instantly({ apiKey: KEY, workspaceId: "client-a" }),
+    fetch: http.fetch,
+  });
+
+  const walk = outbound.native.readAll("auditLogs", { search: "tag" });
+  const items = await walk.toArray();
+
+  assert.deepEqual(items, [
+    { activity_type: 9, activity_type_name: "Lead added", id: "x1" },
+    { activity_type: 999, activity_type_name: null, id: "x2" },
+  ]);
+
+  assert.equal(walk.meta?.notes.length, 1);
+  assert.match(walk.meta?.notes[0] ?? "", /search.*may not|same events/u);
+});
+
 test("readAll stops at pages and max, and resumes from the cursor", async () => {
   const { outbound } = sdk();
   const walk = outbound.native.readAll("auditLogs", {}, { pages: 2 });
