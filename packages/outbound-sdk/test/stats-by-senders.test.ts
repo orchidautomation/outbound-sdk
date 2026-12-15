@@ -222,6 +222,38 @@ test("instantly: a 401 on one batch fails the call, and every batch failing fail
   );
 });
 
+test("instantly: a 401 in a later window of a batch fails the call even when an earlier window answered 500", async () => {
+  const senders = Array.from({ length: 250 }, (_, index) => address(index));
+
+  // 2026-10-01 to 2026-11-14 is read in two windows; the second batch's first answers 500, its second 401.
+  const { outbound, settle } = harness(suite, (request) => {
+    const url = new URL(request.url);
+
+    if (
+      url.pathname === "/api/v2/accounts/analytics/daily" &&
+      url.searchParams.getAll("emails").includes(address(200))
+    ) {
+      return url.searchParams.get("start_date") === "2026-10-01"
+        ? json({ error: "server" }, 500)
+        : json({ error: "no" }, 401);
+    }
+
+    return dailyFor(request);
+  });
+
+  await assert.rejects(
+    settle(
+      outbound.stats({
+        from: "2026-10-01",
+        scope: "sender",
+        scopeIds: senders,
+        to: "2026-11-14",
+      })
+    ),
+    (error) => OutboundError.is(error) && error.code === "Unauthorized"
+  );
+});
+
 test("instantly: by day has a row for every sender and day of the range, and an open range is the 30 days ending today", async () => {
   const { outbound, requests, settle } = harness(suite, dailyFor);
 

@@ -200,14 +200,19 @@ const sendersStats = async (
 
   // A batch is lost when any window of it failed: no complete answer for its mailboxes.
   const failed = chunks.flatMap((emails, index) => {
-    const lost = settled.find(
-      (window) => window[index]?.status === "rejected"
-    )?.[index];
+    const reasons = settled.flatMap((window) => {
+      const result = window[index];
 
-    return lost?.status === "rejected" ? [{ emails, reason: lost.reason }] : [];
+      return result?.status === "rejected" ? [result.reason] : [];
+    });
+
+    return reasons.length === 0
+      ? []
+      : [{ emails, reason: reasons[0], reasons }];
   });
 
-  for (const { reason } of failed) {
+  // Every failed window is checked, so a fatal one is never hidden by one that may pass.
+  for (const reason of failed.flatMap((batch) => batch.reasons)) {
     if (!OutboundError.is(reason) || !mayPass(reason)) {
       throw reason;
     }

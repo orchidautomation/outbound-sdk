@@ -139,6 +139,57 @@ const requireDays = (core: Core, scope: MetricScope): void => {
   }
 };
 
+/**
+ * Refuses a read the scope's ids or the adapter's capabilities rule out, and
+ * says whether it reads every sender.
+ */
+const requireStats = (
+  core: Core,
+  scope: MetricScope,
+  scopeId: string | undefined,
+  scopeIds: readonly string[] | undefined
+): boolean => {
+  // The campaign scope with no campaign named is a row per campaign.
+  const everyCampaign = scope === "campaign" && scopeId === undefined;
+
+  // The sender scope with no sender named is a row per sender, read in the
+  // batches `scopeIds` reads in.
+  const everySender =
+    scope === "sender" && scopeId === undefined && scopeIds === undefined;
+
+  // Every other scope reads all of its kind without an id; a step does not.
+  if (scope === "step" && scopeId === undefined) {
+    throw new OutboundError(
+      "Invalid",
+      "stats for the step scope need a scopeId"
+    );
+  }
+
+  if (everySender) {
+    requireCapability(core.gate, "senders.list", "Listing senders");
+  }
+
+  requireCapability(
+    core.gate,
+    everyCampaign ? "stats.allCampaigns" : SCOPE_CAPABILITY[scope],
+    everyCampaign
+      ? "Reading stats for every campaign in one call"
+      : `Reading stats for the ${scope} scope`
+  );
+
+  if (scopeIds !== undefined || everySender) {
+    requireCapability(
+      core.gate,
+      "stats.bySenders",
+      everySender
+        ? "Reading stats for every sender in one call (pass scopeId to read one sender)"
+        : "Reading stats for several senders in one call"
+    );
+  }
+
+  return everySender;
+};
+
 /** A day, `YYYY-MM-DD`, of an epoch-millisecond instant, in UTC. */
 const utcDay = (instant: number): string =>
   new Date(instant).toISOString().slice(0, 10);
@@ -218,46 +269,7 @@ export const readStats = async (
   }
 
   const scopeIds = sendersOf(options);
-
-  // The campaign scope with no campaign named is a row per campaign.
-  const everyCampaign = scope === "campaign" && options.scopeId === undefined;
-
-  // The sender scope with no sender named is a row per sender, read in the
-  // batches `scopeIds` reads in.
-  const everySender =
-    scope === "sender" &&
-    options.scopeId === undefined &&
-    scopeIds === undefined;
-
-  // Every other scope reads all of its kind without an id; a step does not.
-  if (scope === "step" && options.scopeId === undefined) {
-    throw new OutboundError(
-      "Invalid",
-      "stats for the step scope need a scopeId"
-    );
-  }
-
-  if (everySender) {
-    requireCapability(core.gate, "senders.list", "Listing senders");
-  }
-
-  requireCapability(
-    core.gate,
-    everyCampaign ? "stats.allCampaigns" : SCOPE_CAPABILITY[scope],
-    everyCampaign
-      ? "Reading stats for every campaign in one call"
-      : `Reading stats for the ${scope} scope`
-  );
-
-  if (scopeIds !== undefined || everySender) {
-    requireCapability(
-      core.gate,
-      "stats.bySenders",
-      everySender
-        ? "Reading stats for every sender in one call (pass scopeId to read one sender)"
-        : "Reading stats for several senders in one call"
-    );
-  }
+  const everySender = requireStats(core, scope, options.scopeId, scopeIds);
 
   if (by === "day") {
     requireDays(core, scope);
