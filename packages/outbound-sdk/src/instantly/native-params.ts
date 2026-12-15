@@ -2,6 +2,7 @@
 // parameters and the address of a reference page.
 
 import { inQuery } from "../internal/native.ts";
+import type { NativePaging } from "../internal/native.ts";
 
 /** The cursor paging every Instantly list shares. */
 export const PAGE = {
@@ -11,6 +12,20 @@ export const PAGE = {
     "The next_starting_after of the previous page."
   ),
 };
+
+/** How a list answers: `items` and `next_starting_after`, up to 100 a page. */
+export const CURSOR_PAGING = {
+  cursor: "starting_after",
+  items: "items",
+  next: "next_starting_after",
+  size: { most: 100, param: "limit" },
+} as const satisfies NativePaging;
+
+/** The company lists answer `data` where every other list answers `items`. */
+export const DATA_PAGING = {
+  ...CURSOR_PAGING,
+  items: "data",
+} as const satisfies NativePaging;
 
 /** The reference page of one endpoint, from its path under `api-reference/`. */
 export const docs = (page: string): string =>

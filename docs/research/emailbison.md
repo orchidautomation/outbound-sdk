@@ -198,3 +198,11 @@ Fetched 2026-11-23: https://dedi.emailbison.com/api/reference.openapi (https://d
 
 - **Steps.** `POST /api/campaigns/{campaign_id}/stats` returns `sequence_step_stats[]` as totals between its required `start_date` and `end_date`. No read gives a step's counts by day, so `stats.byStepDay` is `false`.
 - **Every campaign by day.** `GET /api/campaign-events/stats` ("Breakdown of events by date") takes `campaign_ids` and `sender_email_ids` arrays, but returns one series per event label (`Replied`, `Sent`, ...) of `[day, count]` pairs with no campaign id: the campaigns are added together. `GET /api/campaigns/{campaign_id}/line-area-chart-stats` reads one campaign. `GET /api/events` lists raw events, up to 10 days, with cursor pagination; counting them is not a stats read. So daily stats for every campaign cost one request per campaign, and `stats.allCampaigns` stays `false`.
+
+## Unit of the reply counts (checked 2026-12-09, OUT-158)
+
+The campaign stats reference page could not be fetched on 2026-12-09 (the `api-reference/campaigns/get-campaign-stats` URLs answer 404, and `https://docs.emailbison.com/llms.txt` lists no stats page). The glossary's units for EmailBison (`replied` and `positive` as people) are unchanged and rest on the field names (`unique_replies_per_contact`, `interested`) and the campaign setting "Include auto replies in stats" noted above.
+
+## Lead list and custom fields (2026-12-09, for OUT-183)
+
+No new fetch: this restates the `GET /api/leads` shape recorded above. `custom_variables[]` is `{ name, value }` text pairs, so `fields.lead.customNonScalar` is `false`. A lead names no list and no read returns the leads of a list, so `fields.lead.listRef` is `false`.

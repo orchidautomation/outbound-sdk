@@ -81,8 +81,13 @@ const VERDICT_MARKS = new Map([
   ["winner", "🟢"],
 ]);
 
+/** A winner whose variants went out through uneven senders is not a clear winner. */
+const uneven = (tested: JsonObject): boolean =>
+  str(tested, "verdict") === "winner" &&
+  ["spillover", "not_comparable"].includes(show(tested, "comparability"));
+
 const verdictLine = (tested: JsonObject): string =>
-  `${VERDICT_MARKS.get(show(tested, "verdict")) ?? "⚪"} **Step ${stepOf(
+  `${uneven(tested) ? "⚠️" : (VERDICT_MARKS.get(show(tested, "verdict")) ?? "⚪")} **Step ${stepOf(
     tested,
     "step"
   )}**: ${show(tested, "reason")}`;
@@ -99,11 +104,39 @@ const variantFinding = (data: Json | undefined): string => {
     return "The vendor does not report results by variant for this campaign.";
   }
 
-  return num(totals, "stepsTested") === 0
-    ? "No step has two variants to compare."
-    : `${plural(num(totals, "winners") ?? 0, "step")} with a real winner out of ${int(
-        num(totals, "stepsTested")
-      )} tested.`;
+  if (num(totals, "stepsTested") === 0) {
+    return "No step has two variants to compare.";
+  }
+
+  const doubt = num(totals, "winnersInDoubt") ?? 0;
+  const winners = plural(num(totals, "winners") ?? 0, "step");
+  const tested = int(num(totals, "stepsTested"));
+
+  return doubt === 0
+    ? `${winners} with a real winner out of ${tested} tested.`
+    : `${winners} with a winner out of ${tested} tested; ${doubt} of them went out through uneven senders, so ${doubt === 1 ? "it is" : "they are"} not a clear winner.`;
+};
+
+/** The sender mix of a whole answer: the worst step's, or `not checked` when no step was. */
+const senderMixOf = (steps: readonly JsonObject[]): string => {
+  const found = new Set(steps.map((step) => str(step, "comparability")));
+
+  for (const level of ["not_comparable", "spillover", "comparable"]) {
+    if (found.has(level)) {
+      return words(level);
+    }
+  }
+
+  return "Not checked";
+};
+
+/** The domain that carried most of a variant's sends, as `d1.example 82%`. */
+const topDomain = (variant: JsonObject): string => {
+  const [top] = rows(child(variant, "senderMix"), "domains");
+
+  return top === undefined || str(top, "key") === null
+    ? DASH
+    : `${show(top, "key")} ${pct(num(top, "share"))}`;
 };
 
 const variantTest: CardBuilder = (data) => {
@@ -116,13 +149,15 @@ const variantTest: CardBuilder = (data) => {
     stats: [
       ["Winners", int(num(totals, "winners"))],
       ["No difference yet", int(num(totals, "noDifferenceYet"))],
+      ["Winners in doubt", int(num(totals, "winnersInDoubt"))],
       ["Too little data", int(num(totals, "tooLittleData"))],
+      ["Sender mix", senderMixOf(steps)],
       ["Metric", words(show(data, "metric"))],
     ],
     subtitle: show(data, "campaign"),
     table: {
-      align: [LEFT, LEFT, RIGHT, RIGHT],
-      headers: ["Step", "Variant", "Sent", "Rate"],
+      align: [LEFT, LEFT, RIGHT, RIGHT, LEFT],
+      headers: ["Step", "Variant", "Sent", "Rate", "Top domain"],
       rows: steps.flatMap((tested) =>
         rows(tested, "variants").map((variant) => [
           stepOf(tested, "step"),
@@ -131,6 +166,7 @@ const variantTest: CardBuilder = (data) => {
           }`,
           int(num(variant, "sent")),
           measured(variant),
+          topDomain(variant),
         ])
       ),
     },

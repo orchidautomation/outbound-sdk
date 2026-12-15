@@ -49,7 +49,7 @@ npx outbound-sdk tool tag_rollup
 - **Change only when the test says so.** `verdict` `up` or `down`: say it moved. `no_real_change`: say it is "within what chance would give", with the p-value, even when the rate looks better. Never "up 58%" on a change the test did not call.
 - **Not reported is not zero.** `meetingsBooked: null` means the vendor records no meeting count. Write "not recorded", and never use positive replies in place of meetings.
 - **The to-do list is `actions`**, in their order, each with its campaign and number. The client's team makes those changes in their own tool.
-- **What the report leaves out:** campaigns in `leftOut`, vendors in `toolsLeftOut`, every `meta.notes` entry and any read refused as `Unsupported`. One line at the end, in plain words.
+- **What the report leaves out:** sections in `leftOut` (`null` means not read, never none), campaigns in `campaignsLeftOut` (a request cap stopped before their stats, so no total counts them; `meta.complete` is `false`), vendors in `toolsLeftOut`, every `meta.notes` entry and any read refused as `Unsupported`. One line at the end, in plain words.
 
 ## 4. Hand it over
 

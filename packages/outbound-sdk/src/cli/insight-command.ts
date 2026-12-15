@@ -40,7 +40,7 @@ export const runInsight = async (
     : [];
 
   if (asTool !== undefined) {
-    return drawn(name, await asTool.call(insightInput), input);
+    return drawn({ tool: name }, await asTool.call(insightInput), input);
   }
 
   return asJson(

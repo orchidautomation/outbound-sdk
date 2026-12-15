@@ -141,6 +141,27 @@ const positiveLeads = async (
   return { capped: walk.truncated || wasCutShort(leads), leads };
 };
 
+/** The leads that clicked a link, up to `max_leads`, where the vendor can list them. */
+const clickedLeads = async (
+  context: InsightContext,
+  { campaign, max_leads: max }: ReadInput
+) => {
+  const { outbound } = context;
+
+  const walk =
+    campaign === null
+      ? outbound.leads.listAll({ clicked: true, max })
+      : outbound.campaign(campaign).leads.listAll({ clicked: true, max });
+
+  const leads = await context.all(walk, {
+    input: "max_leads",
+    max,
+    what: "leads that clicked a link",
+  });
+
+  return { capped: walk.truncated || wasCutShort(leads), leads };
+};
+
 /** The lead list in the vendor's order, up to `max_leads`. */
 const listedLeads = async (
   context: InsightContext,
@@ -480,10 +501,29 @@ const distinct = (leads: readonly Lead[]): Lead[] => [
   ...new Map(leads.map((lead) => [lead.ref, lead])).values(),
 ];
 
+// Only a walk finds a label the vendor's positive filter does not return.
+const walksList = (filtered: boolean, values: ReadInput): boolean =>
+  !filtered ||
+  values.include_engagement_only ||
+  values.positive_labels.some(
+    (label) => !VENDOR_POSITIVE.has(label.trim().toLowerCase())
+  );
+
+// A walk that was not cut short already saw every lead, clickers included.
+const readsClicked = (
+  { capabilities }: InsightContext["outbound"],
+  { campaign }: ReadInput,
+  fullWalk: boolean
+): boolean =>
+  capabilities["leads.byClick"] === true &&
+  (campaign !== null || capabilities["leads.list"]) &&
+  !fullWalk;
+
 /**
  * Every lead hot_leads scores. Candidates come from the signal: the replies
- * within `recency_days` and the leads the vendor labels positive. The lead
- * list is walked as well where the vendor cannot filter by interest, or when
+ * within `recency_days`, the leads the vendor labels positive and, where the
+ * vendor can filter by clicks, the leads that clicked a link. The lead list is
+ * walked as well where the vendor cannot filter by interest, or when
  * `include_engagement_only` asks for leads with only opens or clicks.
  */
 export const readCandidates = async (
@@ -492,15 +532,7 @@ export const readCandidates = async (
 ): Promise<Candidates> => {
   const { outbound } = context;
   const filtered = outbound.capabilities["leads.byInterest"] === true;
-
-  // A label the vendor's positive filter does not return is only found by
-  // walking the list.
-  const walk =
-    !filtered ||
-    values.include_engagement_only ||
-    values.positive_labels.some(
-      (label) => !VENDOR_POSITIVE.has(label.trim().toLowerCase())
-    );
+  const walk = walksList(filtered, values);
 
   // Refused before any read, so an unsupported call costs nothing.
   if (
@@ -534,7 +566,15 @@ export const readCandidates = async (
     ? await listedLeads(context, values)
     : { capped: false, leads: [] };
 
-  const listed = distinct([...positive.leads, ...walked.leads]);
+  const clicked = readsClicked(outbound, values, walk && !walked.capped)
+    ? await clickedLeads(context, values)
+    : { capped: false, leads: [] };
+
+  const listed = distinct([
+    ...positive.leads,
+    ...clicked.leads,
+    ...walked.leads,
+  ]);
 
   const extra =
     replies === null
@@ -553,7 +593,7 @@ export const readCandidates = async (
   return {
     fromReplies: leads.length - listed.length,
     leads,
-    moreLeadsExist: positive.capped || walked.capped,
+    moreLeadsExist: positive.capped || clicked.capped || walked.capped,
     replies,
     unreadable: extra.unreadable,
   };

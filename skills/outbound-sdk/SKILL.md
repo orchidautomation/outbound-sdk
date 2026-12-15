@@ -20,7 +20,7 @@ npx outbound-sdk version
 npx outbound-sdk capabilities
 ```
 
-`capabilities` prints the adapter, its maturity and what it can read, without a vendor request. A `No provider key is set` error, a missing package or a missing MCP server means setup comes first: use the `outbound-sdk-setup` skill. `npx outbound-sdk update` says whether npm has a newer version; mention it once, and never block on it.
+`capabilities` prints the adapter, its maturity and what it can read, without a vendor request. Run `npx outbound-sdk doctor` when a key error appears: it shows which keys are found and whether each works, without printing a key. A `No provider key is set` error, a missing package or a missing MCP server means setup comes first: use the `outbound-sdk-setup` skill. `npx outbound-sdk update` says whether npm has a newer version; mention it once, and never block on it.
 
 With no `OUTBOUND_SDK_PROVIDER`, the CLI and the MCP server read every vendor whose key is set, as one combined instance. Records say which tool they came from in `provider`.
 

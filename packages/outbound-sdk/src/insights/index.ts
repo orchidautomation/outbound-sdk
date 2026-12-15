@@ -66,7 +66,7 @@ export type { MailGatewayRule } from "./gateways/rules.ts";
 
 export type { CacheEntry, CacheStore } from "../internal/cache-store.ts";
 
-export type { VendorRange } from "./zone.ts";
+export type { VendorRange } from "../internal/zone.ts";
 
 export {
   compareRates,

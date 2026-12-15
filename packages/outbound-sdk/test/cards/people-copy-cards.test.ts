@@ -16,6 +16,7 @@ import type {
   SuppressionCheck,
   VariantTest,
 } from "../../src/insights/index.ts";
+import { must } from "../insights/copy-helpers.ts";
 import { excludes, includes, insight, read } from "./helpers.ts";
 
 const NOTHING = "⚪ Nothing had enough data to check.";
@@ -575,8 +576,11 @@ const tested = (reported: boolean | null): VariantTest => ({
   campaign: "c1",
   finding: "1 step with a real winner out of 2 tested.",
   metric: "replied",
+  senderSample: null,
   steps: [
     {
+      comparability: null,
+      comparabilityReasons: [],
       leader: "B",
       moreSendsNeeded: null,
       pValue: 0.01,
@@ -593,12 +597,15 @@ const tested = (reported: boolean | null): VariantTest => ({
         of: 500,
         pValueVsLeader: null,
         rate: (10 + index * 20) / 500,
+        senderMix: null,
         sent: 500,
         variantKey,
       })),
       verdict: "winner",
     },
     {
+      comparability: null,
+      comparabilityReasons: [],
       leader: null,
       moreSendsNeeded: 300,
       pValue: null,
@@ -615,8 +622,52 @@ const tested = (reported: boolean | null): VariantTest => ({
     stepsTested: 2,
     tooLittleData: 1,
     winners: 1,
+    winnersInDoubt: 0,
   },
   variantStatsReported: reported,
+});
+
+test("variant_test marks a winner on uneven senders and shows the top domain", () => {
+  const base = tested(true);
+  const [winner, ...rest] = base.steps;
+
+  const doubtful: VariantTest = {
+    ...base,
+    steps: [
+      {
+        ...must(winner),
+        comparability: "spillover",
+        comparabilityReasons: [
+          "82% of A's sends went through d1.example against 31% of B's.",
+        ],
+        reason: "B leads, but it is not a clear winner.",
+        variants: must(winner).variants.map((variant) => ({
+          ...variant,
+          senderMix: {
+            domainCount: 1,
+            domains: [{ key: "d1.example", sends: 82, share: 0.82 }],
+            senderCount: 1,
+            sendsRead: 100,
+            senders: [
+              { key: "memory:agency:s1@d1.example", sends: 82, share: 0.82 },
+            ],
+          },
+        })),
+      },
+      ...rest,
+    ],
+    totals: { ...base.totals, winnersInDoubt: 1 },
+  };
+
+  includes(
+    read(cardFor("variant_test", insight(doubtful))),
+    "1 step with a winner out of 2 tested; 1 of them went out through uneven senders, so it is not a clear winner.",
+    "• ⚠️ **Step 1**: B leads, but it is not a clear winner.",
+    "Winners in doubt",
+    "Sender mix",
+    "Spillover",
+    "d1.example 82%"
+  );
 });
 
 test("variant_test stars the leader and says why", () => {

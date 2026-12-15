@@ -132,7 +132,7 @@ One request per page of leads read. `max_leads` (default 2,000, at most 20,000) 
 
 | What happened | What you get | What to do |
 | --- | --- | --- |
-| More leads than `max_leads` | `meta.complete` is `false` and a note says where it stopped. The ranking covers the leads read. | Raise `max_leads`, or rank one campaign. |
+| More leads than `max_leads` | `meta.complete` is `false` and a note says where it stopped. The ranking covers the leads read, and the leads behind replies and, where the adapter filters by clicks, the leads that clicked. | Raise `max_leads`, or rank one campaign. |
 | `limit` is smaller than the number of hot leads | A shorter list. `totals.hot` still counts them all and `meta.complete` stays `true`. | Nothing. |
 | No lead has a label or a count | An empty list, with the leads in `totals.withoutData` | Check that the vendor reports per-lead counts. |
 | A negative weight, or another input out of range | `Invalid`, before any request | Fix the value. |

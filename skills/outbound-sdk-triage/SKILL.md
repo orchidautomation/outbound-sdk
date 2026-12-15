@@ -52,7 +52,7 @@ Lead with what needs a person, worst first, one line each. Each line says what i
 
 Then one line on what was fine, and one on what was not checked: a `meta.notes` entry, a `null` count, a capped read, or a vendor that refused a read as `Unsupported`. Quote the notes.
 
-For a person rather than an agent, `--card` prints a call as plain text, and `--slack-text` prints it as Slack mrkdwn ready to paste. Draw a card from one check at a time: `sender_health` with several checks gives one card that does not cover them all.
+For a person rather than an agent, `--card` prints a call as plain text, and `--slack-text` prints it as Slack mrkdwn ready to paste. A call with several checks, such as `sender_health` or `list_hygiene`, gives one card with a section for each check.
 
 ## As a routine
 

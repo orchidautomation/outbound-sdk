@@ -22,6 +22,7 @@ const SEMVER =
 
 // Commands that need no adapter and no key, with the flags each takes.
 export const STANDALONE: ReadonlyMap<string, readonly string[]> = new Map([
+  ["doctor", ["card"]],
   ["install", ["agent", "dry-run", "force", "json", "project"]],
   ["mcp", ["time-budget", "tools"]],
   ["providers", []],

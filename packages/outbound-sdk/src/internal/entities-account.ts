@@ -38,6 +38,22 @@ export const sendingWindowSchema = z.object({
 export type SendingWindow = z.infer<typeof sendingWindowSchema>;
 
 /** How a campaign is set up to send. `sourceId` is the campaign's id. */
+/** A tag a campaign sends from: its id, and its label when the vendor says it. */
+export const senderTagSchema = z.object({
+  id: z.string(),
+  label: z.string().nullable(),
+});
+
+/** Which mailboxes a campaign sends from: the addresses it names and the tags whose mailboxes it uses. */
+export const senderSelectionSchema = z.object({
+  /** Mailbox addresses the campaign names, lowercased. */
+  senders: z.array(z.string()),
+  /** Tags whose mailboxes the campaign sends from. */
+  tags: z.array(senderTagSchema),
+});
+
+export type SenderSelection = z.infer<typeof senderSelectionSchema>;
+
 export const campaignSettingsSchema = z.object({
   ...baseFields,
   campaignRef: z.string(),
@@ -51,6 +67,12 @@ export const campaignSettingsSchema = z.object({
   /** `true` when emails are sent without HTML. */
   plainText: flag,
   schedule: z.array(sendingWindowSchema),
+  /**
+   * The mailboxes the campaign sends from. `null` when the vendor does not
+   * put the selection in the campaign's settings. Optional, so settings
+   * stored before the field existed still match the schema.
+   */
+  senderSelection: senderSelectionSchema.nullable().optional(),
   startDate: z.iso.date().nullable(),
   /** `true` when a lead who sends an automatic reply gets no more steps. */
   stopOnAutoReply: flag,

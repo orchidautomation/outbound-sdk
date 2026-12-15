@@ -13,8 +13,10 @@ import {
   capabilities,
   caveats,
   costs,
+  countUnits,
   fields,
   limits,
+  STATS_WINDOW_DAYS,
   WORKSPACE_ENV,
 } from "./capabilities.ts";
 import { createClient } from "./client.ts";
@@ -81,6 +83,7 @@ export const instantly = (
     capabilities: declared,
     caveats,
     costs,
+    countUnits,
     events: instantlyEvents(PROVIDER),
     fields: withMappedFields(fields, options.leadFields),
     limits,
@@ -95,6 +98,7 @@ export const instantly = (
     native: NATIVE,
     raw: client.raw,
     secrets: [apiKey],
+    statsWindowDays: STATS_WINDOW_DAYS,
     workspaceId,
   };
 };

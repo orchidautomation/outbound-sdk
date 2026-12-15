@@ -109,6 +109,7 @@ export const toSettings = (
   gapMinutes: null,
   plainText: flag(campaign.plain_text),
   schedule: schedule === null ? [] : [toWindow(schedule)],
+  senderSelection: null,
   startDate: null,
   stopOnAutoReply: null,
   stopOnReply: null,
@@ -246,6 +247,8 @@ export const toLead = (
     interestCategory: interested === true ? "positive" : null,
     lastName: text(raw.last_name),
     linkedinUrl: null,
+    // An EmailBison lead names no list.
+    listRef: null,
     location: null,
     meeting: null,
     phone: null,

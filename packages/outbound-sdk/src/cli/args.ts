@@ -17,6 +17,7 @@ const GLOBAL_HELP = [
   "  --compact                print JSON on one line",
   "  --fail-on-findings       exit 4 when an answer contains findings",
   "  --raw                    keep each record's raw vendor payload (left out by default)",
+  "  --keys-file <file>       read provider keys from this private env file (mode 600) when the environment lacks them, instead of the default file",
   "  --config <file>          load plugins and adapter(s) from a file exported with defineConfig()",
   "  --redact                 mask personal fields (on by default for mcp)",
   "  --no-redact              do not mask personal fields, even for mcp",
@@ -24,7 +25,7 @@ const GLOBAL_HELP = [
   "  --max-requests <n>       the most vendor requests one command, or one MCP tool call, may make",
   "",
   "DATE is a day, YYYY-MM-DD, or an ISO 8601 date and time such as 2026-11-10T09:00:00Z; --from and --to count the UTC day it falls on.",
-  "Each adapter reads its own key from the environment, for example INSTANTLY_API_KEY.",
+  "Each adapter reads its own key from the environment, for example INSTANTLY_API_KEY, else from ~/.config/outbound/env (or $XDG_CONFIG_HOME/outbound/env).",
   "OUTBOUND_REDACT_KEY, a secret of at least 32 characters, gives redact the same tokens in every run.",
 ];
 
@@ -40,6 +41,7 @@ const helpText = (): string =>
     "Usage: outbound <command> [options]",
     "",
     "  providers",
+    "  doctor [--card]          which vendor keys are set and whether each works: one read per key; never prints a key",
     ...[...COMMANDS.values()].map((command) => `  ${command.help}`),
     "  mcp [--tools a,b,...] [--time-budget <seconds>]",
     "                           start a local MCP server on stdio (redact is on); --tools offers only the tools named;",

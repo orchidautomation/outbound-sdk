@@ -3,6 +3,7 @@
 // unsupported feature. The wrapper does all of that.
 
 import type { CapabilityDeclaration } from "./capabilities.ts";
+import type { CountUnits } from "./count-units.ts";
 import type {
   BlockEntry,
   CampaignProgress,
@@ -133,6 +134,8 @@ export interface LeadQuery extends PageQuery, TimeRange {
   readonly interest?: "positive" | undefined;
   /** `active`: only the leads whose `status` is `active`. Never set together with `interest`. */
   readonly status?: "active" | undefined;
+  /** `true`: only the leads that clicked a link, with at least one click. Never set together with `interest` or `status`. */
+  readonly clicked?: true | undefined;
 }
 
 export interface MessageQuery extends PageQuery, TimeRange {
@@ -296,10 +299,27 @@ export interface Adapter<Native extends NativeCatalog = NoNative> {
    */
   readonly fields?: FieldDeclaration | undefined;
   /**
+   * What each reply count of a `MetricRow` counts on this vendor: people or
+   * messages, and whether automatic replies are in `replied`. Omitted: the
+   * CLI says the adapter does not declare it.
+   */
+  readonly countUnits?: CountUnits | undefined;
+  /**
    * Set by `combine()` in place of `fields`: the coverage of the members read
    * as one.
    */
   readonly fieldCoverage?: FieldCoverage | undefined;
+  /**
+   * The most days one analytics read can cover, by stats scope, for a scope
+   * the vendor limits. `stats()` over a longer range reads in windows of at
+   * most this many days and merges them. Omitted, or a scope not listed: one
+   * read for any range. The adapter splits the range itself; this lets the
+   * shared `stats()` refuse before the first request when the call's request
+   * cap can't cover every window, and say in `meta.notes` that it split.
+   */
+  readonly statsWindowDays?:
+    | Readonly<Partial<Record<MetricScope, number>>>
+    | undefined;
   /** Request costs by operation kind, for `outbound.estimate()`. */
   readonly costs?: Readonly<Record<string, OperationCost>> | undefined;
   /**
@@ -357,6 +377,11 @@ export interface Adapter<Native extends NativeCatalog = NoNative> {
     campaignId: string,
     ctx: AdapterContext
   ) => Promise<CampaignSettings>;
+  /** A page of every campaign's settings, in the order `listCampaigns` lists the campaigns. */
+  readonly listCampaignSettings?: (
+    query: PageQuery,
+    ctx: AdapterContext
+  ) => Promise<Page<CampaignSettings>>;
   readonly getCampaignProgress?: (
     campaignId: string,
     ctx: AdapterContext

@@ -7,7 +7,7 @@ import {
   inQuery,
   inQueryRequired,
 } from "../internal/native.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, docs, PAGE } from "./native-params.ts";
 
 export const CAMPAIGN_READS = defineNative({
   campaignAnalytics: {
@@ -69,9 +69,11 @@ export const CAMPAIGN_READS = defineNative({
     path: "/campaigns/count-launched",
   },
   senderCampaigns: {
-    description: "The campaigns one mailbox sends for.",
+    description:
+      "The campaigns one mailbox sends for, with Instantly's own status numbers (0 draft, 1 active, 2 paused, 3 completed, 4 running subsequences, -1, -2 and -99 paused by Instantly). The normalized sender(ref).campaigns read gives the campaign status names, and sender_campaigns does it for every mailbox in a few shared requests.",
     docs: docs("accountcampaignmapping/get-campaigns-associated-with-an-email"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       email: inPath("The mailbox address."),

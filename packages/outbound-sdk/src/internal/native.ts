@@ -15,6 +15,21 @@ export interface NativeParam {
   readonly description: string;
 }
 
+/**
+ * How a read pages by cursor, so `native.readAll` can follow it. A read with
+ * no `paging` answers once and is not walked.
+ */
+export interface NativePaging {
+  /** The parameter that takes the cursor, for example `starting_after`. */
+  readonly cursor: string;
+  /** The response field holding the next cursor, for example `next_starting_after`. */
+  readonly next: string;
+  /** The response field holding the page's records, for example `items`. */
+  readonly items: string;
+  /** The page size parameter and the most the vendor allows. */
+  readonly size?: { readonly param: string; readonly most: number } | undefined;
+}
+
 export interface NativeRead {
   /** What the read answers, in one sentence. */
   readonly description: string;
@@ -34,6 +49,8 @@ export interface NativeRead {
    * the `vendor_read` agent tool lists and runs.
    */
   readonly sensitive?: boolean | undefined;
+  /** Present when the read pages by cursor: `native.readAll` follows it. */
+  readonly paging?: NativePaging | undefined;
 }
 
 /** The reads by name. Names are camelCase, for example `inboxUnread`. */

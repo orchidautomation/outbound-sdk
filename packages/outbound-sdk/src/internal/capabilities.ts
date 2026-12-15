@@ -23,6 +23,8 @@ export interface Capabilities {
   "campaigns.progress": boolean;
   /** A campaign's schedule, daily caps, tracking and stop rules. */
   "campaigns.settings": boolean;
+  /** Every campaign's settings, with the senders each sends from, a page at a time. */
+  "campaigns.settingsList": boolean;
   /** A campaign's steps and variants. */
   sequence: boolean;
   /** The follow-up sequences attached to a campaign. */
@@ -58,6 +60,8 @@ export interface Capabilities {
   "leads.byInterest": boolean;
   /** List only the active leads, those still in the sequence, without walking every lead. */
   "leads.byStatus": boolean;
+  /** List only the leads that clicked a link, without walking every lead. */
+  "leads.byClick": boolean;
   /** Leads carry open, click and reply counts. */
   "leads.engagement": boolean;
   /** List the saved lead lists. */
@@ -154,6 +158,7 @@ export const NO_CAPABILITIES: Capabilities = {
   "campaigns.byTag": false,
   "campaigns.progress": false,
   "campaigns.settings": false,
+  "campaigns.settingsList": false,
   "campaigns.status": false,
   deletionDetection: false,
   "events.parse": false,
@@ -163,6 +168,7 @@ export const NO_CAPABILITIES: Capabilities = {
   "leads.createdOrder": false,
   "leads.byInterest": false,
   "leads.byStatus": false,
+  "leads.byClick": false,
   "leads.engagement": false,
   "leads.get": false,
   "leads.list": false,

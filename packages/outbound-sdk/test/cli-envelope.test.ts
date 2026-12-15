@@ -164,6 +164,16 @@ test("the envelope lifts a record's meta and leaves the record in data", async (
 
   assert.equal(insight.meta.insight, "step_funnel");
   assert.ok(!("insight" in (insight.data ?? {})), "data is the answer itself");
+
+  const segments = await cli([
+    "insight",
+    "segment_signals",
+    "--input",
+    '{"campaign":"cmp_founders","min_group_size":1}',
+  ]);
+
+  assert.equal(segments.code, 0);
+  assert.equal((segments.json() as Envelope).meta.insight, "segment_signals");
 });
 
 test("an unknown thread, campaign, sender, or leads scope fails with NotFound in the envelope", async () => {

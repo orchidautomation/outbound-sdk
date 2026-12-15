@@ -181,14 +181,12 @@ const footer = (meta: CardMeta, notes: readonly string[]): CardNode => {
   return textNode([source, ...lines].join("\n"), "muted");
 };
 
-/** The whole card: finding, numbers, list, table, chart, then its source. */
-export const layout = (
+/** What a card says before its source: finding, numbers, list, table and chart. */
+export const body = (
   content: CardContent,
-  meta: CardMeta,
   options: CardOptions = {}
 ): CardNode[] => {
   const max = options.maxRows ?? DEFAULT_MAX_ROWS;
-  const links = options.links?.slice(0, MAX_LINKS) ?? [];
 
   return [
     ...(content.finding ? [textNode(content.finding, "bold")] : []),
@@ -205,10 +203,32 @@ export const layout = (
     ...(content.chart
       ? [{ chart: content.chart, type: "Chart" } as const]
       : []),
-    footer(meta, content.notes ?? []),
+  ];
+};
+
+/** What a card ends with: its source and notes, then its link buttons. */
+export const closing = (
+  meta: CardMeta,
+  notes: readonly string[],
+  options: CardOptions = {}
+): CardNode[] => {
+  const links = options.links?.slice(0, MAX_LINKS) ?? [];
+
+  return [
+    footer(meta, notes),
     ...(links.length > 0 ? [{ links, type: "Links" } as const] : []),
   ];
 };
+
+/** The whole card: finding, numbers, list, table, chart, then its source. */
+export const layout = (
+  content: CardContent,
+  meta: CardMeta,
+  options: CardOptions = {}
+): CardNode[] => [
+  ...body(content, options),
+  ...closing(meta, content.notes ?? [], options),
+];
 
 const rowLines = (table: TableData | undefined): string[] =>
   (table?.rows ?? []).map((row) => row.join(" · "));

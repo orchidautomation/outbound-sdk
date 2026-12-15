@@ -5,6 +5,7 @@
 
 import type { OperationCost } from "../internal/adapter.ts";
 import type { CapabilityDeclaration } from "../internal/capabilities.ts";
+import type { CountUnits } from "../internal/count-units.ts";
 import type { FieldDeclaration } from "../internal/fields.ts";
 import type { LimitDeclaration } from "../internal/limits.ts";
 
@@ -53,6 +54,7 @@ export const capabilities: CapabilityDeclaration = {
   // skipped from POST /leads/list with filter FILTER_VAL_NOT_CONTACTED.
   "campaigns.progress": true,
   "campaigns.settings": true,
+  "campaigns.settingsList": true,
   // Draft and completed are filtered by Instantly. Active and paused each
   // cover several Instantly statuses, so the adapter matches those itself.
   "campaigns.status": "server",
@@ -63,6 +65,10 @@ export const capabilities: CapabilityDeclaration = {
   // The `search` field of POST /leads/list, which matches whole words of the
   // lead's email; the adapter keeps only addresses at exactly that domain.
   "leads.byDomain": true,
+  // The `filter` FILTER_VAL_LINK_CLICKED of POST /leads/list ("Filter for
+  // leads that clicked a link", OpenAPI 2.0.0, 2026-12-09); the adapter keeps
+  // only the leads that carry clicks, so the answer is exact either way.
+  "leads.byClick": true,
   // The `filter` field of POST /leads/list, one positive interest status
   // (FILTER_LEAD_INTERESTED and the rest) after another.
   "leads.byInterest": true,
@@ -220,7 +226,14 @@ export const costs = {
   // contacted, to count the skipped ones: usually one page, at most
   // SKIPPED_PAGES_AT_MOST.
   "campaigns.progress": { perPage: 2, perWalk: SKIPPED_PAGES_AT_MOST - 1 },
-  "campaigns.settings": { perPage: 1 },
+  // The campaign, then one read of the labels of the tags it names (none when it names none).
+  "campaigns.settings": { perPage: 1, perPageAtMost: 2 },
+  // A page of campaigns, then one read of the labels of the tags the page names.
+  "campaigns.settingsList": {
+    pageSize: PAGE_SIZE,
+    perPage: 1,
+    perPageAtMost: 2,
+  },
   // A custom interest label costs one more read of the label list, made only
   // when the lead or a page of leads holds one.
   "leads.get": { perPage: 1, perWalk: 1 },
@@ -262,6 +275,13 @@ export const costs = {
   "workspaces.list": { perPage: 1 },
 } satisfies Record<string, OperationCost>;
 
+/**
+ * `GET /accounts/analytics/daily`: "The maximum range is 31 days" (OpenAPI,
+ * fetched 2026-12-08), both ends counted. No other analytics endpoint states
+ * a limit. A longer sender range is read in windows of at most this long.
+ */
+export const STATS_WINDOW_DAYS = { sender: 31 } as const;
+
 export const caveats: readonly string[] = [
   "The reads were run once, read-only, against one live workspace on 2026-11-14. Fixtures are still built from the API V2 documentation, and subsequences, a campaign's own webhooks and a second page of most lists were not exercised because that workspace had none or too few.",
   "Added from the API reference after that live run and not run against a live workspace: stats for every campaign (GET /campaigns/analytics with no id, where open_count is leads and no interested count exists), a mailbox's campaigns (GET /account-campaign-mappings), the unread filter (is_unread), lists.get with its size from verification-stats, webhooks.get, and a sender's tags and mailProvider.",
@@ -282,6 +302,8 @@ export const caveats: readonly string[] = [
   "A page of campaigns whose tag assignments fill a page of 100 is read again in halves, down to one campaign, whose assignments are read up to 10 pages of 100. A campaign with more than that is refused with a Provider error, not returned with tags missing.",
   "A step's delay is documented as the wait before the next email, so a step's delayDays is the delay of the step before it; the first step of a campaign waits 0 and the first step of a subsequence waits its pre_delay.",
   "A campaign's settings, sequence and senders each read the whole campaign object. A sending window's days are assumed to be numbered 0 for Sunday to 6 for Saturday; the documentation only shows the keys 0 to 6.",
+  "A campaign's sender selection is its email_list (addresses) and email_tag_list (tag uuids). campaigns.settings reads the campaign and, when it names tags, one lookup of their labels (GET /custom-tags?tag_ids=); campaigns.settingsList reads GET /campaigns a page at a time with one such lookup per page. The documented campaign listing carries both fields; that was read in the API reference (2026-12-09) and not run against a live workspace. sender_campaigns and sender_load match a tag to a mailbox by label, ignoring case, so two tags that share a label count as one.",
+  "A mailbox's campaigns have no bulk read: GET /account-campaign-mappings/{email} takes one mailbox, and its status is a number. The native senderCampaigns read returns that number as Instantly sends it; sender(ref).campaigns and the sender_campaigns insight give the campaign status names (the reference does not say whether the mapping lists a campaign that reaches a mailbox only through a tag).",
   "A campaign's senders are found by reading every mailbox and keeping those named in the campaign's email_list or carrying a tag in its email_tag_list, at two requests per page of mailboxes. A campaign that names tags only is filtered by Instantly.",
   "Sender health is three reads: the account, POST /accounts/test/vitals (a live DNS test, which Instantly may throttle) and POST /accounts/warmup-analytics. The warmup window is not documented. blacklisted and checkedAt are not reported. A DNS record Instantly could not resolve is null, not false.",
   "Every mailbox's health (senderHealth) is read a page of 100 accounts at a time: the page, one POST /accounts/test/vitals naming one mailbox of each domain on it, and one POST /accounts/warmup-analytics naming every mailbox on it. The DNS test answers per domain, so each mailbox gets its domain's answer. Seen live on 2026-11-17: one test of 137 domains answered in about 2 seconds.",
@@ -298,4 +320,18 @@ export const caveats: readonly string[] = [
   "Messages of a thread are found with the documented search value thread:<id>.",
   "Instantly's email list does not hold every email a campaign sent (seen live: a lead on its sixth step had one sent email and two replies). A timeline or a thread can therefore be shorter than the sequence; a lead's engagement.stepIndex says how far it got. A received email carries the step it replies to.",
   "A message's or reply's url opens its thread in the Unibox: https://app.instantly.ai/app/unibox?thread_search=thread:<thread_id>&selected_wks=<organization_id>. Instantly documents unibox_url on reply webhooks (\"URL to view the conversation in Unibox\") but not how it is built; on 2026-11-17 the unibox_url of four live reply_received deliveries, all naming one email, was exactly this, from that email's thread_id and organization_id. The link needs a signed-in Instantly session, and was not opened in a browser. An email without a thread_id or organization_id has a null url.",
+  "A sender's stats over more than 31 days are read in windows of at most 31 days and merged (GET /accounts/analytics/daily refuses a longer range). That both ends of a window are included is read from the API reference's example, and a long range was not run against a live workspace.",
 ];
+
+/**
+ * What each reply count of a stats row counts on this vendor, kept equal to
+ * the Unit column of `docs/metric-glossary.md` by `metric-glossary-doc.test.ts`.
+ */
+export const countUnits: CountUnits = {
+  automaticInReplied: "excluded",
+  positive: { unit: "people", verified: true },
+  replied: { unit: "people", verified: true },
+  repliedAuto: { unit: "people", verified: true },
+  repliedAutoTotal: { unit: "messages", verified: true },
+  repliedTotal: { unit: "messages", verified: true },
+};

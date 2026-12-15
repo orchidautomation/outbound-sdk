@@ -1,9 +1,11 @@
 import type { AdapterContext, StatsQuery } from "../internal/adapter.ts";
+import { dayWindows } from "../internal/day-windows.ts";
 import type { MetricRow } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { text } from "../internal/json.ts";
 import type { JsonObject } from "../internal/json.ts";
 import { applyTracking, ownTracking } from "../internal/tracking.ts";
+import { STATS_WINDOW_DAYS } from "./capabilities.ts";
 import type { InstantlyClient } from "./client.ts";
 import {
   campaignRow,
@@ -84,17 +86,59 @@ const everyDay = (
   });
 };
 
-/** One mailbox's rows: days made dense, or one total (all zeros when it has no days). */
+/**
+ * One mailbox's rows from its windows of daily rows: days made dense, or one
+ * total (all zeros when it has no days in any window).
+ */
 const mailboxRows = (
   scope: RowScope,
-  own: readonly JsonObject[],
+  windows: readonly (readonly JsonObject[])[],
   query: StatsQuery
 ): MetricRow[] => {
   if (query.by === "day") {
-    return everyDay(scope, own, query);
+    return everyDay(scope, windows.flat(), query);
   }
 
-  return [own.length === 0 ? quietTotal(scope) : summedRow(scope, own)];
+  return [
+    windows.every((days) => days.length === 0)
+      ? quietTotal(scope)
+      : summedRow(scope, windows),
+  ];
+};
+
+/**
+ * `GET /accounts/analytics/daily` for these batches of mailboxes (200 at most
+ * each), one read for each window of the range and batch: the outer list is
+ * the windows, the inner one the batches. Instantly refuses a range of more
+ * than 31 days, so a longer one is read in windows that cover it once. With no
+ * start or end the range is the caller's, as is; by day, the range is named in
+ * full (`dayRange`), so the read and the fill cover the same days. Each read
+ * is settled alone, so a caller can leave out only the mailboxes it failed for.
+ */
+const dailyWindows = async (
+  client: InstantlyClient,
+  ctx: AdapterContext,
+  query: StatsQuery,
+  chunks: readonly (string | readonly string[])[]
+): Promise<PromiseSettledResult<JsonObject[]>[][]> => {
+  const days = query.by === "day" ? dayRange(query) : query;
+
+  const windows =
+    days.from !== undefined && days.to !== undefined
+      ? dayWindows(days.from, days.to, STATS_WINDOW_DAYS.sender)
+      : [{ from: days.from, to: days.to }];
+
+  return await Promise.all(
+    windows.map((window) =>
+      Promise.allSettled(
+        chunks.map((emails) =>
+          client.getRows(ctx, "/accounts/analytics/daily", {
+            query: { end_date: window.to, emails, start_date: window.from },
+          })
+        )
+      )
+    )
+  );
 };
 
 const senderStats = async (
@@ -103,13 +147,19 @@ const senderStats = async (
   scope: RowScope,
   query: StatsQuery
 ): Promise<MetricRow[]> => {
-  const days = await client.getRows(ctx, "/accounts/analytics/daily", {
-    query: { ...range(query), emails: scope.scopeId },
+  const settled = await dailyWindows(client, ctx, query, [scope.scopeId]);
+
+  const windows = settled.map(([result]) => {
+    if (result?.status === "rejected") {
+      throw result.reason;
+    }
+
+    return result?.value ?? [];
   });
 
   // A mailbox sends for many campaigns, so it is judged like the workspace.
   return applyTracking(
-    mailboxRows(scope, days, query),
+    mailboxRows(scope, windows, query),
     await workspaceTracking(client, ctx, range(query))
   );
 };
@@ -146,19 +196,16 @@ const sendersStats = async (
       scopeIds.slice(index * EMAILS_AT_MOST, (index + 1) * EMAILS_AT_MOST)
   );
 
-  const settled = await Promise.allSettled(
-    chunks.map((emails) =>
-      client.getRows(ctx, "/accounts/analytics/daily", {
-        query: { ...range(query), emails },
-      })
-    )
-  );
+  const settled = await dailyWindows(client, ctx, query, chunks);
 
-  const failed = settled.flatMap((result, index) =>
-    result.status === "rejected"
-      ? [{ emails: chunks[index] ?? [], reason: result.reason }]
-      : []
-  );
+  // A batch is lost when any window of it failed: no complete answer for its mailboxes.
+  const failed = chunks.flatMap((emails, index) => {
+    const lost = settled.find(
+      (window) => window[index]?.status === "rejected"
+    )?.[index];
+
+    return lost?.status === "rejected" ? [{ emails, reason: lost.reason }] : [];
+  });
 
   for (const { reason } of failed) {
     if (!OutboundError.is(reason) || !mayPass(reason)) {
@@ -184,8 +231,11 @@ const sendersStats = async (
 
   const lostEmails = new Set(failed.flatMap((batch) => batch.emails));
 
-  const days = settled.flatMap((result) =>
-    result.status === "fulfilled" ? result.value : []
+  // One list of days for each window the range was read in, across the batches.
+  const windows = settled.map((window) =>
+    window.flatMap((result) =>
+      result.status === "fulfilled" ? result.value : []
+    )
   );
 
   // Rows name the mailbox in Instantly's casing; the scope keeps the caller's.
@@ -196,14 +246,16 @@ const sendersStats = async (
       return [];
     }
 
-    const own = days.filter(
-      (day) =>
-        byEmail.get(text(day.email_account)?.toLowerCase() ?? "") === scopeId
+    const owned = windows.map((days) =>
+      days.filter(
+        (day) =>
+          byEmail.get(text(day.email_account)?.toLowerCase() ?? "") === scopeId
+      )
     );
 
     const scope: RowScope = { ...client.identity, scope: "sender", scopeId };
 
-    return mailboxRows(scope, own, query);
+    return mailboxRows(scope, owned, query);
   });
 
   return applyTracking(

@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { run } from "../src/cli/index.ts";
 import { demoData, memory } from "../src/memory/index.ts";
+import { providers } from "../src/providers/index.ts";
 
 const adapter = () =>
   memory({
@@ -186,4 +187,57 @@ test("person rejects a limit above its 50-campaign maximum by naming the flag", 
   assert.equal(result.code, 1);
   assert.match(result.err, /--limit/u);
   assert.doesNotMatch(result.err, /max_campaigns/u);
+});
+
+test("providers exits 0 with no key and no adapter", async () => {
+  const names = providers.flatMap((provider) =>
+    provider.envVars.map((variable) => variable.name)
+  );
+
+  const saved = new Map(
+    [...names, "OUTBOUND_SDK_PROVIDER"].map(
+      (name) => [name, process.env[name]] as const
+    )
+  );
+
+  for (const name of saved.keys()) {
+    Reflect.deleteProperty(process.env, name);
+  }
+
+  try {
+    for (const selected of [undefined, "nope"]) {
+      if (selected !== undefined) {
+        process.env.OUTBOUND_SDK_PROVIDER = selected;
+      }
+
+      const out: string[] = [];
+
+      // No `adapter`: the command must not need one.
+      const code = await run(["providers"], {
+        stderr: () => {},
+        stdout: (text) => {
+          out.push(text);
+        },
+      });
+
+      const answer = JSON.parse(out.join("\n")) as {
+        data: { items: unknown[] };
+        meta: { requests: number };
+        ok: boolean;
+      };
+
+      assert.equal(code, 0);
+      assert.equal(answer.ok, true);
+      assert.equal(answer.data.items.length, providers.length);
+      assert.equal(answer.meta.requests, 0);
+    }
+  } finally {
+    for (const [name, value] of saved) {
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, name);
+      } else {
+        process.env[name] = value;
+      }
+    }
+  }
 });

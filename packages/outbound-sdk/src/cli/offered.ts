@@ -195,25 +195,56 @@ export const listedTools = async (
   return { ...found, surface };
 };
 
+/** The card that draws a listed tool's answer. */
+export type CardPlan =
+  /** One tool's card, as `cardFor` draws it. */
+  | { readonly tool: string }
+  /** A section for each of several checks, as `checksCard` draws it. */
+  | { readonly name: string; readonly checks: readonly Member[] };
+
 export interface ListedTool {
   readonly tool: OutboundTool;
-  /** The tool whose card draws the answer. */
-  readonly card: string;
+  /** The card that draws the answer. */
+  readonly card: CardPlan;
   /** The answer as that card reads it: one check's own answer, for a merged tool. */
   readonly forCard: (result: ToolResult) => ToolResult;
 }
 
 const asItIs = (result: ToolResult): ToolResult => result;
 
+// The view or the checks the input picks.
+const chosenOf = (group: Group, input: Json): string[] => {
+  const given = isJsonObject(input) ? input[group.by] : undefined;
+
+  return Array.isArray(given)
+    ? given.map(String)
+    : [String(given ?? group.default[0])];
+};
+
 // The view or the one check the input picks, and the tool it runs.
 const pickedOf = (group: Group, input: Json): Member | undefined => {
   const given = isJsonObject(input) ? input[group.by] : undefined;
-  const picked = Array.isArray(given) ? given : [given ?? group.default[0]];
+  const picked = chosenOf(group, input);
 
   return picked.length === 1 &&
     (group.by === "view" || group.default.length === 1 || given !== undefined)
     ? group.members.find((member) => member.key === picked[0])
     : undefined;
+};
+
+// Several checks, each once, in the order the input names them, or the default.
+const checksOf = (group: Group, input: Json): Member[] => {
+  const given = isJsonObject(input) ? input[group.by] : undefined;
+
+  const keys = new Set(
+    Array.isArray(given) ? given.map(String) : group.default
+  );
+
+  return [...keys].flatMap((key) => {
+    const member = group.members.find((each) => each.key === key);
+
+    return member === undefined ? [] : [member];
+  });
 };
 
 /** The tool a listed name runs, and the card that draws its answer. */
@@ -239,7 +270,16 @@ export const listedTool = (
             ? { ...result, data: result.data[member.key] ?? null }
             : result;
 
-  return { card: member?.tool ?? name, forCard, tool: listed };
+  const checks =
+    group?.by === "checks" && member === undefined
+      ? checksOf(group, input)
+      : [];
+
+  return {
+    card: checks.length > 0 ? { checks, name } : { tool: member?.tool ?? name },
+    forCard,
+    tool: listed,
+  };
 };
 
 /** A tool as `outbound tools` lists it: its inputs as JSON Schema, as `outbound insight` lists them. */

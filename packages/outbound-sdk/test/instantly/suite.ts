@@ -208,6 +208,8 @@ export const suite: AdapterSuite = {
   secret: KEY,
   unsampled: {
     lead: {
+      customNonScalar:
+        "Instantly documents payload values as strings, numbers and booleans only; segment-signals.test.ts and map-lead tests feed it an object",
       linkedinUrl:
         "Instantly has no profile field; it is read from a custom field named like one, which the documented examples do not carry. identity-links.test.ts reads it",
     },

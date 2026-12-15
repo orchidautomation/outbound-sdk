@@ -51,7 +51,7 @@ test("every invariant case runs offline to its recorded verdict, and the summary
   );
 
   assert.match(summary, /32 cases/u);
-  assert.match(summary, /3 known of 32 cases/u);
+  assert.match(summary, /1 known of 32 cases/u);
 
   if (process.env.UPDATE_EVALS === "1") {
     writeFileSync(EXPECTED, `${JSON.stringify(verdicts, null, 2)}\n`);

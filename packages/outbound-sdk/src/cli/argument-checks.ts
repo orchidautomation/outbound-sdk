@@ -10,6 +10,7 @@ export const GLOBAL_FLAGS = [
   "cache",
   "compact",
   "config",
+  "keys-file",
   "fail-on-findings",
   "help",
   "max-requests",
@@ -30,7 +31,10 @@ export const checkFlags = (
   );
 
   if (stray !== undefined) {
-    const hint = didYouMean(stray, [...flags, ...GLOBAL_FLAGS], "--");
+    const hint =
+      stray === "env-file" || stray === "env-file-if-exists"
+        ? ` The key file flag is --keys-file; Node reads --${stray} itself, before outbound runs, so outbound never takes it.`
+        : didYouMean(stray, [...flags, ...GLOBAL_FLAGS], "--");
 
     throw new OutboundError(
       "Invalid",

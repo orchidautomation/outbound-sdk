@@ -438,7 +438,7 @@ const overlay = (
 
 /**
  * Reads only what `scope` covers. Insights run on this in place of the
- * instance: `senders.healthList`, `stats.workspace` and `stats.allCampaigns`
+ * instance: `campaigns.settingsList`, `senders.healthList`, `stats.workspace` and `stats.allCampaigns`
  * read as unsupported here, so they take their per-sender and per-campaign
  * paths and never list every sender's health or every campaign's stats.
  */
@@ -483,6 +483,7 @@ export const scopedOutbound = (
     },
     capabilities: {
       ...outbound.capabilities,
+      "campaigns.settingsList": false,
       "senders.healthList": false,
       "stats.allCampaigns": false,
       "stats.workspace": false,
@@ -515,6 +516,12 @@ export const scopedOutbound = (
             ),
         },
       };
+    },
+    campaignSettings: {
+      list: () => Promise.reject(pageRefused(state, "campaign settings")),
+      listAll: () => {
+        throw pageRefused(state, "campaign settings");
+      },
     },
     senderHealth: {
       list: () => Promise.reject(pageRefused(state, "sender health records")),

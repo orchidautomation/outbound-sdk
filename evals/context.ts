@@ -31,6 +31,7 @@ import { session } from "./session.ts";
 import type { Budget, Session } from "./session.ts";
 import { child, inProcess } from "./transport.ts";
 import type { Transport } from "./transport.ts";
+import { workspaceHandler } from "./workspace.ts";
 
 export const BIN = fileURLToPath(
   new URL("../packages/outbound-sdk/src/cli/bin.ts", import.meta.url)
@@ -202,7 +203,9 @@ const goOffline = (): Offline => {
   return {
     clock,
     fetch: createFetch(
-      fixtureHandler([instantlySuite, heyreachSuite], unrouted)
+      workspaceHandler(
+        fixtureHandler([instantlySuite, heyreachSuite], unrouted)
+      )
     ).fetch,
     restore: () => {
       Date.now = realNow;

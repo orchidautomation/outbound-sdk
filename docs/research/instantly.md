@@ -169,6 +169,8 @@ Custom fields live in **`payload`**: an object with any keys whose values are "s
 
 `filter` values: `FILTER_VAL_CONTACTED`, `FILTER_VAL_NOT_CONTACTED`, `FILTER_VAL_COMPLETED`, `FILTER_VAL_UNSUBSCRIBED`, `FILTER_VAL_ACTIVE`, `FILTER_VAL_BOUNCED`, `FILTER_VAL_SKIPPED`, `FILTER_VAL_RISKY`, `FILTER_VAL_INVALID`, `FILTER_VAL_VALID`, `FILTER_VAL_CATCH_ALL`, `FILTER_VAL_NOT_VERIFIED`, `FILTER_VAL_IN_SUBSEQUENCE`, `FILTER_VAL_OPENED_NO_REPLY`, `FILTER_VAL_COMPLETED_NO_REPLY`, `FILTER_VAL_NO_OPENS`, `FILTER_VAL_REPLIED`, `FILTER_VAL_LINK_CLICKED`, `FILTER_LEAD_INTERESTED`, `FILTER_LEAD_NOT_INTERESTED`, `FILTER_LEAD_MEETING_BOOKED`, `FILTER_LEAD_MEETING_COMPLETED`, `FILTER_LEAD_CLOSED`, `FILTER_LEAD_OUT_OF_OFFICE`, `FILTER_LEAD_WRONG_PERSON`, `FILTER_LEAD_LOST`, `FILTER_LEAD_NO_SHOW`, `FILTER_LEAD_CUSTOM_LABEL_POSITIVE`, `FILTER_LEAD_CUSTOM_LABEL_NEGATIVE`.
 
+Re-read 2026-12-09 for OUT-36 (OpenAPI 2.0.0, `https://api.instantly.ai/openapi/api_v2.json`, `/api/v2/leads/list`): `FILTER_VAL_LINK_CLICKED` is among the `filter` values (`x-enumDescriptions`), described "Filter for leads that clicked a link". `filter` takes one value. The adapter sends it for the `clicked` lead filter (`leads.byClick`) and keeps only the leads whose `email_click_count` is above 0, so a server that counts differently (security scanners, say) still gives an exact answer. Not run against a live workspace: whether the server orders the result by id, and what it counts as a click.
+
 ## 5. Messages (emails sent and received)
 
 | Operation | Endpoint |
@@ -325,6 +327,17 @@ Re-read on 2026-11-14 from `https://api.instantly.ai/openapi/api_v2.json` (`info
 - The adapter reads the campaign, then one page of accounts: with tags only it sends `tag_ids`; otherwise it reads every account (with `include_tags` when the campaign also names tags) and keeps those in `email_list` or carrying one of the tags. Two requests per page.
 - Unconfirmed: that `email_tag_list` holds custom tag ids that match `tags[].id`.
 
+### A campaign's sender selection (`campaigns.settings`, `campaigns.settingsList`)
+
+Source: Instantly API v2 OpenAPI, https://api.instantly.ai/openapi/api_v2.json, fetched 2026-12-09.
+
+- `Campaign.email_list` ("List of accounts to use for sending emails", addresses) and `Campaign.email_tag_list` ("List of tags to use for sending emails", tag uuids). `GET /api/v2/campaigns` returns `items: Campaign[]`, so the listing is documented to carry both fields. Not yet seen live: the listing's own items.
+- `GET /api/v2/custom-tags` takes `tag_ids`, `search`, `resource_ids`, `limit` and `starting_after`; `tag_ids` turns the uuids into labels.
+- `campaigns.settings` shows the selection as `senderSelection`: the lowercased addresses and each tag's id and label. A tag the lookup does not return keeps its id with a null label and a note. One more read of the labels is made only when the campaign names a tag.
+- `campaigns.settingsList` reads `GET /campaigns` a page at a time, with one label lookup per page that names a tag.
+- There is no bulk form of `GET /api/v2/account-campaign-mappings/{email}`: one mailbox per call. `AccountCampaignMapping.status` uses the same enum as `Campaign.status` (0 Draft, 1 Active, 2 Paused, 3 Completed, 4 Running Subsequences, -99 Account Suspended, -1 Accounts Unhealthy, -2 Bounce Protect).
+- Unconfirmed: that tag labels are unique within a workspace, which matching a tag to a mailbox's tags by label relies on.
+
 ### Sender health (`senders.health`)
 
 - `GET /api/v2/accounts/{email}`: `status` (1 Active, 2 Paused, 3 temporarily paused for maintenance, -1 Connection Error, -2 Soft Bounce Error, -3 Sending Error), `warmup_status` (0 Paused, 1 Active, -1 Banned, -2 Spam Folder Unknown, -3 Permanent Suspension), `status_message.response`, `status_message.e_message`.
@@ -360,3 +373,20 @@ Fetched 2026-11-23: https://api.instantly.ai/openapi/api_v2.json. `GET /api/v2/c
 ## Idle mailboxes in the daily report (2026-12-08, for OUT-272)
 
 Fetched 2026-12-08: https://api.instantly.ai/openapi/api_v2.json (`GET /api/v2/accounts/analytics/daily`). The reference does not say whether a named mailbox, or a day, with no activity has a row. The endpoint takes `emails`, `start_date` and `end_date` (default: a 30-day window ending at `end_date`) and has no paging, so every mailbox is named and a complete answer is the whole answer. An earlier live read (2026-11-18, caveats) found "mailbox daily rows list every day" for active mailboxes; no live read has yet named an idle mailbox. The adapter therefore treats a mailbox, or a day, with no row in a successful read as no activity: `0` for every count the daily report carries and `null` for what it does not (delivered, leads, meetings booked). A failed read leaves the mailbox unread (`null` counts), never `0`. **Not run live**: that an idle mailbox is left out of the answer, rather than answered in some other way, needs one read with `LIVE_TESTS=1`.
+
+## Sender stats window (2026-12-08, for OUT-271)
+
+Fetched 2026-12-08: https://api.instantly.ai/openapi/api_v2.json (`info.version` 2.0.0). `GET /api/v2/accounts/analytics/daily`: `start_date` "Defaults to a 30-day window ending at end_date. The maximum range is 31 days."; `end_date` "Defaults to the current date." Its example range, `2024-01-01` to `2024-01-31`, is 31 days counting both ends, so both ends are read as included (inferred, not run live). The example 400 is "Start Date must be earlier than End Date", so a window of one day (`start_date` equal to `end_date`) may be refused. `/campaigns/analytics`, `/campaigns/analytics/overview`, `/campaigns/analytics/daily` and `/campaigns/analytics/steps` document no range limit. The adapter declares `statsWindowDays: { sender: 31 }` and reads a longer sender range in windows of balanced size (never a one-day rest), one daily read each, then merges them; GitHub #210.
+
+## Cursor paging of native reads (2026-12-08, for OUT-275)
+
+Fetched 2026-12-08: https://api.instantly.ai/openapi/api_v2.json (the spec the reference pages at https://developer.instantly.ai/api-reference/ are generated from, linked from https://developer.instantly.ai/llms.txt). The `.md` variant of six reference pages was also read and matched the spec: `aideliverabilityagent/list-ai-deliverability-agent-feed-items`, `auditlog/list-audit-log`, `companylist/list-company-lists`, `companylist/list-company-list-members`, `aideliverabilityagent/get-the-default-ai-deliverability-agent-state` and `accountcampaignmapping/get-campaigns-associated-with-an-email`. The other pages were checked in the spec only. No live request was made, so whether the cursor is `null` or absent on a last page is not observed (it was seen sent on a last page live, as the caveats in `src/instantly/capabilities.ts` record).
+
+- 26 of the 28 reads that take `starting_after` answer `{ <list>, next_starting_after }` and declare `paging` in the native catalog. 24 name the list `items`. `companyLists` and `companyListCompanies` name it `data` (and also send the deprecated `next_cursor`).
+- `limit` is 1 to 100 on all of them but two: `auditLogs` allows up to 1000, and `senderCampaigns` documents no maximum. The walk asks for 100 on every read.
+- `tagsOfResources` is a `POST` with `limit` and `starting_after` in the JSON body.
+- `deliverabilityAgentState` and `deliverabilityAgentStateById` take `starting_after` but answer one object (`agent`, `current_activity`, `schedule`, `run_summary`, `activity_feed`). Only the nested `activity_feed` is paged, with a nullable `next_starting_after`. They declare no `paging`, so `--all` refuses them.
+
+## Lead list and custom fields (2026-12-09, for OUT-183)
+
+No new fetch: this restates what the lead notes above record from https://api.instantly.ai/openapi/api_v2.json. A lead row carries `list_id` beside `campaign`, which the adapter maps to `Lead.listRef` (`fixtures/instantly/listLeads.json`, `getLead.json`). `payload` values are documented as strings, numbers, booleans or null, so `Lead.customNonScalar` stays absent on documented data; the adapter still names a key whose value is an object or an array, and a test feeds it one. Not yet checked live: that `list_id` stays set once a lead is added to a campaign. The live run OUT-183 asks for needs a key this run did not have.

@@ -9,7 +9,7 @@ import {
   inQuery,
   inQueryRequired,
 } from "../internal/native.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, DATA_PAGING, docs, PAGE } from "./native-params.ts";
 
 export const SUPERSEARCH_READS = defineNative({
   aiEnrichmentsInProgress: {
@@ -36,6 +36,7 @@ export const SUPERSEARCH_READS = defineNative({
     description: "The companies in a company list.",
     docs: docs("companylist/list-company-list-members"),
     method: "GET",
+    paging: DATA_PAGING,
     params: {
       ...PAGE,
       company_list_id: inPath("The company list."),
@@ -72,6 +73,7 @@ export const SUPERSEARCH_READS = defineNative({
     description: "The company lists the workspace built.",
     docs: docs("companylist/list-company-lists"),
     method: "GET",
+    paging: DATA_PAGING,
     params: {
       ...PAGE,
       cursor: inQuery("string", "The old name of starting_after."),
@@ -121,6 +123,7 @@ export const SUPERSEARCH_READS = defineNative({
     description: "The workspace's saved SuperSearch queries, newest first.",
     docs: docs("supersearchenrichment/list-saved-searches"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       search: inQuery("string", "Text to find in the name."),

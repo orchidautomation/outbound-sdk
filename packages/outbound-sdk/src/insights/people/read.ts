@@ -146,6 +146,22 @@ export const isPositive = (
         (each) => each.trim().toLowerCase() === label.trim().toLowerCase()
       );
 
+/**
+ * Whether the lead's label is one of `positive_labels`. A lead with no label
+ * whose vendor still classes it positive (HeyReach's auto-tag, read from its
+ * replies) counts as positive while `positive_labels` holds Interested, the
+ * label that class stands for; with no label and no such class it is unknown.
+ */
+export const positiveOf = (
+  lead: Lead,
+  labels: readonly string[]
+): boolean | null =>
+  lead.interest === null
+    ? (lead.interestCategory === "positive" &&
+        isPositive("Interested", labels)) ||
+      null
+    : isPositive(lead.interest, labels);
+
 /** Whether the vendor says the lead replied: a status, a count or a time. */
 export const hasReplied = (lead: Lead): boolean =>
   lead.replied === true ||
@@ -188,6 +204,10 @@ export const isNegative = (lead: Lead): boolean =>
   (lead.interestCategory !== null &&
     NEGATIVE_CATEGORIES.has(lead.interestCategory)) ||
   (lead.interestCategory === null && NEGATIVE_LABEL.test(lead.interest ?? ""));
+
+/** The vendor's label says the lead is the wrong person to contact. */
+export const isWrongPerson = (lead: Lead): boolean =>
+  /\bwrong[\s-]+person\b/iu.test(lead.interest ?? "");
 
 const COUNTS = "no per-lead open, click or reply counts";
 
