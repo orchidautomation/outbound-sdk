@@ -21,6 +21,7 @@ const REQUIRED = new Map<string, Json>([
   ["person_summary", { person: "person1@example.com" }],
   ["personalization_gaps", { campaign: "cmp_founders" }],
   ["pipeline_forecast", { campaign: "cmp_founders" }],
+  ["segment_signals", { campaign: "cmp_founders" }],
   ["step_funnel", { campaign: "cmp_founders" }],
   ["variant_test", { campaign: "cmp_founders" }],
 ]);
@@ -48,7 +49,7 @@ for (const insight of INSIGHTS) {
 
 // A cap below the least the input can cost is refused before any request.
 try {
-  await VENDORS.smartlead.insights.clientReport({}, { maxRequests: 3 });
+  await VENDORS.smartlead.insights.clientReport({}, { maxRequests: 1 });
 } catch (error) {
   if (OutboundError.is(error)) {
     console.log(`\n${error.code} (${error.limit}): ${error.message}`);

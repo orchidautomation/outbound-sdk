@@ -34,7 +34,7 @@ Where a sample needs a vendor to fail, it runs a real adapter with a made-up key
   ../_examples/troubleshooting/missing-key.out.txt
 </include>
 
-An adapter takes its key from the `apiKey` option, and otherwise from its environment variable: `INSTANTLY_API_KEY`, `SMARTLEAD_API_KEY` or `HEYREACH_API_KEY`. With neither, constructing the adapter throws. This is the one error that happens before `createOutbound`.
+An adapter takes its key from the `apiKey` option, and otherwise from its environment variable: `INSTANTLY_API_KEY`, `SMARTLEAD_API_KEY` or `HEYREACH_API_KEY`. With neither, constructing the adapter throws. This is the one error that happens before `createOutbound`. The `outbound` command also reads a private env file when the variable is not set: see [where keys come from](/docs/cli#where-keys-come-from).
 
 - Check the variable is set in the process that runs your code, not only in your shell profile. A `.env` file is not read for you: load it yourself, for example with `node --env-file=.env`.
 - A variable that is set but empty or blank counts as missing.

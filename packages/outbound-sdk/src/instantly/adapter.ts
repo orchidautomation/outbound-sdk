@@ -312,6 +312,10 @@ const leadListBody = (query: LeadQuery): JsonObject => {
     body.filter = "FILTER_VAL_ACTIVE";
   }
 
+  if (query.clicked === true) {
+    body.filter = "FILTER_VAL_LINK_CLICKED";
+  }
+
   if (query.interest === "positive") {
     const { after, at } = interestAt(query.next);
 
@@ -356,7 +360,9 @@ const listLeads = async (
   return {
     items: chosen(query, leads),
     next:
-      query.interest === "positive" || query.emails !== undefined
+      query.interest === "positive" ||
+      query.emails !== undefined ||
+      query.clicked === true
         ? nextOf(query, envelope)
         : envelope.next,
   };
@@ -379,12 +385,13 @@ const chosen = (query: LeadQuery, leads: readonly Lead[]): Lead[] => {
       (query.domain === undefined ||
         lead.email?.split("@").at(-1) === query.domain) &&
       (query.interest === undefined || lead.interestCategory === "positive") &&
-      (query.status === undefined || lead.status === query.status)
+      (query.status === undefined || lead.status === query.status) &&
+      (query.clicked === undefined || (lead.engagement?.clicks ?? 0) > 0)
   );
 };
 
 /**
- * The next page of a listing by interest or by many addresses. Instantly
+ * The next page of a listing by interest, by clicks or by many addresses. Instantly
  * sends a cursor on a last page too, so a page that is not full ends the
  * walk, or under interest moves on to the next filter.
  */

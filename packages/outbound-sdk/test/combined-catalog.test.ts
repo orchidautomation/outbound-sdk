@@ -32,6 +32,7 @@ const MERGED_INTO: Readonly<Record<string, string>> = {
   person_summary: "person",
   personalization_gaps: "copy_review",
   pipeline_forecast: "lead_runway",
+  sender_campaigns: "sender_capacity",
   sender_load: "sender_capacity",
   suppression_check: "list_hygiene",
   variant_test: "copy_review",

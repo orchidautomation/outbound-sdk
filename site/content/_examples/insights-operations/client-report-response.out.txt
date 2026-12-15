@@ -312,6 +312,7 @@
       }
     ],
     "campaigns": 4,
+    "campaignsLeftOut": [],
     "days": 7,
     "leftOut": [],
     "period": {

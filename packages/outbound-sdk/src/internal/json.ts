@@ -120,6 +120,25 @@ export const stringMap = (value: Json | undefined) =>
     )
   );
 
+/** An object or an array: what `stringMap` leaves out. `null` is no value, not a non-scalar one. */
+export const isNonScalar = (value: Json | undefined): boolean =>
+  isJsonObject(value) || Array.isArray(value);
+
+/** The keys of an object whose value is an object or an array. */
+export const nonScalarKeys = (value: Json | undefined): string[] =>
+  Object.entries(isJsonObject(value) ? value : {}).flatMap(([key, entry]) =>
+    isNonScalar(entry) ? [key] : []
+  );
+
+/** `{ customNonScalar }` for a lead record, or nothing when no custom field is non-scalar. */
+export const customNonScalar = (
+  value: Json | undefined
+): { customNonScalar?: string[] } => {
+  const keys = nonScalarKeys(value);
+
+  return keys.length === 0 ? {} : { customNonScalar: keys };
+};
+
 /** A JSON object without the keys whose value is `null` or `undefined`. */
 export const compactObject = (
   entries: Readonly<Record<string, Json | undefined>>

@@ -44,6 +44,7 @@ How a step gets its verdict:
 - **The test.** The leader is the variant with the highest rate among those with enough data. It is compared with every other one by a two-sided two-proportion z-test. It is a `winner` only when every comparison has a p-value under `alpha` (default 0.05, at most 0.5). Otherwise the verdict is `no_difference_yet`, and `pValue` is the leader against its closest rival.
 - **The interval.** Each variant also carries the 95% Wilson interval of its rate in `low` and `high`.
 - **`moreSendsNeeded` is rough.** For `no_difference_yet` it is how much larger the sample would have to be if both rates stayed exactly where they are, which they will not. For `too_little_data` it is the sends still missing to bring every variant to `min_sent`. It is `null` for a winner.
+- **The senders.** A winner is only a clear winner when the variants went out through the same senders and domains in similar proportions. Check `step.comparability`: `comparable`, `spillover` or `not_comparable`, with `comparabilityReasons` naming the uneven domain or sender and both shares. On a `spillover` step the `reason` no longer calls a clear winner, because the gap may come from deliverability, not copy. `null` means the senders could not be read, and the reasons say why. `max_messages` (default 500) bounds the messages read for this.
 
 A count the vendor does not report is `null`, never `0`, and a rate built on it is `null` too. `from` and `to` (`YYYY-MM-DD`) limit the days counted.
 
@@ -83,7 +84,7 @@ Both insights need `stats.byStep`. The HeyReach adapter declares it `false` beca
 
 ## What it costs in vendor requests
 
-`variantTest` is one stats read. `stepFunnel` is two: the sequence and the same stats read. Neither grows with the size of the campaign.
+`variantTest` is one stats read, plus up to `ceil(max_messages / page size)` pages of messages for the sender check on a tool that names the sender of each message (5 on Instantly with the default). `stepFunnel` is two: the sequence and the same stats read. Neither grows with the size of the campaign.
 
 ## When it cannot answer
 

@@ -8,13 +8,14 @@ import {
   inPath,
   inQuery,
 } from "../internal/native.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, docs, PAGE } from "./native-params.ts";
 
 export const SALES_AGENT_READS = defineNative({
   leadFinderActivities: {
     description: "What a Lead Finder Agent did, newest first.",
     docs: docs("aileadfinderagent/list-ai-lead-finder-agent-activities"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       id: inPath("The agent."),
@@ -35,6 +36,7 @@ export const SALES_AGENT_READS = defineNative({
       "The AI Lead Finder Agents that keep campaigns stocked with leads.",
     docs: docs("aileadfinderagent/list-ai-lead-finder-agents"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       campaign_id: inQuery("string", "Only the agent stocking this campaign."),
@@ -83,6 +85,7 @@ export const SALES_AGENT_READS = defineNative({
     description: "What an AI Sales Agent did or proposes to do.",
     docs: docs("aisalesagent/list-ai-sales-agent-activities"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       action_status: inQuery(
@@ -131,6 +134,7 @@ export const SALES_AGENT_READS = defineNative({
       "Each lead's history across an AI Sales Agent's campaigns: sends, opens, replies, clicks, bounces and opportunity status.",
     docs: docs("aisalesagent/list-ai-sales-agent-lead-activity"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       end_date: inQuery("string", "Last day, YYYY-MM-DD or an ISO 8601 time."),
@@ -187,6 +191,7 @@ export const SALES_AGENT_READS = defineNative({
     description: "The workspace's AI Sales Agents, newest first.",
     docs: docs("aisalesagent/list-ai-sales-agents"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       agent_type: inQuery(

@@ -7,7 +7,7 @@ import type { InsightContext } from "../define.ts";
 import { spoken } from "../stats.ts";
 import type { CampaignPeriods } from "./period-comparison.ts";
 import { readRunway } from "./pipeline-forecast.ts";
-import { labelOf } from "./shared.ts";
+import { labelOf, named } from "./shared.ts";
 import type { CampaignLabel } from "./shared.ts";
 
 // How long the leads left to start last, for a sentence: "less than a day"
@@ -58,16 +58,6 @@ export interface ActionItem {
   readonly number: number | null;
 }
 
-// The most campaigns a note or an action names before it counts the rest.
-const NAMED = 10;
-
-const named = (names: readonly string[]): string => {
-  const shown = names.slice(0, NAMED);
-  const rest = names.length - shown.length;
-
-  return `${shown.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
-};
-
 export interface Runways {
   readonly runningOut: readonly LeadRunway[];
   readonly stalled: readonly LeadRunway[];
@@ -79,19 +69,29 @@ export interface RunwayOptions {
   readonly runway_days: number;
 }
 
-/** The active campaigns' runways: those running out, and those stalled. `null` when the adapter cannot serve them. */
+/** The runways read, and how many of the active campaigns they cover. */
+export interface RunwaysRead {
+  /** `null` when the adapter cannot serve them. */
+  readonly runways: Runways | null;
+  /** Active campaigns whose leads were read. */
+  readonly read: number;
+  /** Active campaigns to read. A request cap can stop the run short of it. */
+  readonly of: number;
+}
+
+/** The active campaigns' runways: those running out, and those stalled. */
 export const readRunways = async (
   context: InsightContext,
   campaigns: readonly CampaignPeriods[],
   options: RunwayOptions
-): Promise<Runways | null> => {
+): Promise<RunwaysRead> => {
   const { capabilities } = context.outbound;
 
   if (
     !capabilities["leads.byCampaign"] ||
     capabilities["stats.byDay"] === false
   ) {
-    return null;
+    return { of: 0, read: 0, runways: null };
   }
 
   const active = campaigns.flatMap(({ campaign }) =>
@@ -123,7 +123,7 @@ export const readRunways = async (
     );
   }
 
-  const runways = forecasts.flatMap(({ campaign, forecast }) => {
+  const found = forecasts.flatMap(({ campaign, forecast }) => {
     const { daysLeft, inSequence, pace, remaining, state } = forecast.runway;
 
     return forecast.complete && state !== "unknown"
@@ -140,9 +140,9 @@ export const readRunways = async (
       : [];
   });
 
-  return {
+  const runways: Runways = {
     // A campaign with no lead left to start is first: it has stopped starting new ones already.
-    runningOut: runways
+    runningOut: found
       .filter(
         (runway) =>
           runway.state === "out_of_leads" ||
@@ -155,8 +155,10 @@ export const readRunways = async (
             Number(left.state === "out_of_leads") ||
           (left.daysLeft ?? 0) - (right.daysLeft ?? 0)
       ),
-    stalled: runways.filter((runway) => runway.state === "stalled"),
+    stalled: found.filter((runway) => runway.state === "stalled"),
   };
+
+  return { of: active.length, read: forecasts.length, runways };
 };
 
 const oneRunwayAction = (runway: LeadRunway): string => {

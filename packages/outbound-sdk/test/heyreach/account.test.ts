@@ -86,6 +86,7 @@ test("heyreach: a list's leads carry tags, custom fields, the newest auto-tag an
     interestCategory: "positive",
     lastName: "Listed",
     linkedinUrl: "https://www.linkedin.com/in/example-person-11",
+    listRef: null,
     location: "Example City 11",
     // HeyReach records no meeting on a lead.
     meeting: null,

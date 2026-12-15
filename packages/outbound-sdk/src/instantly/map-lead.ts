@@ -14,6 +14,7 @@ import type {
 } from "../internal/entities.ts";
 import {
   count,
+  customNonScalar,
   emailAddress,
   field,
   flag,
@@ -202,6 +203,7 @@ export const toLead = (
   companyLinkedinUrl: null,
   createdAt: timestamp(raw.timestamp_created),
   custom: stringMap(raw.payload),
+  ...customNonScalar(raw.payload),
   email: emailAddress(raw.email),
   engagement: engagement(raw),
   firstName: text(raw.first_name),
@@ -209,6 +211,7 @@ export const toLead = (
   interestCategory: category(raw.lt_interest_status, labels) ?? null,
   lastName: text(raw.last_name),
   linkedinUrl: null,
+  listRef: refTo(identity, text(raw.list_id)),
   location: null,
   meeting: MEETING.get(count(raw.lt_interest_status) ?? Number.NaN) ?? null,
   phone: text(raw.phone),

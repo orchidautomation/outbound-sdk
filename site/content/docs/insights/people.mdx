@@ -1,6 +1,6 @@
 ---
 title: People and account insights
-description: Reference for the seven insights about people (personSummary, accountSummary, leadCollisions, suppressionCheck, droppedReplies, hotLeads, personalizationGaps), with every input, what the answer holds and a sample that runs.
+description: Reference for the insights about people (personSummary, accountSummary, leadCollisions, suppressionCheck, droppedReplies, hotLeads, threadContext, personalizationGaps, segmentSignals), with every input, what the answer holds and a sample that runs.
 sidebar:
   label: People and accounts
 related:
@@ -51,7 +51,7 @@ A record the vendor labels out-of-office or bounced (the same rule as [`hotLeads
 
 - **Needs:** `leads.lookup`, `leads.timeline`, and `leads.get` for a lead ref whose id is not an address or a profile.
 - **Costs:** one lookup per identifier, one read of the lead for a lead ref whose id is not an address or a profile, then up to 2 requests per campaign (the lead's timeline and the campaign).
-- **Notes it can add:** a thread held fewer sent messages than the lead's last step, so messages sent is counted from the last step; a record labelled out-of-office or bounced had replies that are not counted; a thread held replies flagged automatic that are not counted; redact masks one kind of identifier, so records found only under it were not linked.
+- **Notes it can add:** a thread held fewer sent messages than the lead's last step, so messages sent is counted from the last step; a record labelled out-of-office or bounced had replies that are not counted; a thread held replies flagged automatic that are not counted; some campaign records have `replied: true` on the lead but no reply message in the thread (the flag is the vendor's own, and the thread can hold fewer messages), or the reverse, with the count; redact masks one kind of identifier, so records found only under it were not linked. `replied` keeps following the flag or the thread as before; the note only says where they differ.
 - **Does not:** match by name, or find a LinkedIn record from an email address unless some tool holds both for that person. `repliedSteps` is empty when the vendor ties a reply to no step.
 - **Refuses:** with `Unsupported`, before any read, while the [`redact` plugin](/docs/plugins/redact) masks the kind of identifier asked for, or masks any identifier when given a lead ref. Masked records could not be matched, so it does not report a known person as not found. Under the default `outbound mcp` redact, this insight is available through `person` view `summary` by lead ref; it is not listed under its own name.
 - **Under redact, by design:** the refusal is not a gap. With the address or profile masked, the records that share it look like other people, so an answer could only miss records or call a known person not found. Look the person up on an instance without `redact`, or use `strategy: "hash"`.
@@ -256,7 +256,7 @@ Who to call first: leads ranked by a score built from what the vendor reports.
 | --- | --- | --- | --- |
 | `campaign` | `null` | a campaign ref | Rank one campaign's leads. An unknown campaign is `NotFound`. `null` ranks every lead the adapter lists. |
 | `limit` | 20 | 1 to 500 | How many leads to return. |
-| `max_leads` | 2,000 | 1 to 20,000 | The most leads a lead listing reads: the leads labelled positive where the adapter filters by interest, and the lead list where it cannot or `include_engagement_only` is set. |
+| `max_leads` | 2,000 | 1 to 20,000 | The most leads a lead listing reads: the leads labelled positive where the adapter filters by interest, the leads that clicked where it filters by clicks, and the lead list where it cannot or `include_engagement_only` is set. |
 | `max_replies` | 1,000 | 1 to 20,000 | The most replies within `recency_days` to read. A safety ceiling, not a sample. |
 | `max_age_days` | 90 | 1 or more | A positive label keeps its points while the last reply is within `recency_days` and fades evenly to none at this many days. A lead whose last reply is older ranks after every fresher one. |
 | `include_engagement_only` | `false` | `true` or `false` | Also walk the lead list up to `max_leads`, for leads whose only signal is opens or clicks. |
@@ -275,7 +275,7 @@ Who to call first: leads ranked by a score built from what the vendor reports.
 - `leads`: highest score first: the leads that scored above 0, then, while `limit` leaves room, the leads labelled negative, which score 0. Each has `lead`, `email`, `linkedinUrl`, `name`, `title`, `company`, `campaign`, `status`, `interest`, `score`, `parts` (the points per signal: `interest`, `replies`, `clicks`, `opens`, `recency`), the raw `replies`, `clicks` and `opens`, `lastRepliedAt`, a `reason` sentence and the [thread context](#the-thread-context). With `read_threads: true` each returned lead's conversation is read, one walk of messages each; by default it is not, so `followUp.needed` is `null` with `basis: "not_read"`: a score ranks the vendor's signals and does not say a reply is owed.
 - `totals`: `leadsRead`, `scored`, `hot`, `withoutData`, `excluded`, `moreLeadsExist` (`true` when `max_leads` stopped a lead listing with leads left unread), `repliesRead` (replies within `recency_days`), `fromReplies` (leads no listing read, read because they replied), `unreadable` (leads that replied and could not be read, probably deleted), `stale` (leads with a score whose last reply is older than `max_age_days`), `autoReplied` (leads labelled out-of-office or bounced, or whose every reply read was flagged automatic, whose replies earned nothing) and `negative` (leads labelled negative, which earned no points at all).
 
-Hot leads are the people who replied or were labelled interested, a small set bounded by time, so `hotLeads` starts from that signal instead of walking the lead list in the vendor's order. It reads every reply within `recency_days`, and, where the adapter filters by interest (`leads.byInterest`), the leads it labels positive. It then reads the leads behind those replies that no listing returned: many addresses in one request where the adapter can (`leads.lookupMany`), otherwise one request each for the newest `limit`. A reply in the window also fills in a lead's reply count and last reply time when its record reports less, so a vendor whose leads carry no counts still gets recency. Where the vendor keeps an interest class on the lead rather than the reply (HeyReach's auto-tag, `categorySource: "lead"`) and the record has no label, that class counts: a positive one earns the interest points while `positive_labels` holds Interested, the label it stands for. A reply counts for a lead's record only when it names that person and, where both say, the same campaign: a person is one record per campaign, so a reply in one campaign does not freshen an old label in another. Where the adapter cannot filter by interest, `positive_labels` names a label beyond Interested, Meeting Booked, Meeting Completed and Won, or `include_engagement_only` is set, the lead list is walked as well, up to `max_leads`.
+Hot leads are the people who replied or were labelled interested, a small set bounded by time, so `hotLeads` starts from that signal instead of walking the lead list in the vendor's order. It reads every reply within `recency_days`, and, where the adapter filters by interest (`leads.byInterest`), the leads it labels positive. Where it filters by clicks (`leads.byClick`), it also reads the leads that clicked a link, up to `max_leads`, so a lead that only clicked is found however far down the lead list it sits; that read is skipped after a lead walk that saw every lead. It then reads the leads behind those replies that no listing returned: many addresses in one request where the adapter can (`leads.lookupMany`), otherwise one request each for the newest `limit`. A reply in the window also fills in a lead's reply count and last reply time when its record reports less, so a vendor whose leads carry no counts still gets recency. Where the vendor keeps an interest class on the lead rather than the reply (HeyReach's auto-tag, `categorySource: "lead"`) and the record has no label, that class counts: a positive one earns the interest points while `positive_labels` holds Interested, the label it stands for. A reply counts for a lead's record only when it names that person and, where both say, the same campaign: a person is one record per campaign, so a reply in one campaign does not freshen an old label in another. Where the adapter cannot filter by interest, `positive_labels` names a label beyond Interested, Meeting Booked, Meeting Completed and Won, or `include_engagement_only` is set, the lead list is walked as well, up to `max_leads`.
 
 An interest label fades so an old label does not outrank a fresh reply: it keeps its points while the last reply is within `recency_days`, fades to none at `max_age_days`, and a lead whose last reply is older than `max_age_days` is listed after every fresher lead.
 
@@ -397,3 +397,65 @@ Leads in one campaign who will get broken copy because a merge variable has no v
 </CodeGroup>
 
 `firstName` is a gap although step 1 writes `{{firstName|there}}`, because step 0 uses it with no fallback. Cy has an `icebreaker` field, but it is empty, which counts as no value.
+
+## `segmentSignals`
+
+Which kinds of leads in one campaign reply. It groups the campaign's leads by the value of each usable custom field, by the list they came from and by company domain, and counts each person once.
+
+| Input | Default | Range | What it is |
+| --- | --- | --- | --- |
+| `campaign` | required | a campaign ref or name | The campaign to read. An unknown one is refused with `NotFound`. |
+| `limit` | 20 | 1 to 500 | How many groups to list for each field, the lists and the domains. The counts cover all of them. |
+| `max_leads` | 2,000 | 1 to 20,000 | The most leads to read. |
+| `max_replies` | 2,000 | 1 to 20,000 | The most replies to read, to tell an automatic reply from a person's and to find who left the company. |
+| `max_values` | 25 | 2 to 500 | A custom field with more different values than this is skipped. |
+| `min_coverage` | 0.3 | 0 to 1 | A custom field set on a smaller share of the leads than this is skipped. |
+| `min_group_size` | 20 | 1 or more | A group with fewer leads than this is `insufficient`. |
+| `positive_labels` | Interested, Meeting Booked, Meeting Completed | labels | Vendor interest labels that count as positive, as in `hotLeads`. |
+
+`data` (`SegmentSignals`):
+
+- `campaign`: the campaign's ref.
+- `fields`: one entry for each custom field that could be grouped, best covered first. Each has `key`, `coverage` (`count`, `of`, `rate`), `groups`, `groupsTotal`, `insufficient` and `ungrouped` (leads with no value).
+- `skippedFields`: the fields left out, each with its `reason`: `non_scalar` (the vendor holds an object or an array for it on some lead), `sparse` (set on a smaller share than `min_coverage`) or `too_many_values` (more different values than `max_values`: free text, names and ids). `leadsWithValue`, `coverage` and `distinctValues` say how it was judged.
+- `lists`: the same groups by the list a lead came from, with the list's `name` where the tool lists them. `null` for a tool that names no list on a campaign's lead.
+- `domains`: the same groups by company domain: the host of the lead's `website`, else the domain of its email address. `null` when the redact plugin masks both.
+- `totals`: `leadsRead`, `moreLeadsExist`, `repliesRead` (`null` when replies could not be read), `autoOnly` (leads whose only replies were automatic), and `replied`, `positive`, `wrongPerson` and `leftCompany` over the leads read.
+- `minGroupSize`, `minCoverage` and `maxValues`: the values it ran with.
+
+Each group has `value` (a field value as it is most often spelled, a list ref or a domain), `leads`, `replied`, `positive`, `wrongPerson`, `leftCompany`, `replyRate` and `positiveRate` (`{ count, of, rate, low, high }`), `status`, `base`, `basis` and `evidence`. A count is `null`, never 0, when the tool reports nothing to count from: no reply state on any lead of the group, no interest label, or no replies read. A group whose `base` is under `min_group_size` has `status: "insufficient"`, keeps its counts and has `null` rates. Rates divide by `base`: the leads contacted when every lead in the group reports engagement and some lead read has a contact time (`basis: "contacted"`), otherwise all its leads (`basis: "leads"`). `evidence` is `sampled` when `max_leads` stopped the read, `derived` when a fixed rule decided a count (an automatic reply, a label read as wrong person or a left-company reply), and `exact` otherwise. Groups come best reply rate first, by the low end of its interval, and the insufficient ones after.
+
+- **Needs:** `leads.byCampaign`. It reads replies where the tool lists a campaign's, and the account's lists where it lists them.
+- **Costs:** one request per page of leads and of replies, plus one for the lists.
+- **Notes it can add:** a read stopped at `max_leads` or `max_replies`; the tool cannot list a campaign's replies; the tool names no list on a lead; the redact plugin masks what a domain comes from.
+- **Does not:** group by title or any other built-in free-text field, compare campaigns, read history, or group replies by what they say. It is refused while the redact plugin masks custom fields (`strategy: "mask"`), and so is not an MCP tool by default (`--no-redact` offers it). Under `hash` it groups by the tokens, which still tell values apart. Only Instantly names a list on a campaign's lead, so `lists` is `null` for the other tools. A person who replied only with an out-of-office or a bounce notice is not counted as replied, by the vendor's label or by every reply read being flagged automatic.
+
+A campaign of ten leads on one tool, with the fields an agency segments by:
+
+<include meta='title="segment-data.ts"'>
+  ../../_examples/insights-people/segment-data.ts
+</include>
+
+<include meta='title="segment-outbound.ts"'>
+  ../../_examples/insights-people/segment-outbound.ts
+</include>
+
+<include meta='title="segment-signals.ts"'>
+  ../../_examples/insights-people/segment-signals.ts
+</include>
+
+<CodeGroup>
+  <include lang="text" meta='title="Output"'>
+    ../../_examples/insights-people/segment-signals.out.txt
+  </include>
+  <include lang="json" meta='title="Response"'>
+    ../../_examples/insights-people/segment-signals-response.out.txt
+  </include>
+  <include meta='title="segment-signals-response.ts"'>
+    ../../_examples/insights-people/segment-signals-response.ts
+  </include>
+</CodeGroup>
+
+SaaS has five leads and two people who replied: the lead whose only reply is an out-of-office is not counted. `opener` is on every lead but unique to each, and `seats` is on two of ten, so neither is grouped.
+
+[Reference](/docs/insights/people)

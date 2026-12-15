@@ -3,7 +3,7 @@
 
 import { defineNative, inPath, inQuery } from "../internal/native.ts";
 import { AUDIT_ACTIVITY_TYPES } from "./native-audit.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, docs, PAGE } from "./native-params.ts";
 
 const SEARCH_NOTE =
   'auditLogs: Instantly documents "search" as filtering the log, but a reported live check (GitHub #214) got the same events for different terms. Do not read an unchanged page as matches; filter by activity_type and dates instead.';
@@ -13,6 +13,7 @@ export const WORKSPACE_READS = defineNative({
     description: "Every AI agent and automation in the workspace, in one list.",
     docs: docs("engageitem/list-ai-agent-items"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       ai_agent_type: inQuery(
@@ -42,6 +43,7 @@ export const WORKSPACE_READS = defineNative({
       list: "items",
       values: AUDIT_ACTIVITY_TYPES,
     },
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       activity_type: inQuery(
@@ -78,6 +80,7 @@ export const WORKSPACE_READS = defineNative({
       "Background jobs such as lead moves, imports and exports, with their progress.",
     docs: docs("backgroundjob/list-background-job"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       entity_id: inQuery(
@@ -160,6 +163,7 @@ export const WORKSPACE_READS = defineNative({
       "The delivery log: each webhook call Instantly made and how the receiver answered.",
     docs: docs("webhookevent/list-webhook-event"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       from: inQuery("string", "First day of the window, YYYY-MM-DD."),
@@ -199,6 +203,7 @@ export const WORKSPACE_READS = defineNative({
     description: "The sub workspaces of an agency's admin workspace.",
     docs: docs("workspacegroupmember/list-workspace-group-member"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
     },
@@ -218,6 +223,7 @@ export const WORKSPACE_READS = defineNative({
       "The people in the workspace and their roles. Leads and emails name them in assigned_to.",
     docs: docs("workspacemember/list-workspace-member"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       accepted: inQuery(

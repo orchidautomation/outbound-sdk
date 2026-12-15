@@ -8,6 +8,9 @@ totals: {
   campaigns: 4,
   campaignsAtRisk: 3,
   overused: 1,
+  overusedPools: 0,
+  pools: 0,
   senders: 6,
-  unused: 1
+  unused: 1,
+  unusedInStatuses: 1
 }

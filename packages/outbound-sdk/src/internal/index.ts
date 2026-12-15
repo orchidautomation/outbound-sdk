@@ -1,4 +1,6 @@
 // This internal entry point also lets tests exercise shared helpers directly.
+export { describeCountUnits } from "./count-units.ts";
+
 export { dayWindows } from "./day-windows.ts";
 
 export { localTimezone } from "./local-day.ts";

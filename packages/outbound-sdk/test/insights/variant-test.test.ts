@@ -102,6 +102,7 @@ test("variant_test names a winner only when the gap is more than chance", async 
     stepsTested: 5,
     tooLittleData: 1,
     winners: 2,
+    winnersInDoubt: 0,
   });
 
   const [first, second, third] = result.data.steps;
@@ -116,6 +117,13 @@ test("variant_test names a winner only when the gap is more than chance", async 
       of: 1000,
       pValueVsLeader: null,
       rate: 0.06,
+      senderMix: {
+        domainCount: 0,
+        domains: [],
+        senderCount: 0,
+        senders: [],
+        sendsRead: 0,
+      },
       sent: 1000,
       variantKey: "A",
     },
@@ -128,6 +136,13 @@ test("variant_test names a winner only when the gap is more than chance", async 
       of: 1000,
       pValueVsLeader: 0.0012,
       rate: 0.03,
+      senderMix: {
+        domainCount: 0,
+        domains: [],
+        senderCount: 0,
+        senders: [],
+        sendsRead: 0,
+      },
       sent: 1000,
       variantKey: "B",
     },
@@ -291,6 +306,7 @@ test("variant_test returns nothing to test when the stats carry no variants, or 
     stepsTested: 0,
     tooLittleData: 0,
     winners: 0,
+    winnersInDoubt: 0,
   });
 });
 

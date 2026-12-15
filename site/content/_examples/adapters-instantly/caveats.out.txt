@@ -34,6 +34,10 @@
 
 - A campaign's settings, sequence and senders each read the whole campaign object. A sending window's days are assumed to be numbered 0 for Sunday to 6 for Saturday; the documentation only shows the keys 0 to 6.
 
+- A campaign's sender selection is its email_list (addresses) and email_tag_list (tag uuids). campaigns.settings reads the campaign and, when it names tags, one lookup of their labels (GET /custom-tags?tag_ids=); campaigns.settingsList reads GET /campaigns a page at a time with one such lookup per page. The documented campaign listing carries both fields; that was read in the API reference (2026-12-09) and not run against a live workspace. sender_campaigns and sender_load match a tag to a mailbox by label, ignoring case, so two tags that share a label count as one.
+
+- A mailbox's campaigns have no bulk read: GET /account-campaign-mappings/{email} takes one mailbox, and its status is a number. The native senderCampaigns read returns that number as Instantly sends it; sender(ref).campaigns and the sender_campaigns insight give the campaign status names (the reference does not say whether the mapping lists a campaign that reaches a mailbox only through a tag).
+
 - A campaign's senders are found by reading every mailbox and keeping those named in the campaign's email_list or carrying a tag in its email_tag_list, at two requests per page of mailboxes. A campaign that names tags only is filtered by Instantly.
 
 - Sender health is three reads: the account, POST /accounts/test/vitals (a live DNS test, which Instantly may throttle) and POST /accounts/warmup-analytics. The warmup window is not documented. blacklisted and checkedAt are not reported. A DNS record Instantly could not resolve is null, not false.

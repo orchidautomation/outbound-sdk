@@ -73,8 +73,10 @@ test("a workspace with no campaigns at all is a clean, empty answer", async () =
 });
 
 test("a request cap that cuts the campaign listing short never turns a kept answer into a failure", async () => {
-  // Under 2 the run is refused before its first request; from 4 it finishes.
-  for (const cap of [2, 3]) {
+  // Under 4 the run is refused: the senders, the active campaigns, the
+  // campaigns in other statuses and the one active campaign's senders. At 4
+  // and 5 it keeps what it read, and from 6 it finishes.
+  for (const cap of [4, 5]) {
     const { outbound } = over(world(3, 3), {
       plugins: [budget({ maxRequests: cap, per: "run" })],
     });

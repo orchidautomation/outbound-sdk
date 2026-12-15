@@ -1,6 +1,6 @@
 ---
 title: Sender and deliverability insights
-description: Reference for the seven insights about senders and bounces (domainHealth, senderCapacity, bounceWatch, bouncesByRecipientDomain, warmupReadiness, senderLoad, settingsAudit), with every input, what the answer holds and a sample that runs.
+description: Reference for the eight insights about senders and bounces (domainHealth, senderCapacity, senderCampaigns, bounceWatch, bouncesByRecipientDomain, warmupReadiness, senderLoad, settingsAudit), with every input, what the answer holds and a sample that runs.
 sidebar:
   label: Senders and deliverability
 related:
@@ -10,7 +10,7 @@ related:
   - /docs/guides/pre-launch-audit
 ---
 
-Seven insights about the mailboxes and LinkedIn seats that send, the settings campaigns send under, and which recipient domains bounce. Each is a method on `outbound.insights` once the [insights plugin](/docs/insights) is added. What every answer carries and how inputs are checked is on the [overview](/docs/insights).
+Eight insights about the mailboxes and LinkedIn seats that send, the settings campaigns send under, and which recipient domains bounce. Each is a method on `outbound.insights` once the [insights plugin](/docs/insights) is added. What every answer carries and how inputs are checked is on the [overview](/docs/insights).
 
 These insights report. None of them pauses a sender, changes a limit or edits a setting.
 
@@ -292,6 +292,38 @@ The reasons:
   </include>
 </CodeGroup>
 
+## `senderCampaigns`
+
+Which campaigns each sender is attached to, of every status, for the whole workspace in one answer, and which senders each campaign names. It answers "is this mailbox used by any campaign, paused and draft ones included?" without one read per mailbox.
+
+| Input | Default | Range | What it is |
+| --- | --- | --- | --- |
+| `max_campaigns` | 100 | 1 to 1,000 | The most campaigns to read, of every status. |
+| `max_senders` | 1,000 | 1 to 1,000 | The most senders to read. |
+
+`data` (`SenderCampaigns`):
+
+- `senders`: every sender read, with `campaigns`: each of its campaigns with `campaign`, `campaignName`, `status` (a campaign status name: `draft`, `active`, `paused`, `completed`), `via` (`sender` when the campaign names the address, `tag` when only through a tag, `listed` when the tool lists the sender on the campaign and does not say how) and the `tags` involved.
+- `campaigns`: each campaign with its `selection` (`senders`, `tags`, `both`, `listed`, `none` or `unknown`), how many `senders` it sends from and the `tags` it names.
+- `totals`: `senders`, `campaigns`, `attachedSenders`, `unattachedSenders` and `campaignsByStatus`.
+
+- **Needs:** `senders.list`, and `campaigns.settingsList` or `senders.byCampaign`.
+- **Costs:** a listing of senders and of campaigns, then every campaign's settings in a few shared requests where the tool has `campaigns.settingsList`: on Instantly 270 mailboxes and 12 campaigns take 10 requests, against one `senderCampaigns` read per mailbox. Without it, 1 request per campaign.
+- **Notes it can add:** a cap was reached; a campaign names a tag the vendor gave no label for; a campaign's senders could not be read.
+- **Does not:** match a tag to a mailbox by id: it matches the tag's label, ignoring case, so two tags with one label are one tag.
+
+<include meta='title="sender-campaigns.ts"'>
+  ../../_examples/insights-senders/sender-campaigns.ts
+</include>
+
+<CodeGroup>
+  <include lang="text" meta='title="Output"'>
+    ../../_examples/insights-senders/sender-campaigns.out.txt
+  </include>
+</CodeGroup>
+
+From the command line, `outbound senders --with-campaigns` prints one record per sender with its campaigns (`--jsonl` writes one line each), and `outbound campaign <id> --settings` shows the campaign's `senderSelection`: the addresses and tags it sends from.
+
 ## `senderLoad`
 
 Senders that are overused or unused, and campaigns that depend on too few senders.
@@ -299,22 +331,24 @@ Senders that are overused or unused, and campaigns that depend on too few sender
 | Input | Default | Range | What it is |
 | --- | --- | --- | --- |
 | `max_campaigns_per_sender` | 3 | 1 or more, whole | A sender attached to more campaigns than this is overused. |
-| `statuses` | `["active"]` | at least one campaign status | Campaign statuses to look at. |
-| `max_campaigns` | 50 | 1 to 200 | The most campaigns to read. |
+| `statuses` | `["active"]` | at least one campaign status | Campaign statuses to count overuse and campaign risks over. |
+| `max_campaigns` | 50 | 1 to 1,000 | The most campaigns to read in the given statuses, and up to as many more in other statuses where the tool does not list every campaign's settings. |
 | `max_senders` | 1,000 | 1 to 1,000 | The most senders to read for the workspace, and for each campaign. |
 
 `data` (`SenderLoad`):
 
-- `overused`: senders in more campaigns than allowed, most loaded first, with `campaigns`, `over`, `campaignRefs` and a `finding`.
-- `unused`: active senders attached to none of the campaigns read.
+- `overused`: senders in more campaigns than allowed, most loaded first, with `campaigns`, `over`, `campaignRefs` and a `finding`. A campaign counts for a sender when it names the sender's address, or when the tool lists the sender on it; a campaign that reaches the sender only through a tag is judged in `pools`.
+- `unused`: active senders attached to no campaign read, of any status. A sender used only by a paused or draft campaign is not here.
+- `unusedInStatuses`: active senders attached to no campaign in `statuses`, each with `campaigns`, the campaigns of other statuses that use it. This is the old meaning of `unused`.
+- `pools`: one per tag that campaigns in `statuses` send from, with the tag, the `senders` carrying it, the `campaigns` using it, `perSender` (campaigns divided by senders) and whether that is `overused`. Five campaigns on one tag of 40 senders is 0.125 per sender, not 40 overused senders.
 - `campaigns`: campaigns with an issue (`no_sender`, `single_sender` or `inactive_sender`), with `campaign`, `campaignName`, `senders`, `issues`, the `inactive` senders and a `finding`.
-- `totals`: `senders`, `activeSenders`, `campaigns`, `overused`, `unused` and `campaignsAtRisk`.
+- `totals`: `senders`, `activeSenders`, `campaigns`, `overused`, `unused`, `unusedInStatuses`, `pools`, `overusedPools` and `campaignsAtRisk`.
 - `maxCampaignsPerSender`: what was used.
 
-- **Needs:** `senders.list`, `senders.byCampaign`.
-- **Costs:** one listing of senders and one of campaigns, then 1 request per campaign.
-- **Notes it can add:** a cap was reached.
-- **Does not:** count campaigns outside `statuses`. A sender used only by a paused campaign shows as unused unless `paused` is included. It counts campaigns, not volume: use `senderCapacity` for that.
+- **Needs:** `senders.list`, and `campaigns.settingsList` or `senders.byCampaign`.
+- **Costs:** one listing of senders and one of campaigns. Where the tool has `campaigns.settingsList` (Instantly), every campaign's settings come in a few shared requests, 100 campaigns to a page. Otherwise 1 request per campaign, of the campaigns in `statuses` and those in other statuses.
+- **Notes it can add:** a cap was reached; a campaign's senders could not be read.
+- **Does not:** count campaigns outside `statuses` toward `overused` or `campaigns`. It counts campaigns, not volume: use `senderCapacity` for that.
 
 <include meta='title="sender-load.ts"'>
   ../../_examples/insights-senders/sender-load.ts

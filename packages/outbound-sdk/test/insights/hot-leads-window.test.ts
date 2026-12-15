@@ -106,6 +106,13 @@ const LEADS = new Map<string, Raw>([
   ]),
 ]);
 
+// A lead that only clicked (OUT-36): no reply, no label, so only the clicked
+// filter finds it.
+const CLICKER: Raw = {
+  ...lead("clicker@example.com", null, 0, null),
+  email_click_count: 4,
+};
+
 const build = () => {
   const clock = createClock();
   const unrouted: string[] = [];
@@ -128,6 +135,14 @@ const build = () => {
           ? { items }
           : { items, next_starting_after: String(after + items.length) }
       );
+    }
+
+    if (
+      url.pathname === "/api/v2/leads/list" &&
+      body.filter === "FILTER_VAL_LINK_CLICKED"
+    ) {
+      // A cursor on the last page too: a page that is not full ends the walk.
+      return json({ items: [CLICKER], next_starting_after: "z" });
     }
 
     if (url.pathname === "/api/v2/leads/list" && body.filter !== undefined) {
@@ -180,10 +195,15 @@ test("hot_leads on the stress-test shape answers completely in about 10 requests
   assert.deepEqual(result.meta.notes, []);
 
   // 2 pages of replies and the empty page after, one lookup of each page's
-  // addresses for the leads' ids (OUT-149), 5 positive filters, and 2
-  // lookups of addresses, the full first one followed by an empty page.
-  assert.equal(http.requests.length, 13);
-  assert.equal(result.meta.requests, 13);
+  // addresses for the leads' ids (OUT-149), 5 positive filters, 2 lookups of
+  // addresses, the full first one followed by an empty page, and the one page
+  // of leads that clicked a link (OUT-36).
+  assert.equal(http.requests.length, 14);
+  assert.equal(result.meta.requests, 14);
+
+  // 3 hot, 2 old, 143 found through their replies, and the lead that only
+  // clicked, which ranks below the 20 returned.
+  assert.equal(result.data.totals.leadsRead, 149);
 
   assert.deepEqual(
     result.data.leads.slice(0, 3).map((each) => each.email),

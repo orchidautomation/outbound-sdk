@@ -27,6 +27,7 @@ export type {
   MessageFilters,
   NativeClient,
   NativeParams,
+  NativeReadAllOptions,
   NativeReads,
   NativeResult,
   OutboundApi,
@@ -80,6 +81,7 @@ export type {
   NativeCatalog,
   NativeNames,
   NativeParam,
+  NativePaging,
   NativeParamsOf,
   NativeRead,
   NoNative,
@@ -140,6 +142,8 @@ export { fullJitterBackoff } from "./internal/engine/retry.ts";
 export type { RetriesOption, RetryPolicy } from "./internal/engine/retry.ts";
 
 export type { Runtime } from "./internal/engine/runtime.ts";
+
+export type { CountUnit, CountUnits } from "./internal/count-units.ts";
 
 export { DEFAULT_SHARE } from "./internal/limits.ts";
 

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test as nodeTest } from "node:test";
 
 import { run } from "../src/cli/index.ts";
@@ -15,7 +18,14 @@ const KEY_VARS = providers.flatMap((provider) =>
     .map((variable) => variable.name)
 );
 
-const OTHER_VARS = ["OUTBOUND_SDK_PROVIDER", "EMAILBISON_BASE_URL"];
+const OTHER_VARS = [
+  "OUTBOUND_SDK_PROVIDER",
+  "EMAILBISON_BASE_URL",
+  "XDG_CONFIG_HOME",
+];
+
+/** The test's empty config home: its default key file is `<dir>/outbound/env`. */
+let configHome = "";
 
 // Every test starts with no key set and gets the environment back after. The
 // Workers test run has no `beforeEach`/`afterEach`, so each test wraps itself.
@@ -31,9 +41,15 @@ const test = (name: string, body: () => Promise<void>) =>
       Reflect.deleteProperty(process.env, variable);
     }
 
+    // So a developer's own ~/.config/outbound/env is never read.
+    configHome = fs.mkdtempSync(path.join(os.tmpdir(), "outbound-doctor-"));
+    process.env.XDG_CONFIG_HOME = configHome;
+
     try {
       await body();
     } finally {
+      fs.rmSync(configHome, { force: true, recursive: true });
+
       for (const [variable, value] of saved) {
         if (value === undefined) {
           Reflect.deleteProperty(process.env, variable);
@@ -63,6 +79,8 @@ const okBody = (id: string) => fixture(id, OK[id] ?? "");
 interface Row {
   provider: string;
   key: string;
+  source: string | null;
+  file: string | null;
   status: string | null;
   hint: string | null;
   message: string | null;
@@ -314,7 +332,7 @@ test("--card prints one line per vendor", async () => {
   assert.equal(result.code, 0);
   assert.match(
     result.out,
-    /^Instantly\s+INSTANTLY_API_KEY\s+found …WXYZ\s+ok$/mu
+    /^Instantly\s+INSTANTLY_API_KEY\s+found …WXYZ from env\s+ok$/mu
   );
   assert.match(result.out, /^Smartlead\s+SMARTLEAD_API_KEY\s+missing$/mu);
   assert.match(result.out, /memory needs no key\./u);
@@ -360,4 +378,122 @@ test("OUTBOUND_SDK_PROVIDER adds a note and does not narrow the check", async ()
   assert.equal(result.rows()[0]?.status, "ok");
   assert.ok(result.meta().notes.some((note) => note.includes("heyreach")));
   assert.equal(result.meta().complete, true);
+});
+
+const bySource = (rows: Row[]) =>
+  rows.map((row) => [row.provider, row.key, row.source, row.file]);
+
+const writeKeyFile = (file: string, text: string): string => {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, { mode: 0o600 });
+  fs.chmodSync(file, 0o600);
+
+  return file;
+};
+
+const byVendor: Handler = (request) =>
+  json(okBody(request.url.includes("heyreach") ? "heyreach" : "smartlead"));
+
+test("doctor shows env, keys-file and default-file sources", async () => {
+  const defaultFile = writeKeyFile(
+    path.join(configHome, "outbound", "env"),
+    `HEYREACH_API_KEY=${KEY}\n`
+  );
+
+  process.env.INSTANTLY_API_KEY = KEY;
+
+  const first = await doctor((request) =>
+    json(okBody(request.url.includes("heyreach") ? "heyreach" : "instantly"))
+  );
+
+  assert.deepEqual(bySource(first.rows()), [
+    ["instantly", "found", "env", null],
+    ["smartlead", "missing", null, null],
+    ["heyreach", "found", "default-file", defaultFile],
+    ["emailbison", "missing", null, null],
+  ]);
+
+  // --keys-file replaces the default file: HeyReach's key is no longer seen.
+  const named = writeKeyFile(
+    path.join(configHome, "acme.env"),
+    `SMARTLEAD_API_KEY=${KEY}\n`
+  );
+
+  Reflect.deleteProperty(process.env, "INSTANTLY_API_KEY");
+
+  const second = await doctor(byVendor, "--keys-file", named);
+
+  assert.deepEqual(bySource(second.rows()), [
+    ["instantly", "missing", null, null],
+    ["smartlead", "found", "keys-file", named],
+    ["heyreach", "missing", null, null],
+    ["emailbison", "missing", null, null],
+  ]);
+  assert.ok(!first.all.includes(KEY));
+  assert.ok(!second.all.includes(KEY));
+});
+
+test("--card says where each key came from", async () => {
+  const file = writeKeyFile(
+    path.join(configHome, "outbound", "env"),
+    `HEYREACH_API_KEY=${KEY}\n`
+  );
+
+  process.env.INSTANTLY_API_KEY = KEY;
+
+  const result = await doctor(
+    (request) =>
+      json(okBody(request.url.includes("heyreach") ? "heyreach" : "instantly")),
+    "--card"
+  );
+
+  const line = (name: string) =>
+    result.out.split("\n").find((text) => text.startsWith(name)) ?? "";
+
+  assert.match(line("Instantly"), /found …WXYZ from env\s/u);
+  assert.ok(line("HeyReach").includes(`found …WXYZ from ${file}`));
+  assert.ok(!result.all.includes(KEY));
+});
+
+test("a name in the key file that looks like ours but isn't is listed, not its value", async () => {
+  const file = writeKeyFile(
+    path.join(configHome, "outbound", "env"),
+    `INSTANTLY_APIKEY=${KEY}\nUNRELATED_SECRET=${KEY}\n`
+  );
+
+  const result = await doctor(neverCalled);
+  const notes = result.meta().notes.join("\n");
+
+  assert.equal(result.rows()[0]?.key, "missing");
+  assert.ok(notes.includes(`ignored in ${file}: INSTANTLY_APIKEY`));
+  assert.ok(!notes.includes("UNRELATED_SECRET"));
+  assert.ok(!result.all.includes(KEY));
+});
+
+test("with no key anywhere, a note says where the key file goes", async () => {
+  const result = await doctor(neverCalled);
+
+  assert.ok(
+    result
+      .meta()
+      .notes.some((note) =>
+        note.includes(path.join(configHome, "outbound", "env"))
+      )
+  );
+});
+
+test("doctor refuses a key file other users can read", async () => {
+  const file = writeKeyFile(
+    path.join(configHome, "outbound", "env"),
+    `INSTANTLY_API_KEY=${KEY}\n`
+  );
+
+  fs.chmodSync(file, 0o644);
+
+  const result = await doctor(neverCalled);
+
+  assert.equal(result.code, 1);
+  assert.match(result.err, /chmod 600/u);
+  assert.equal(result.requests.length, 0);
+  assert.ok(!result.all.includes(KEY));
 });

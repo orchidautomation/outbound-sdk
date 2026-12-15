@@ -6,6 +6,7 @@
 import type { OperationCost } from "../internal/adapter.ts";
 import type { Capabilities } from "../internal/capabilities.ts";
 import { OutboundError } from "../internal/errors.ts";
+import type { FieldCoverage } from "../internal/fields.ts";
 import type { JsonObject } from "../internal/json.ts";
 import { plural } from "../internal/numbers.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
@@ -19,6 +20,8 @@ import { cappedAccess } from "../internal/request-cap.ts";
 export interface Price {
   /** What the instance can do, to price the same branches the insight takes. */
   readonly capabilities: Capabilities;
+  /** Which fields of each record the adapter fills, to price reads a field gates. */
+  readonly fields: FieldCoverage;
   /** A listing read up to `max` records: one page at the least, every page and its extras at the most. */
   readonly list: (action: string, max: number) => number;
   /**
@@ -133,6 +136,7 @@ const pricer = (
         max
       ),
     capabilities,
+    fields: outbound.fields,
     list,
     lookup: (max) =>
       list(

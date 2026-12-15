@@ -9,7 +9,7 @@ import {
   inQuery,
   inQueryRequired,
 } from "../internal/native.ts";
-import { docs, PAGE } from "./native-params.ts";
+import { CURSOR_PAGING, docs, PAGE } from "./native-params.ts";
 
 export const SENDER_READS = defineNative({
   crmPhoneNumbers: {
@@ -23,6 +23,7 @@ export const SENDER_READS = defineNative({
       "The done-for-you mailboxes the workspace ordered. Passwords are never asked for.",
     docs: docs("dfyemailaccountorder/list-dfy-ordered-email-accounts"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
     },
@@ -32,6 +33,7 @@ export const SENDER_READS = defineNative({
     description: "The done-for-you mailbox orders the workspace placed.",
     docs: docs("dfyemailaccountorder/list-dfy-email-account-order"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
     },
@@ -109,6 +111,7 @@ export const SENDER_READS = defineNative({
       "inboxplacementblacklistandspamassassinreport/list-inbox-placement-blacklist-and-spamassassin-report"
     ),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       date_from: inQuery("string", "First day of the window."),
@@ -139,6 +142,7 @@ export const SENDER_READS = defineNative({
       "Where each test email landed: inbox, spam or a category folder, with its SPF, DKIM and DMARC results.",
     docs: docs("inboxplacementanalytics/list-inbox-placement-analytics"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       date_from: inQuery("string", "First day of the window."),
@@ -220,6 +224,7 @@ export const SENDER_READS = defineNative({
     description: "The workspace's inbox placement tests.",
     docs: docs("inboxplacementtest/list-inbox-placement-test"),
     method: "GET",
+    paging: CURSOR_PAGING,
     params: {
       ...PAGE,
       search: inQuery("string", "Text to find in a test's name."),

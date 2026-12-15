@@ -64,7 +64,7 @@ The client configuration is the same shape in Claude Code (`.mcp.json` in the pr
 }
 ```
 
-`OUTBOUND_SDK_PROVIDER` is `instantly`, `smartlead`, `heyreach` or `memory`, or `all` for every provider whose key is set, behind one combined instance. The adapter reads its own key variable: `INSTANTLY_API_KEY`, `SMARTLEAD_API_KEY` or `HEYREACH_API_KEY`. Without `OUTBOUND_SDK_PROVIDER` the server does the same as `all`; with no key set either, the command exits with code 1 and names the variables.
+`OUTBOUND_SDK_PROVIDER` is `instantly`, `smartlead`, `heyreach` or `memory`, or `all` for every provider whose key is set, behind one combined instance. The adapter reads its own key variable: `INSTANTLY_API_KEY`, `SMARTLEAD_API_KEY` or `HEYREACH_API_KEY`. Without `OUTBOUND_SDK_PROVIDER` the server does the same as `all`; with no key set either, the command exits with code 1 and names the variables. A key may also sit in a private env file, `~/.config/outbound/env`, when your client does not pass its environment on; see [where keys come from](/docs/cli#where-keys-come-from).
 
 ## Keys
 

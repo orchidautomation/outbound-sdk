@@ -94,10 +94,26 @@ export interface MemoryWebhook {
 const base = (identity: Identity, sourceId: string) =>
   recordBase(identity, sourceId, null);
 
+/** `null` unless the campaign names senders or tags, as a vendor with no selection reports. */
+const selectionOf = (
+  addresses: readonly string[] | undefined,
+  tags: readonly string[] | undefined
+): CampaignSettings["senderSelection"] =>
+  addresses === undefined && tags === undefined
+    ? null
+    : {
+        senders: (addresses ?? []).map((address) => address.toLowerCase()),
+        tags: (tags ?? []).map((label) => ({ id: label, label })),
+      };
+
 export const toSettings = (
   identity: Identity,
   campaignId: string,
-  seed: MemorySettings
+  seed: MemorySettings,
+  selection: {
+    readonly senderAddresses?: readonly string[] | undefined;
+    readonly senderTags?: readonly string[] | undefined;
+  } = {}
 ): CampaignSettings => ({
   ...base(identity, campaignId),
   campaignRef: makeRef(identity.provider, identity.workspaceId, campaignId),
@@ -113,6 +129,7 @@ export const toSettings = (
     timezone: window.timezone ?? null,
     to: window.to ?? null,
   })),
+  senderSelection: selectionOf(selection.senderAddresses, selection.senderTags),
   startDate: seed.startDate ?? null,
   stopOnAutoReply: seed.stopOnAutoReply ?? null,
   stopOnReply: seed.stopOnReply ?? null,

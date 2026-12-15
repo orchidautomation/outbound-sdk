@@ -1,0 +1,5 @@
+verdict: winner, comparability: spillover
+reasons: 82% of A's sends went through d1.example against 31% of B's.
+reason: Variant A (6%) leads every other variant by more than chance at alpha 0.05, but the variants did not go out through the same senders. 82% of A's sends went through d1.example against 31% of B's. This is not a clear winner: the gap may come from deliverability, not copy.
+winners in doubt: 1
+finding: 1 step with a winner out of 1 tested; 1 of them went out through uneven senders, so it is not a clear winner.

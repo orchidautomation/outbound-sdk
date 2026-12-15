@@ -9,6 +9,7 @@ import type {
   LeadList,
   PlacementTest,
   SenderHealth,
+  SenderSelection,
   SendingWindow,
   Tag,
   WebhookSubscription,
@@ -57,11 +58,50 @@ const toWindow = (raw: JsonObject): SendingWindow => ({
   to: matching(field(raw.timing, "to"), CLOCK),
 });
 
+/** The tag ids a campaign names in `email_tag_list`, without repeats. */
+export const campaignTagIds = (raw: JsonObject): string[] => [
+  ...new Set(list(raw.email_tag_list).flatMap((value) => text(value) ?? [])),
+];
+
+/**
+ * The mailboxes a campaign sends from: `email_list` (addresses) and
+ * `email_tag_list` (tag ids). `labels` holds the label of each tag id read;
+ * a tag it lacks keeps its id with a null label and a note.
+ */
+export const toSenderSelection = (
+  raw: JsonObject,
+  labels: ReadonlyMap<string, string>,
+  note: Note
+): SenderSelection => {
+  const entries = list(raw.email_list);
+  const senders = entries.flatMap((value) => emailAddress(value) ?? []);
+
+  if (senders.length < entries.length) {
+    note(
+      `Left out ${entries.length - senders.length} entries of campaign ${text(raw.id) ?? ""}'s email_list that are not email addresses.`
+    );
+  }
+
+  const tags = campaignTagIds(raw).map((id) => ({
+    id,
+    label: labels.get(id) ?? null,
+  }));
+
+  if (tags.some((tag) => tag.label === null)) {
+    note(
+      `Campaign ${text(raw.id) ?? ""} names a tag Instantly did not return, so its label is null.`
+    );
+  }
+
+  return { senders: [...new Set(senders)], tags };
+};
+
 /** The settings are fields of the campaign object itself. */
 export const toCampaignSettings = (
   identity: Identity,
   raw: JsonObject,
-  note: Note
+  note: Note,
+  labels: ReadonlyMap<string, string> = new Map()
 ): CampaignSettings => {
   const id = text(raw.id) ?? "";
   const schedule = raw.campaign_schedule;
@@ -81,6 +121,7 @@ export const toCampaignSettings = (
     gapMinutes: setting(raw.email_gap, "The gap between emails", "minutes"),
     plainText: flag(raw.text_only),
     schedule: objects(field(schedule, "schedules")).map(toWindow),
+    senderSelection: toSenderSelection(raw, labels, note),
     startDate: matching(field(schedule, "start_date"), DATE),
     stopOnAutoReply: flag(raw.stop_on_auto_reply),
     stopOnReply: flag(raw.stop_on_reply),

@@ -1,12 +1,15 @@
 // The account-level reads: a campaign's settings and subsequences, a
 // mailbox's health, lead lists, the block list, tags and webhooks.
 
-import type { Adapter } from "../internal/adapter.ts";
+import type { Adapter, AdapterContext } from "../internal/adapter.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { count, emailAddress, field, text } from "../internal/json.ts";
+import type { JsonObject } from "../internal/json.ts";
 import { flatMapPage, mapPage } from "../internal/page.ts";
+import { TAG_PAGES } from "./capabilities.ts";
 import type { InstantlyClient } from "./client.ts";
 import {
+  campaignTagIds,
   toBlockEntry,
   toCampaignProgress,
   toCampaignSettings,
@@ -17,13 +20,14 @@ import {
   toWebhook,
 } from "./map-account.ts";
 import { toSubsequence } from "./map.ts";
-import { listPage } from "./pages.ts";
+import { listPage, readLookup } from "./pages.ts";
 import { countSkipped } from "./skipped-count.ts";
 
 type AccountReaders = Pick<
   Adapter,
   | "getCampaignProgress"
   | "getCampaignSettings"
+  | "listCampaignSettings"
   | "getList"
   | "getSenderHealth"
   | "getWebhook"
@@ -34,6 +38,37 @@ type AccountReaders = Pick<
   | "listTags"
   | "listWebhooks"
 >;
+
+/**
+ * The labels of the tags campaigns name, by tag id, in one lookup. Skipped
+ * when no campaign names a tag, and when tag reads are turned off.
+ */
+const tagLabels = async (
+  client: InstantlyClient,
+  ctx: AdapterContext,
+  campaigns: readonly JsonObject[]
+): Promise<Map<string, string>> => {
+  const ids = [...new Set(campaigns.flatMap(campaignTagIds))];
+
+  if (ids.length === 0 || !client.readTags) {
+    return new Map();
+  }
+
+  const found = await readLookup(client, ctx, {
+    filters: { tag_ids: ids.join(",") },
+    pages: TAG_PAGES,
+    path: "/custom-tags",
+  });
+
+  return new Map(
+    found.flatMap((tag): [string, string][] => {
+      const id = text(tag.id);
+      const label = text(tag.label);
+
+      return id === null || label === null ? [] : [[id, label]];
+    })
+  );
+};
 
 export const accountReaders = (client: InstantlyClient): AccountReaders => {
   const { identity } = client;
@@ -61,12 +96,19 @@ export const accountReaders = (client: InstantlyClient): AccountReaders => {
         await countSkipped(client, ctx, id)
       );
     },
-    getCampaignSettings: async (id, ctx) =>
-      toCampaignSettings(
+    getCampaignSettings: async (id, ctx) => {
+      const campaign = await client.getObject(
+        ctx,
+        `/campaigns/${encodeURIComponent(id)}`
+      );
+
+      return toCampaignSettings(
         identity,
-        await client.getObject(ctx, `/campaigns/${encodeURIComponent(id)}`),
-        ctx.note
-      ),
+        campaign,
+        ctx.note,
+        await tagLabels(client, ctx, [campaign])
+      );
+    },
     getSenderHealth: async (id, ctx) => {
       const account = await client.getObject(
         ctx,
@@ -100,6 +142,19 @@ export const accountReaders = (client: InstantlyClient): AccountReaders => {
         identity,
         await client.getObject(ctx, `/webhooks/${encodeURIComponent(id)}`)
       ),
+    // The campaigns listing again, kept whole: each item holds the campaign's
+    // email_list and email_tag_list. One read of the tag labels per page.
+    listCampaignSettings: async (query, ctx) => {
+      const page = await listPage(client, ctx, "/campaigns", query);
+      const labels = await tagLabels(client, ctx, page.items);
+
+      return {
+        items: page.items.map((item) =>
+          toCampaignSettings(identity, item, ctx.note, labels)
+        ),
+        next: page.next,
+      };
+    },
     listBlocklist: async (query, ctx) => {
       const page = await listPage(client, ctx, "/block-lists-entries", query);
 

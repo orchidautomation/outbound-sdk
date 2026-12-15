@@ -22,6 +22,7 @@ const DATA: MemoryData = {
       campaignId: "c1",
       createdAt: "2026-11-01T00:00:00.000Z",
       email: "ana@alpha.example",
+      engagement: { clicks: 2, opens: 3, replies: 0 },
       id: "l1",
       interestCategory: "positive",
       linkedinUrl: "https://www.linkedin.com/in/example-ana",
@@ -176,6 +177,11 @@ const CASES: readonly FilterCase[] = [
     kept: ["l1"],
     key: "leads.byStatus",
     read: (o) => ids(o.leads.list({ status: "active" })),
+  },
+  {
+    kept: ["l1"],
+    key: "leads.byClick",
+    read: (o) => ids(o.leads.list({ clicked: true })),
   },
   {
     kept: ["l1"],

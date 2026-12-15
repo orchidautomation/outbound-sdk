@@ -4,10 +4,9 @@
 
 import { z } from "zod";
 
-import type { TimeRange } from "../../internal/adapter.ts";
 import type { Lead } from "../../internal/entities.ts";
-import type { LocalTimezone } from "../../internal/local-day.ts";
 import { plural } from "../../internal/numbers.ts";
+import { dayInstants } from "../../internal/zone.ts";
 import { defineInsight } from "../define.ts";
 import type { InsightContext } from "../define.ts";
 import { rangeFields, timezoneField } from "../fields.ts";
@@ -40,8 +39,6 @@ const input = z.object({
       "A domain with fewer leads whose bounce status is known than this is too small to judge, and is listed apart"
     ),
 });
-
-type Input = z.infer<typeof input>;
 
 export interface RecipientDomain {
   readonly domain: string;
@@ -138,24 +135,6 @@ const worstFirst = (left: RecipientDomain, right: RecipientDomain): number =>
   right.leads - left.leads ||
   left.domain.localeCompare(right.domain);
 
-/** The instants `from` and `to` cover: local days in `zone`, UTC days without one. */
-const range = (options: Input, zone: LocalTimezone | null): TimeRange => {
-  const start = (day: string): string =>
-    zone === null
-      ? `${day}T00:00:00.000Z`
-      : new Date(zone.bounds(day).start).toISOString();
-
-  const end = (day: string): string =>
-    zone === null
-      ? `${day}T23:59:59.999Z`
-      : new Date(zone.bounds(day).end - 1).toISOString();
-
-  return {
-    since: options.from === null ? undefined : start(options.from),
-    until: options.to === null ? undefined : end(options.to),
-  };
-};
-
 /** Notes what the reader should know about a tool whose bounce status is read with a caveat. */
 const noteCaveats = (context: InsightContext, leads: readonly Lead[]): void => {
   if (leads.some((lead) => lead.provider === "smartlead")) {
@@ -185,7 +164,12 @@ export const bouncesByRecipientDomain = defineInsight({
     const { min_leads: minLeads } = options;
 
     const ranged = options.from !== null || options.to !== null;
-    const window = range(options, ranged ? await context.zone() : null);
+
+    const window = dayInstants(
+      options.from,
+      options.to,
+      ranged ? await context.zone() : null
+    );
 
     const read = await readCappedFlag(
       context,

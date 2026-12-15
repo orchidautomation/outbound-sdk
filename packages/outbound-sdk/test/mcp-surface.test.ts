@@ -19,9 +19,12 @@ import { suite as instantlySuite } from "./instantly/suite.ts";
 /**
  * The most tools/list may weigh, in bytes, for the widest catalog: Instantly
  * and HeyReach together under redact. It was 84,528 bytes for 36 tools
- * before OUT-168. Raise it only with a reason in the pull request.
+ * before OUT-168. Raise it only with a reason in the pull request. OUT-268
+ * raised it from 56,000 to 56,500: `timezone` is listed on `campaigns` (view
+ * trend) and `lead_runway` (view runway), 339 bytes, so a model can pass a
+ * zone where a client has none. Insights keep it off the list.
  */
-const TOOLS_LIST_CEILING = 56_000;
+const TOOLS_LIST_CEILING = 56_500;
 
 /** The tool names the merged tools replaced, which answered until 0.19.0. */
 const OLD_NAMES = [
@@ -180,6 +183,24 @@ test("tools/list stays under its byte ceiling, every tool short, with a scope an
   assert.match(instructions, /use the CLI's --jsonl output or the SDK/u);
   // No old name is offered any more.
   assert.doesNotMatch(instructions, /old name|still answer/u);
+});
+
+test("segment_signals is a tool only where redact leaves custom fields readable, and the catalog stays within 25 tools", async () => {
+  // The default redacts custom fields, which segment_signals groups by, so the ceiling above holds without it.
+  const redacted = await serve(both(), [initialize(), LIST]);
+
+  assert.equal(
+    redacted.at(1).result.tools.some((tool) => tool.name === "segment_signals"),
+    false
+  );
+
+  const open = await serve(both(), [initialize(), LIST], ["--no-redact"]);
+  const { tools } = open.at(1).result;
+  const listed = tools.find((tool) => tool.name === "segment_signals");
+
+  assert.ok(listed, "segment_signals is listed with --no-redact");
+  assert.ok(listed.description.length <= DESCRIPTION_CEILING);
+  assert.ok(tools.length <= 25, `${tools.length} tools`);
 });
 
 test("the size check fails a list over the ceiling", () => {

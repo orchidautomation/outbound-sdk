@@ -91,6 +91,7 @@ Whether a step's A/B leader is ahead by more than chance.
 | `metric` | `replied` | `replied`, `positive`, `opened`, `clicked` | What a variant is judged on. Replies and positive replies are divided by leads contacted (or sends); opens and clicks by messages delivered (or sends). |
 | `alpha` | 0.05 | above 0, up to 0.5 | A difference with a p-value under this is a winner. |
 | `min_sent` | 100 | 1 or more, whole | A variant with a smaller base than this is not compared. |
+| `max_messages` | 500 | 0 to 5,000, whole | The most messages read to check each variant's senders. A page of messages costs 1 request. 0 skips the check. |
 | `from` | `null` | `YYYY-MM-DD` or `null` | First day counted. `null` for the whole history. |
 | `to` | `null` | `YYYY-MM-DD` or `null` | Last day counted. `null` for up to today. |
 
@@ -98,14 +99,24 @@ Whether a step's A/B leader is ahead by more than chance.
 
 - `campaign`, `metric`, `alpha`: what was asked.
 - `variantStatsReported`: `false` when the vendor's step stats carry no variant rows at all, and `null` when it reported no step stats in the date range, which says nothing either way.
-- `steps`: one entry per step with two or more variants, with `stepIndex`, `stepNumber`, `verdict` (`winner`, `no_difference_yet` or `too_little_data`), `leader`, `pValue` (the leader against its closest rival), `moreSendsNeeded`, a `reason` sentence, and `variants` (each with `sent`, `count`, `of`, `basis`, `rate`, `low`, `high`, `enoughData` and `pValueVsLeader`). Winners first.
+- `steps`: one entry per step with two or more variants, with `stepIndex`, `stepNumber`, `verdict` (`winner`, `no_difference_yet` or `too_little_data`), `leader`, `pValue` (the leader against its closest rival), `moreSendsNeeded`, a `reason` sentence, `comparability` and `comparabilityReasons` (see below), and `variants` (each with `sent`, `count`, `of`, `basis`, `rate`, `low`, `high`, `enoughData`, `pValueVsLeader` and `senderMix`). Winners first.
 - Every variant of a step is divided by the same base, named in `basis`: leads contacted when they all count them, otherwise messages sent (for opens and clicks, messages delivered, otherwise sent). Variants with no base in common are `too_little_data`, with the reason and each variant's own `basis`.
-- `totals`: `stepsTested`, `winners`, `noDifferenceYet` and `tooLittleData`.
+- `senderSample`: what the sender check read: `messagesRead`, `sendsMatched`, `oldestSentAt` and `complete` (`false` when `max_messages` cut the read short). `null` when no messages were read.
+- `totals`: `stepsTested`, `winners`, `noDifferenceYet`, `tooLittleData` and `winnersInDoubt`, the winners whose variants did not go out through the same senders.
 
-- **Needs:** `stats.byStep`.
-- **Costs:** 1 request.
-- **Notes it can add:** the vendor reported no step stats in the date range, so there is nothing to compare; the step stats carry no variant rows, so there is nothing to compare.
-- **Does not:** correct for comparing three or more variants. A leader must beat every other variant with enough data to be called a winner. `moreSendsNeeded` is rough: it assumes both rates stay as they are. It pauses nothing.
+**Sender mix.** A variant that mostly went out through one domain can win on deliverability, not copy. For each step, `variantTest` reads a capped sample of the campaign's sent messages, tallies each compared variant's sends by sender and by sending domain, and sets `comparability`:
+
+- `comparable`: the variants went out through the same senders and domains in similar proportions. `comparabilityReasons` is empty.
+- `spillover`: a sender or domain carries at least 20 points more of one variant's sends than of another's, by more than chance (p under 0.01). `comparabilityReasons` names up to three gaps, each with both shares, for example `82% of A's sends went through d1.example against 31% of B's.` A `winner` on such a step keeps its `verdict`, but its `reason` says it is not a clear winner, `totals.winnersInDoubt` counts it, and the `finding` says so.
+- `not_comparable`: spillover, and the variants share under 20% of their sending domains.
+- `null`: the sender mix could not be judged, and `comparabilityReasons` says why. It is never `comparable` then. This holds for a tool whose messages do not name their sender, step and variant (today only Instantly and the in-memory adapter do), for `max_messages` of 0, for a variant with under 30 sampled sends, and for a step with fewer than two variants compared.
+
+`senderMix` on each compared variant lists its five top senders and domains with their share of its sampled sends. Sender refs that are not addresses leave the sending domain unknown, and only senders are compared. The thresholds are fixed. The sample is the newest `max_messages` messages of the campaign, replies included, so a long campaign is read from its recent sends: `senderSample.oldestSentAt` says how far back, and `complete: false` with a note naming `max_messages` says the cap cut it short. The significance maths, `alpha` and `min_sent` are not changed by any of this.
+
+- **Needs:** `stats.byStep`. The sender check also reads messages where the tool's messages name their sender, step and variant, and is skipped, with no request, where they do not.
+- **Costs:** 1 request, plus 1 per page of messages up to `max_messages` where the sender check runs. On Instantly with the default 500, 5 more pages of 100 (the cost estimate allows 7).
+- **Notes it can add:** the vendor reported no step stats in the date range, so there is nothing to compare; the step stats carry no variant rows, so there is nothing to compare; why the sender mix was not checked; the cap on messages read, and how far back the sample goes.
+- **Does not:** check whether senders are shared with other campaigns, or whether replies were fetched evenly between variants. It does not correct for comparing three or more variants. A leader must beat every other variant with enough data to be called a winner. `moreSendsNeeded` is rough: it assumes both rates stay as they are. It pauses nothing.
 
 <include meta='title="variant-test.ts"'>
   ../../_examples/insights-copy/variant-test.ts
@@ -124,6 +135,16 @@ Whether a step's A/B leader is ahead by more than chance.
 </CodeGroup>
 
 On step 1, variant A leads 2.5% to 1.5%, but with 400 sends each that gap has a p-value of 0.31. Pausing B now would be a guess.
+
+Here the sender mix is a spillover. Variant A wins on replies, but 82% of its sampled sends went through `d1.example` against 31% of B's, so the gap may come from deliverability, not copy:
+
+<include meta='title="variant-test-senders.ts"'>
+  ../../_examples/insights-copy/variant-test-senders.ts
+</include>
+
+<include lang="text" meta='title="Output"'>
+  ../../_examples/insights-copy/variant-test-senders.out.txt
+</include>
 
 ## `copyAudit`
 

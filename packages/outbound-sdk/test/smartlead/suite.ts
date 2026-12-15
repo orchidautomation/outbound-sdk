@@ -217,6 +217,10 @@ export const suite: AdapterSuite = {
   // each is returned once. Subsequences have their own tests, because the
   // shared campaign list holds no child campaign.
   unsampled: {
+    lead: {
+      customNonScalar:
+        "custom_fields is a free-form object, and the documented examples hold only strings; leads.test.ts feeds it an array",
+    },
     campaignSettings: {
       dailyLimit:
         "sending_limit is in the newer example only (getCampaign.newdocs.json)",

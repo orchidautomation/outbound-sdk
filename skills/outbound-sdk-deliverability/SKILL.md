@@ -54,7 +54,7 @@ Worst first. Group by what the person has to do, not by check:
 
 Give each line the sender or domain, the number with its base ("25% of warmup emails in spam") and the fix. [references/fixes.md](references/fixes.md) maps each problem to what a person does about it and where.
 
-`--card` prints one check as a readable table, with the sender, ✓ or ✗ for SPF, DKIM, DMARC and MX, sign-in, and spam rate. Draw one card per check: a card from several checks does not cover them all.
+`--card` prints the checks as readable tables, one section for each check named. The deliverability section has the sender, ✓ or ✗ for SPF, DKIM, DMARC and MX, sign-in, and spam rate.
 
 ```sh
 export OUTBOUND_SDK_PROVIDER=memory

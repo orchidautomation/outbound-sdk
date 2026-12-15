@@ -6,6 +6,9 @@ import { outbound } from "./cli.ts";
 // doctor reads the environment's own keys, so this clears them. No request is sent.
 delete process.env.OUTBOUND_SDK_PROVIDER;
 
+// Where the key file would be. No such folder exists here, so no key is read.
+process.env.XDG_CONFIG_HOME = "/home/you/.config";
+
 for (const name of [
   "INSTANTLY_API_KEY",
   "SMARTLEAD_API_KEY",

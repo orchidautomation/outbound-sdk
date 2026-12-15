@@ -2,7 +2,6 @@
 // works. One row per vendor; a found key gets one cheap read and nothing more.
 // The key is never printed: a row carries its last four characters at most.
 
-import { readEnv } from "../internal/env.ts";
 import { OutboundError } from "../internal/errors.ts";
 import type { OutboundErrorCode } from "../internal/errors.ts";
 import type { Json } from "../internal/json.ts";
@@ -10,11 +9,12 @@ import { createOutbound } from "../internal/outbound/create.ts";
 import type { OutboundOptions } from "../internal/outbound/outbound.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
 import { redactText } from "../internal/redact.ts";
-import { fromEnv } from "../loader/index.ts";
+import { loadAdapter } from "../loader/load.ts";
 import { PROVIDER_ENV, providers } from "../providers/index.ts";
 import type { ProviderInfo } from "../providers/index.ts";
 import { Answer } from "./envelope.ts";
 import type { Printed } from "./envelope.ts";
+import type { KeyLookup } from "./key-file.ts";
 
 /** A key this short shows no hint: four characters would be too much of it. */
 const MIN_HINT_KEY = 16;
@@ -34,8 +34,10 @@ interface Row {
   readonly name: string;
   readonly envVar: string;
   readonly key: "found" | "missing";
-  /** Where the key came from; room for `config` once keys can come from a file. */
-  readonly source: "env" | null;
+  /** Where the key came from: the environment, `--keys-file`, or the default file. */
+  readonly source: "env" | "keys-file" | "default-file" | null;
+  /** The key file's absolute path when the key came from one. */
+  readonly file: string | null;
   readonly hint: string | null;
   readonly status: Status | null;
   readonly message: string | null;
@@ -48,6 +50,8 @@ export interface DoctorDeps {
   readonly runtime?: OutboundOptions["runtime"];
   readonly hooks: OutboundOptions["hooks"];
   readonly plugins: readonly OutboundPlugin[];
+  /** Where keys come from: the environment, then a private env file. */
+  readonly keys: KeyLookup;
   readonly note: (text: string) => void;
 }
 
@@ -102,7 +106,11 @@ const probe = async (
 
   try {
     // A bad OUTBOUND_LEAD_FIELDS must not fail a key check.
-    const adapter = await fromEnv({ leadFields: {}, provider: provider.id });
+    const adapter = await loadAdapter({
+      leadFields: {},
+      provider: provider.id,
+      read: deps.keys.read,
+    });
 
     ({ workspaceId } = adapter);
 
@@ -140,7 +148,8 @@ const rowFor = async (
   deps: DoctorDeps
 ): Promise<Row> => {
   const envVar = requiredVar(provider) ?? "";
-  const key = readEnv(envVar);
+  const key = deps.keys.read(envVar);
+  const origin = deps.keys.origin(envVar);
 
   const base = {
     envVar,
@@ -148,11 +157,12 @@ const rowFor = async (
     provider: provider.id,
   };
 
-  if (key === undefined) {
+  if (key === undefined || origin === undefined) {
     return {
       ...base,
       hint: null,
       key: "missing",
+      file: null,
       message: null,
       source: null,
       status: null,
@@ -163,8 +173,9 @@ const rowFor = async (
   return {
     ...base,
     hint: hintFor(key),
+    file: origin.file,
     key: "found",
-    source: "env",
+    source: origin.source,
     ...(await probe(provider, key, deps)),
   };
 };
@@ -180,14 +191,15 @@ const unchecked = (rows: readonly Row[]): readonly Row[] =>
 
 const notesFor = (
   rows: readonly Row[],
-  flags: DoctorFlags
+  flags: DoctorFlags,
+  keys: KeyLookup
 ): readonly string[] => {
   const notes = unchecked(rows).map(
     (row) =>
       `${row.provider} could not be checked (${row.status ?? "Error"}): try again`
   );
 
-  const chosen = readEnv(PROVIDER_ENV);
+  const chosen = keys.read(PROVIDER_ENV);
 
   if (chosen !== undefined && chosen !== "all") {
     notes.push(
@@ -197,7 +209,21 @@ const notesFor = (
 
   if (flags.config !== undefined) {
     notes.push(
-      "doctor checks keys in the environment; the adapters in the config file are not checked."
+      "doctor checks keys in the environment and the key file; the adapters in the config file are not checked."
+    );
+  }
+
+  const file = keys.inspect();
+
+  if (file !== undefined && file.ignored.length > 0) {
+    notes.push(
+      `ignored in ${file.file}: ${file.ignored.join(", ")} (not a name outbound reads)`
+    );
+  }
+
+  if (file === undefined && rows.every((row) => row.key === "missing")) {
+    notes.push(
+      `No key found. Set one in the environment, or put KEY=VALUE lines in ${keys.defaultFile} (chmod 600), or name a file with --keys-file.`
     );
   }
 
@@ -218,7 +244,8 @@ const table = (rows: readonly Row[]): string => {
       return `${head}missing`;
     }
 
-    const found = `found ${row.hint ?? "(short key)"}`;
+    const from = row.file ?? row.source ?? "";
+    const found = `found ${row.hint ?? "(short key)"} from ${from}`;
 
     const verdict =
       row.message === null
@@ -257,7 +284,7 @@ export const runDoctor = async (
   // Different hosts and one request each, so they run together.
   const rows = await Promise.all(listed.map((one) => rowFor(one, deps)));
 
-  const notes = notesFor(rows, flags);
+  const notes = notesFor(rows, flags, deps.keys);
   const value = rows.map(toJson);
   const bad = failing(rows);
   const complete = unchecked(rows).length === 0;

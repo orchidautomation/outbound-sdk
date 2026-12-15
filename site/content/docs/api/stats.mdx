@@ -109,6 +109,15 @@ Every count on a `MetricRow` is a non-negative number, or `null` when the vendor
 
 `replied` counts people and `repliedTotal` counts messages, the way `opened` and `openedTotal` do. Instantly's dashboard shows "Unique replies", which is `replied`, and "Replies", which is `repliedTotal` plus `repliedAutoTotal`. A [`Reply`](/docs/api/records#reply) record is one message, so a list of replies can be longer than `replied`. Today only Instantly fills `repliedTotal` and `repliedAutoTotal`; every other adapter sets them to `null`.
 
+## Which reply number to report
+
+The same field is not the same unit on every tool, so each adapter declares what its reply counts count, and `outbound.countUnits` returns it by provider: `replied`, `repliedTotal`, `repliedAuto`, `repliedAutoTotal` and `positive` are each `people` or `messages`, `verified` is `false` where the vendor does not document the unit, and `automaticInReplied` says whether automatic replies are in `replied` (`excluded`, `excludedInRange` for Smartlead, which leaves out-of-office replies out only when the read has a date range, `included`, or `null` where the vendor does not say). The same declaration is in the Unit column of the [metric glossary](https://github.com/orchidautomation/outbound-sdk/blob/main/docs/metric-glossary.md), and a test keeps the two equal. A provider whose adapter declares nothing reads `null`.
+
+- Instantly and EmailBison fill `replied` with people. Smartlead and HeyReach fill it with messages (HeyReach does not document the unit), so a reply rate from `replied` on those tools is replies per lead, not people per lead.
+- `positive` is the leads a tool marked interested, not the reply messages whose category is positive, so it need not equal a count of `replies` by category.
+- `outbound stats` and `outbound campaign --stats` add one sentence per provider in the rows to `meta.notes` and standard error, built from this declaration. The SDK call adds nothing to `meta.notes`: read `outbound.countUnits`.
+- A lead's `replied` flag is the vendor's own counter, not counted from reply messages, so the leads it marks can be more than the people the reply messages cover. See [`Lead`](/docs/api/records#lead).
+
 `leads`, `completed`, `meetingsBooked`, `opportunities` and `opportunityValue` are optional: a row may leave them out, and the adapters in this package set them to `null` where the vendor does not report them. Today only Instantly fills them, on campaign and workspace totals; `leads` is only on the rows of `stats({ scope: "campaign" })`, and `meetingsBooked` only on one campaign's total and the workspace total, which Instantly reads from its analytics overview. `outbound.fields.metricRow.meetingsBooked` is `false` on a tool that records no meetings, so a `null` there means the tool has none to give, not that nobody booked one. `contacted` can be a little over `leads`, because a lead removed after its sequence started is still counted as contacted.
 
 The other fields say what the row is:

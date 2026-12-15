@@ -191,6 +191,8 @@ const profileFields = (
   lastName: text(field(profile, "lastName")),
   tags: tagNames(field(profile, "tags")),
   linkedinUrl: text(field(profile, "profileUrl")),
+  // A HeyReach campaign lead names no list.
+  listRef: null,
   location: text(field(profile, "location")),
   meeting: null,
   // HeyReach profiles carry no phone number and no company website.

@@ -3,6 +3,7 @@
 
 import type { TimeRange } from "../adapter.ts";
 import type { Capabilities } from "../capabilities.ts";
+import type { CountUnits } from "../count-units.ts";
 import type { LimitsSnapshot, OperationOptions } from "../engine/engine.ts";
 import type {
   BlockEntry,
@@ -176,6 +177,8 @@ export interface LeadFilters extends TimeRange {
   readonly interest?: "positive" | undefined;
   /** `active`: only the leads still in the sequence (`status` `active`). Needs `leads.byStatus`. Not together with `interest`. */
   readonly status?: "active" | undefined;
+  /** `true`: only the leads that clicked a link (at least one click). Needs `leads.byClick`. Not together with `interest` or `status`. */
+  readonly clicked?: true | undefined;
 }
 
 export interface WebhookFilters {
@@ -367,10 +370,19 @@ export type NativeReads<Native> = {
   ) => Promise<NativeResult>;
 };
 
+export interface NativeReadAllOptions extends OperationOptions {
+  /** A cursor from an earlier walk of the same read with the same parameters. */
+  readonly cursor?: string | undefined;
+  /** Stop after this many records. */
+  readonly max?: number | undefined;
+  /** Stop after this many pages, without asking for the next one. */
+  readonly pages?: number | undefined;
+}
+
 /**
  * The vendor's own reads that have no normalized form. Every one is a read:
- * the catalog holds nothing that changes vendor data. Each call is one vendor
- * request; pass the vendor's own paging parameters to page.
+ * the catalog holds nothing that changes vendor data. `read` is one vendor
+ * request; `readAll` follows a cursor-paged read to its last page.
  */
 export interface NativeClient<Native extends NativeCatalog = NoNative> {
   readonly provider: string;
@@ -384,6 +396,16 @@ export interface NativeClient<Native extends NativeCatalog = NoNative> {
     params?: NativeParams,
     options?: OperationOptions
   ) => Promise<NativeResult>;
+  /**
+   * Every record of a cursor-paged read (one whose catalog entry has
+   * `paging`), fetched page by page under the rate budget as you iterate.
+   * Throws `Invalid`, before any request, for a read that is not paged.
+   */
+  readonly readAll: (
+    name: string,
+    params?: NativeParams,
+    options?: NativeReadAllOptions
+  ) => ListAll<Json>;
 }
 
 export interface EstimateQuery {
@@ -423,6 +445,12 @@ export interface OutboundApi {
    * such field.
    */
   readonly fields: FieldCoverage;
+  /**
+   * What each reply count of a stats row counts, by provider: people or
+   * messages, whether the vendor documents it, and whether automatic replies
+   * are in `replied`. `null` for an adapter that declares nothing.
+   */
+  readonly countUnits: Readonly<Record<string, CountUnits | null>>;
   readonly campaigns: Collection<Campaign, CampaignFilters>;
   readonly senders: Collection<Sender, SenderFilters>;
   /**
@@ -431,6 +459,16 @@ export interface OutboundApi {
    * `health()` costs a few requests each. Needs `senders.healthList`.
    */
   readonly senderHealth: ReadCollection<SenderHealth, SenderFilters>;
+  /**
+   * Every campaign's settings, listed in the order `campaigns` lists them,
+   * with the senders each campaign sends from: a few requests a page, where
+   * `campaign(id).settings()` is one campaign at a time. Needs
+   * `campaigns.settingsList`.
+   */
+  readonly campaignSettings: ReadCollection<
+    CampaignSettings,
+    Record<never, never>
+  >;
   readonly leads: Collection<Lead, LeadFilters>;
   readonly messages: ReadCollection<Message, MessageFilters>;
   readonly replies: ReadCollection<Reply, ReplyFilters>;

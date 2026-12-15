@@ -409,6 +409,17 @@ export const readCampaignTotals = async (
   return { entries, read: campaignsReadOf(listed), skipped: listed.skipped };
 };
 
+// The most names a note or an action lists before it counts the rest.
+const NAMED = 10;
+
+/** Names for a sentence: the first ten, then "and N more". */
+export const named = (names: readonly string[]): string => {
+  const shown = names.slice(0, NAMED);
+  const rest = names.length - shown.length;
+
+  return `${shown.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+};
+
 /**
  * A tool of a combined instance left out of the answer because none of its
  * campaigns is in the states asked for, with its own workspace totals for
@@ -428,8 +439,9 @@ export const toolsLeftOut = async (
   skipped: readonly SkippedTool[],
   range: OpenRange
 ): Promise<ToolLeftOut[]> => {
-  const left = await Promise.all(
-    skipped.map(async (tool): Promise<ToolLeftOut> => {
+  const read = await context.each(
+    skipped,
+    async (tool): Promise<ToolLeftOut> => {
       const outbound = context.outbound.workspace(tool.tool);
 
       if (outbound.capabilities["stats.workspace"] === false) {
@@ -444,7 +456,28 @@ export const toolsLeftOut = async (
       );
 
       return { ...tool, counts: totalsOf(sumMeasured(rows)) };
-    })
+    },
+    "left-out tools' workspace totals"
+  );
+
+  // A tool a request cap stopped is still named, with no counts: leaving it
+  // out would hide that it exists.
+  const stopped = skipped.filter(
+    (tool) => !read.some((entry) => entry.tool === tool.tool)
+  );
+
+  if (stopped.length > 0) {
+    context.note(
+      `A request cap stopped the read of the workspace totals of ${named(stopped.map(({ tool }) => tool))}, so toolsLeftOut gives no counts for ${stopped.length === 1 ? "it" : "them"}.`
+    );
+  }
+
+  const left = skipped.map(
+    (tool): ToolLeftOut =>
+      read.find((entry) => entry.tool === tool.tool) ?? {
+        ...tool,
+        counts: null,
+      }
   );
 
   const active = left.filter(

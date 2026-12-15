@@ -201,10 +201,12 @@ const senderLoad: CardBuilder = (data) => {
   const overused = rows(data, "overused");
   const risky = rows(data, "campaigns");
   const unused = rows(data, "unused");
+  const pools = rows(data, "pools").filter((pool) => pool.overused === true);
 
   return {
     bullets: [
       ...overused.map((sender) => `🔴 ${show(sender, "finding")}`),
+      ...pools.map((pool) => `🔴 ${show(pool, "finding")}`),
       ...risky.map((campaign) => `🟡 ${show(campaign, "finding")}`),
       ...(unused.length > 0
         ? [
@@ -217,12 +219,13 @@ const senderLoad: CardBuilder = (data) => {
     ],
     finding: verdict(
       num(totals, "senders"),
-      overused.length + risky.length === 0
+      overused.length + pools.length + risky.length === 0
         ? null
-        : `${plural(overused.length, "sender")} overused, ${plural(
-            risky.length,
-            "campaign"
-          )} at risk.`,
+        : `${plural(overused.length, "sender")} overused, ${
+            pools.length === 0
+              ? ""
+              : `${plural(pools.length, "tag pool")} overused, `
+          }${plural(risky.length, "campaign")} at risk.`,
       "No sender is overused and no campaign is short of senders."
     ),
     stats: [
@@ -233,6 +236,45 @@ const senderLoad: CardBuilder = (data) => {
       ["Campaigns at risk", int(num(totals, "campaignsAtRisk"))],
     ],
     title: "Sender load",
+  };
+};
+
+const senderCampaigns: CardBuilder = (data) => {
+  const totals = child(data, "totals");
+  const senders = rows(data, "senders");
+
+  const attached = senders.filter(
+    (sender) => rows(sender, "campaigns").length > 0
+  );
+
+  return {
+    finding: verdict(
+      num(totals, "senders"),
+      null,
+      `${plural(attached.length, "sender")} of ${int(num(totals, "senders"))} used by a campaign of some status.`
+    ),
+    stats: [
+      ["Senders", int(num(totals, "senders"))],
+      ["On a campaign", int(num(totals, "attachedSenders"))],
+      ["On no campaign", int(num(totals, "unattachedSenders"))],
+      ["Campaigns", int(num(totals, "campaigns"))],
+    ],
+    table: {
+      align: [LEFT, RIGHT, LEFT],
+      headers: ["Sender", "Campaigns", "Statuses"],
+      rows: senders.map((sender) => {
+        const campaigns = rows(sender, "campaigns");
+
+        return [
+          senderName(sender),
+          int(campaigns.length),
+          [...new Set(campaigns.map((campaign) => show(campaign, "status")))]
+            .toSorted()
+            .join(", "),
+        ];
+      }),
+    },
+    title: "Sender campaigns",
   };
 };
 
@@ -304,6 +346,7 @@ export const SENDER_CARDS: ReadonlyMap<string, CardBuilder> = new Map([
   ["bounce_watch", bounceWatch],
   ["bounces_by_recipient_domain", bouncesByRecipientDomain],
   ["domain_health", domainHealth],
+  ["sender_campaigns", senderCampaigns],
   ["sender_capacity", senderCapacity],
   ["sender_load", senderLoad],
   ["settings_audit", settingsAudit],
