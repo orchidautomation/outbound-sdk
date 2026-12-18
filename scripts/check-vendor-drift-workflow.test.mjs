@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { outOfScope } from "./check-drift-scope.mjs";
+import { workflowViolations } from "./check-vendor-drift-workflow.mjs";
+
 const workflow = readFileSync(
   new URL("../.github/workflows/vendor-drift.yml", import.meta.url),
   "utf-8"
@@ -12,71 +15,83 @@ const ciWorkflow = readFileSync(
   "utf-8"
 );
 
-const vendorDispatchViolations = (text) => {
-  const failures = [];
-
-  if (!text.includes("      vendor:\n")) {
-    failures.push("manual vendor input is missing");
-  }
-
-  if (!text.includes("gh workflow run pullfrog.yml --ref main")) {
-    failures.push("Pullfrog workflow dispatch is missing");
-  }
-
-  if (
-    !/VENDOR: \$\{\{ matrix\.vendor \}\}/u.test(text) ||
-    !/name="vendor-drift-\$\{VENDOR\}"/u.test(text) ||
-    !/Check the \$\{VENDOR\} adapter/u.test(text)
-  ) {
-    failures.push("Pullfrog dispatch is not scoped to the selected vendor");
-  }
-
-  if (/anthropics\/claude-code-action|ANTHROPIC_API_KEY/u.test(text)) {
-    failures.push("Claude-only action or credential remains");
-  }
-
-  return failures;
-};
-
-test("vendor drift dispatches a vendor-scoped prompt to Pullfrog", () => {
-  assert.deepEqual(vendorDispatchViolations(workflow), []);
+test("vendor drift is a Pullfrog patch producer followed by a model-free publisher", () => {
+  assert.deepEqual(workflowViolations(workflow, ciWorkflow), []);
 });
 
-test("the guardrail rejects a missing dispatch, missing vendor choice, or Claude action", () => {
-  const noDispatch = workflow.replace(
-    "gh workflow run pullfrog.yml --ref main",
-    "gh workflow run other.yml --ref main"
+test("the guardrail rejects a model publisher, Pullfrog write access, or removed scope gate", () => {
+  const modelPublisher = workflow.replace(
+    "      - name: Validate and apply the untrusted patch",
+    "      - uses: pullfrog/pullfrog@v0\n      - name: Validate and apply the untrusted patch"
   );
 
-  const noVendorChoice = workflow.replace(
-    "      vendor:\n",
-    "      provider:\n"
+  const writeEnabledPullfrog = workflow.replace(
+    "      contents: read\n      id-token: write",
+    "      contents: write\n      pull-requests: write\n      id-token: write"
   );
 
-  const claudeOnly = `${workflow}\nuses: anthropics/claude-code-action@v1\n`;
+  const missingScopeGate = workflow.replace(
+    'git apply --numstat -z "$PATCH_FILE" | node "$RUNNER_TEMP/check-drift-scope.mjs" "$VENDOR" --numstat --agent-patch',
+    'git apply --check "$PATCH_FILE"'
+  );
+
+  const extraJob = `${workflow}\n  extra:\n    runs-on: ubuntu-latest\n`;
 
   assert.ok(
-    vendorDispatchViolations(noDispatch).includes(
-      "Pullfrog workflow dispatch is missing"
+    workflowViolations(modelPublisher, ciWorkflow).includes(
+      "publisher job runs a model"
     )
   );
   assert.ok(
-    vendorDispatchViolations(noVendorChoice).includes(
-      "manual vendor input is missing"
+    workflowViolations(writeEnabledPullfrog, ciWorkflow).includes(
+      "Pullfrog job has repository write permission"
     )
   );
   assert.ok(
-    vendorDispatchViolations(claudeOnly).includes(
-      "Claude-only action or credential remains"
+    workflowViolations(writeEnabledPullfrog, ciWorkflow).includes(
+      "Pullfrog job has pull request write permission"
+    )
+  );
+  assert.ok(
+    workflowViolations(missingScopeGate, ciWorkflow).includes(
+      "trusted publisher scope validation is missing or runs too late"
+    )
+  );
+  assert.ok(
+    workflowViolations(extraJob, ciWorkflow).includes(
+      "workflow is not split into exactly drift and publish jobs"
     )
   );
 });
 
-test("trusted CI runs the drift scope check on Pullfrog-authored PRs", () => {
-  assert.match(ciWorkflow, /startsWith\(github\.head_ref, 'pullfrog\/'\)/u);
-  assert.match(ciWorkflow, /scope_args=\(--infer-vendor\)/u);
-  assert.match(
-    ciWorkflow,
-    /node scripts\/check-drift-scope\.mjs "\$\{scope_args\[@\]\}"/u
+test("the publisher scope rule accepts vendor files and refuses out-of-scope paths", () => {
+  assert.deepEqual(
+    outOfScope(
+      "instantly",
+      [
+        "packages/outbound-sdk/src/instantly/map.ts",
+        "packages/outbound-sdk/test/instantly/map.test.ts",
+        "fixtures/instantly/leads.json",
+        "docs/research/instantly.md",
+      ],
+      { allowChangeset: false }
+    ),
+    []
+  );
+  assert.deepEqual(
+    outOfScope(
+      "instantly",
+      [
+        "packages/outbound-sdk/src/instantly/client.ts",
+        "packages/outbound-sdk/src/smartlead/map.ts",
+        ".changeset/model-authored.md",
+      ],
+      { allowChangeset: false }
+    ),
+    [
+      "packages/outbound-sdk/src/instantly/client.ts",
+      "packages/outbound-sdk/src/smartlead/map.ts",
+      ".changeset/model-authored.md",
+    ]
   );
 });

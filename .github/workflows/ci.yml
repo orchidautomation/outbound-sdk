@@ -111,41 +111,11 @@ jobs:
       - run: npm run build
       - run: npm run validate
 
-  # Vendor-drift and Pullfrog-authored drift PRs may only touch one vendor's files.
-  drift-scope:
-    if: >-
-      github.event_name == 'pull_request' && github.event.action != 'labeled' && (startsWith(github.head_ref, 'drift/') || startsWith(github.head_ref, 'pullfrog/'))
-    runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-      - name: Check the changed files against the vendor's scope
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          if [[ "$HEAD_REF" == drift/* ]]; then
-            vendor=$(printf '%s' "$HEAD_REF" | sed -E 's#^drift/([a-z0-9]+).*#\1#')
-            scope_args=("$vendor")
-          else
-            scope_args=(--infer-vendor)
-          fi
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename' \
-            | node scripts/check-drift-scope.mjs "${scope_args[@]}"
-
   # The one required check. It passes only when every check above passed (the
-  # drift scope check counts only on drift/ and pullfrog/ branches, where it runs). Drafts
-  # report nothing, so the required check only ever comes from a ready pull
-  # request or a push to main.
+  # Drafts report nothing, so the required check only ever comes from a ready
+  # pull request or a push to main.
   validate:
-    needs: [check, workers, docs-sync, site, drift-scope]
+    needs: [check, workers, docs-sync, site]
     if: ${{ always() && github.event.pull_request.draft != true }}
     runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -156,12 +126,9 @@ jobs:
           WORKERS: ${{ needs.workers.result }}
           DOCS_SYNC: ${{ needs.docs-sync.result }}
           SITE: ${{ needs.site.result }}
-          DRIFT_SCOPE: ${{ needs.drift-scope.result }}
-          DRIFT_BRANCH: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drift/') }}
         run: |
-          echo "check=$CHECK workers=$WORKERS docs-sync=$DOCS_SYNC site=$SITE drift-scope=$DRIFT_SCOPE"
+          echo "check=$CHECK workers=$WORKERS docs-sync=$DOCS_SYNC site=$SITE"
           test "$CHECK" = success
           test "$WORKERS" = success
           test "$DOCS_SYNC" = success
           test "$SITE" = success
-          if [ "$DRIFT_BRANCH" = true ]; then test "$DRIFT_SCOPE" = success; fi
