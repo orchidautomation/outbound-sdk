@@ -46,9 +46,20 @@ Plus the per-call options every read takes: see [retries](/docs/retries).
 - `scope: "campaign"` without a `scopeId` returns one row per campaign from a single vendor request, each with the campaign's `scopeRef`. Instantly and Smartlead serve it as totals only; `by: "day"` there is `Unsupported`.
 - With no `from` or `to`, the SDK passes no range and the adapter decides what the vendor is asked for. Pass both when the number matters.
 - `scope: "step"` returns one row per step, each with its `stepIndex`, never `null`. Counts the vendor could not tie to a step are left out of the step rows with a note, and stay in the campaign's totals, so the steps can add up to less than the campaign. On Instantly that is a row whose `step` is null.
-- `scope: "sender"` with `scopeIds` returns each sender's rows from one read where the vendor allows it, each with that sender's `scopeRef`. Instantly reads up to 200 mailboxes a request. `scopeIds` on another scope, beside `scopeId`, or empty is `Invalid`.
+- `scope: "sender"` with `scopeIds` returns each sender's rows from one read where the vendor allows it, each with that sender's `scopeRef`. Instantly reads up to 200 mailboxes a request. A sender with nothing to report gets `0` counts, not a missing row. `scopeIds` on another scope, beside `scopeId`, or empty is `Invalid`.
 - `scope: "sender"` with neither `scopeId` nor `scopeIds` lists every sender, then reads them as `scopeIds` does: on Instantly, 303 senders cost 4 listing pages and 2 daily reads, plus the tracking lookup. `meta.requests` counts the listing, and a note says how many senders were listed. Where the adapter cannot read several senders at once, it is `Unsupported` before any request; pass a `scopeId` per sender instead.
 - A scope with nothing to report returns no rows. An empty `rows` is not a row of zeros.
+
+### Senders with no activity
+
+The sender scope returns a row for every sender it was asked about, so a sender missing from `rows` never means "sent nothing":
+
+- A sender the vendor read and found no activity for has `0` counts and `evidence: "derived"`. Only the counts the vendor reports are `0`; one it never reports, such as `delivered` or `leads` on Instantly, stays `null`.
+- A sender whose stats could not be read has a row of `null` counts, and `meta.complete` is `false` with a note saying how many. On Instantly a batch of 200 mailboxes that fails with a vendor error or a rate limit leaves out only its own mailboxes; a rejected key or an invalid request still fails the whole call, and so does every batch failing.
+- With `by: "day"`, each sender has a row for every day from `from` to `to`, a day with no activity at `0`. With no `to` the range ends today (UTC), and with no `from` it starts 29 days before `to`, the 30 days Instantly reads by default. That is one row per sender per day, so 1,000 senders over 30 days is 30,000 rows: read totals when the days do not matter.
+- The number of rows in a totals read is the number of senders, the same as `senders` lists. To see only the senders that sent, keep rows where `sent` is above `0`.
+
+This is the sender scope. `scope: "campaign"` still returns only the campaigns the vendor's report holds.
 
 ## Scopes and capabilities
 

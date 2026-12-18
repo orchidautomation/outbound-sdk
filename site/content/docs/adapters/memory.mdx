@@ -50,7 +50,7 @@ A `MemoryStats` row is counts for one campaign on one day. Which reads a row fee
 
 - A row with neither `senderId` nor `stepIndex` counts for its campaign and for the workspace.
 - A row with `stepIndex` feeds per-step stats only. Add `variantKey` to make it the row of one variant of that step: a step read then returns one row per step and variant, with `variantKey` set, the way a vendor that splits step stats by variant does. A row without it is the step as a whole (`variantKey: null`).
-- A row with `senderId` feeds that sender's stats only.
+- A row with `senderId` feeds that sender's stats only. A sender stats read for several senders (or every sender) returns a row for each one, and a sender with no row in the range has `0` for each count any seeded row carries and `null` for the rest. By day it has a row for every day of the range, where an open end is the seed's first or last date.
 
 A stats read for a campaign that nothing in the seed names (no campaign, stats row, lead, message or sender) is `NotFound`. A campaign that is named and has no rows in the range returns no rows.
 

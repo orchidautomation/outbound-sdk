@@ -16,21 +16,96 @@ $ outbound leads --since 2026-10-01 --compact
 {"data":{"items":[{"provider":"memory","ref":"memory:default:lead_1","schemaVersion":1,"sourceId":"lead_1","workspaceId":"default","bounced":null,"progress":"unknown","replied":true,"status":"replied","unsubscribed":null,"campaignRef":"memory:default:cmp_founders","company":"Example Co","companyLinkedinUrl":null,"createdAt":"2026-10-30T10:00:00.000Z","custom":{},"email":"person1@example.com","engagement":{"clicks":null,"lastContactedAt":"2026-11-11T14:00:00.000Z","lastOpenedAt":null,"lastRepliedAt":"2026-11-12T09:30:00.000Z","opens":2,"repliedStepIndex":null,"replies":1,"stepIndex":0},"firstName":"Alex","interest":"Interested","interestCategory":null,"tags":[],"lastName":"Example","linkedinUrl":null,"listRef":"memory:default:lst_founders","location":null,"meeting":null,"phone":null,"recipientMailProvider":null,"title":"Founder","website":null,"personKey":"email:person1@example.com","personKeys":["email:person1@example.com"]},{"provider":"memory","ref":"memory:default:lead_2","schemaVersion":1,"sourceId":"lead_2","workspaceId":"default","bounced":null,"progress":"active","replied":null,"status":"active","unsubscribed":null,"campaignRef":"memory:default:cmp_founders","company":"Sample Ltd","companyLinkedinUrl":null,"createdAt":"2026-10-31T10:00:00.000Z","custom":{},"email":"person2@example.com","engagement":null,"firstName":"Sam","interest":null,"interestCategory":null,"tags":[],"lastName":"Sample","linkedinUrl":null,"listRef":"memory:default:lst_founders","location":null,"meeting":null,"phone":null,"recipientMailProvider":null,"title":"CEO","website":null,"personKey":"email:person2@example.com","personKeys":["email:person2@example.com"]},{"provider":"memory","ref":"memory:default:lead_3","schemaVersion":1,"sourceId":"lead_3","workspaceId":"default","bounced":true,"progress":"unknown","replied":null,"status":"bounced","unsubscribed":null,"campaignRef":"memory:default:cmp_agencies","company":"Demo Agency","companyLinkedinUrl":null,"createdAt":"2026-10-20T10:00:00.000Z","custom":{},"email":"person3@example.com","engagement":null,"firstName":"Dana","interest":null,"interestCategory":null,"tags":[],"lastName":"Demo","linkedinUrl":null,"listRef":null,"location":null,"meeting":null,"phone":null,"recipientMailProvider":null,"title":"Owner","website":null,"personKey":"email:person3@example.com","personKeys":["email:person3@example.com"]}]},"meta":{"complete":true,"notes":["1 of 3 leads has replied: true. replied is the vendor's own flag on the lead, not counted from reply messages; `outbound replies` lists the reply messages the tool's inbox holds, which can cover fewer leads (automatic replies, emails the tool no longer lists, replies matched to no lead)."],"provider":"memory","requests":0,"throttledMs":0},"ok":true}
 
 $ outbound stats --scope sender
+Reply counts on memory: replied is people, each counted once, automatic replies left out; repliedAuto is people; repliedTotal and repliedAutoTotal are messages; positive is people the tool marked interested, not reply messages.
 {
-  "data": null,
-  "error": {
-    "code": "Unsupported",
-    "message": "Reading stats for every sender in one call (pass scopeId to read one sender) is not available: the memory adapter does not support it (stats.bySenders)"
+  "data": {
+    "rows": [
+      {
+        "bounced": 0,
+        "clicked": null,
+        "clickedTotal": null,
+        "completed": null,
+        "connectionsAccepted": null,
+        "connectionsSent": null,
+        "contacted": 0,
+        "delivered": 0,
+        "inmailsSent": null,
+        "leads": null,
+        "meetingsBooked": null,
+        "opened": 0,
+        "openedTotal": null,
+        "opportunities": null,
+        "opportunityValue": null,
+        "positive": 0,
+        "replied": 0,
+        "repliedAuto": null,
+        "repliedAutoTotal": null,
+        "repliedTotal": null,
+        "sent": 0,
+        "unsubscribed": null,
+        "contentHash": null,
+        "date": null,
+        "evidence": "derived",
+        "provider": "memory",
+        "schemaVersion": 1,
+        "scope": "sender",
+        "scopeRef": "memory:default:mbx_1",
+        "stepIndex": null,
+        "timezone": null,
+        "variantKey": null,
+        "workspaceId": "default"
+      },
+      {
+        "bounced": 0,
+        "clicked": null,
+        "clickedTotal": null,
+        "completed": null,
+        "connectionsAccepted": null,
+        "connectionsSent": null,
+        "contacted": 0,
+        "delivered": 0,
+        "inmailsSent": null,
+        "leads": null,
+        "meetingsBooked": null,
+        "opened": 0,
+        "openedTotal": null,
+        "opportunities": null,
+        "opportunityValue": null,
+        "positive": 0,
+        "replied": 0,
+        "repliedAuto": null,
+        "repliedAutoTotal": null,
+        "repliedTotal": null,
+        "sent": 0,
+        "unsubscribed": null,
+        "contentHash": null,
+        "date": null,
+        "evidence": "derived",
+        "provider": "memory",
+        "schemaVersion": 1,
+        "scope": "sender",
+        "scopeRef": "memory:default:mbx_2",
+        "stepIndex": null,
+        "timezone": null,
+        "variantKey": null,
+        "workspaceId": "default"
+      }
+    ]
   },
   "meta": {
-    "complete": false,
-    "notes": [],
+    "complete": true,
+    "evidence": "derived",
+    "fetchedAt": "2026-11-14T12:00:00.000Z",
+    "notes": [
+      "Read every sender: 2 senders listed.",
+      "Reply counts on memory: replied is people, each counted once, automatic replies left out; repliedAuto is people; repliedTotal and repliedAutoTotal are messages; positive is people the tool marked interested, not reply messages."
+    ],
     "provider": "memory",
     "requests": 0,
-    "throttledMs": 0
+    "stale": false,
+    "throttledMs": 0,
+    "workspaceId": "default"
   },
-  "ok": false
+  "ok": true
 }
-Unsupported: Reading stats for every sender in one call (pass scopeId to read one sender) is not available: the memory adapter does not support it (stats.bySenders)
-(exit code 1)
 
