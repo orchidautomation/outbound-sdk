@@ -2,56 +2,67 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { workflowViolations } from "./check-vendor-drift-workflow.mjs";
-
 const workflow = readFileSync(
   new URL("../.github/workflows/vendor-drift.yml", import.meta.url),
   "utf-8"
 );
 
-test("vendor drift workflow keeps the model read-only and publishes a scoped patch", () => {
-  assert.deepEqual(workflowViolations(workflow), []);
+const vendorDispatchViolations = (text) => {
+  const failures = [];
+
+  if (!text.includes("      vendor:\n")) {
+    failures.push("manual vendor input is missing");
+  }
+
+  if (!text.includes("gh workflow run pullfrog.yml --ref main")) {
+    failures.push("Pullfrog workflow dispatch is missing");
+  }
+
+  if (
+    !/VENDOR: \$\{\{ matrix\.vendor \}\}/u.test(text) ||
+    !/name="vendor-drift-\$\{VENDOR\}"/u.test(text) ||
+    !/Check the \$\{VENDOR\} adapter/u.test(text)
+  ) {
+    failures.push("Pullfrog dispatch is not scoped to the selected vendor");
+  }
+
+  if (/anthropics\/claude-code-action|ANTHROPIC_API_KEY/u.test(text)) {
+    failures.push("Claude-only action or credential remains");
+  }
+
+  return failures;
+};
+
+test("vendor drift dispatches a vendor-scoped prompt to Pullfrog", () => {
+  assert.deepEqual(vendorDispatchViolations(workflow), []);
 });
 
-test("rejects write-capable model jobs, issue bodies, missing providers, and unsafe publishers", () => {
-  const unsafe = workflow
-    .replace("      contents: read", "      contents: write")
-    .replace("persist-credentials: false", "persist-credentials: true")
-    .replace("--permission-mode dontAsk", "--permission-mode auto")
-    .replace(
-      "mcp__*,Bash,Write,NotebookEdit",
-      "mcp__github__*,Bash,Write,NotebookEdit"
-    )
-    .replace(
-      `Edit(packages/outbound-sdk/src/\${{ matrix.vendor }}/map*.ts)`,
-      "Edit"
-    )
-    .replace(
-      "GitHub issues or comments.",
-      "open issues labelled unknown-webhook."
-    )
-    .replace("- vendor: emailbison", "- vendor: invalidprovider")
-    .replace(
-      "git push --set-upstream origin",
-      "npm run check && git push --set-upstream origin"
-    )
-    .replace("git diff --name-only -z", "git diff --name-only")
-    .replace("git apply --numstat -z", "git apply --numstat")
-    .replace("--agent-patch", "");
+test("the guardrail rejects a missing dispatch, missing vendor choice, or Claude action", () => {
+  const noDispatch = workflow.replace(
+    "gh workflow run pullfrog.yml --ref main",
+    "gh workflow run other.yml --ref main"
+  );
 
-  const failures = workflowViolations(unsafe);
+  const noVendorChoice = workflow.replace(
+    "      vendor:\n",
+    "      provider:\n"
+  );
 
-  assert.ok(failures.includes("drift job permissions are not read-only"));
-  assert.ok(failures.includes("drift checkout persists credentials"));
-  assert.ok(failures.includes("Claude tools are not explicitly restricted"));
-  assert.ok(failures.includes("drift job reads or writes issue bodies"));
-  assert.ok(failures.includes("EmailBison is missing from the drift matrix"));
+  const claudeOnly = `${workflow}\nuses: anthropics/claude-code-action@v1\n`;
+
   assert.ok(
-    failures.includes(
-      "publisher does not safely validate and publish a fixed-branch patch"
+    vendorDispatchViolations(noDispatch).includes(
+      "Pullfrog workflow dispatch is missing"
     )
   );
   assert.ok(
-    failures.includes("publisher executes project code with write permissions")
+    vendorDispatchViolations(noVendorChoice).includes(
+      "manual vendor input is missing"
+    )
+  );
+  assert.ok(
+    vendorDispatchViolations(claudeOnly).includes(
+      "Claude-only action or credential remains"
+    )
   );
 });
