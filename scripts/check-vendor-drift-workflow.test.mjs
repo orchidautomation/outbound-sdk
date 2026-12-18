@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { outOfScope } from "./check-drift-scope.mjs";
 import { workflowViolations } from "./check-vendor-drift-workflow.mjs";
 
 const workflow = readFileSync(
@@ -9,49 +10,88 @@ const workflow = readFileSync(
   "utf-8"
 );
 
-test("vendor drift workflow keeps the model read-only and publishes a scoped patch", () => {
-  assert.deepEqual(workflowViolations(workflow), []);
+const ciWorkflow = readFileSync(
+  new URL("../.github/workflows/ci.yml", import.meta.url),
+  "utf-8"
+);
+
+test("vendor drift is a Pullfrog patch producer followed by a model-free publisher", () => {
+  assert.deepEqual(workflowViolations(workflow, ciWorkflow), []);
 });
 
-test("rejects write-capable model jobs, issue bodies, missing providers, and unsafe publishers", () => {
-  const unsafe = workflow
-    .replace("      contents: read", "      contents: write")
-    .replace("persist-credentials: false", "persist-credentials: true")
-    .replace("--permission-mode dontAsk", "--permission-mode auto")
-    .replace(
-      "mcp__*,Bash,Write,NotebookEdit",
-      "mcp__github__*,Bash,Write,NotebookEdit"
-    )
-    .replace(
-      `Edit(packages/outbound-sdk/src/\${{ matrix.vendor }}/map*.ts)`,
-      "Edit"
-    )
-    .replace(
-      "GitHub issues or comments.",
-      "open issues labelled unknown-webhook."
-    )
-    .replace("- vendor: emailbison", "- vendor: invalidprovider")
-    .replace(
-      "git push --set-upstream origin",
-      "npm run check && git push --set-upstream origin"
-    )
-    .replace("git diff --name-only -z", "git diff --name-only")
-    .replace("git apply --numstat -z", "git apply --numstat")
-    .replace("--agent-patch", "");
+test("the guardrail rejects a model publisher, Pullfrog write access, or removed scope gate", () => {
+  const modelPublisher = workflow.replace(
+    "      - name: Validate and apply the untrusted patch",
+    "      - uses: pullfrog/pullfrog@v0\n      - name: Validate and apply the untrusted patch"
+  );
 
-  const failures = workflowViolations(unsafe);
+  const writeEnabledPullfrog = workflow.replace(
+    "      contents: read\n      id-token: write",
+    "      contents: write\n      pull-requests: write\n      id-token: write"
+  );
 
-  assert.ok(failures.includes("drift job permissions are not read-only"));
-  assert.ok(failures.includes("drift checkout persists credentials"));
-  assert.ok(failures.includes("Claude tools are not explicitly restricted"));
-  assert.ok(failures.includes("drift job reads or writes issue bodies"));
-  assert.ok(failures.includes("EmailBison is missing from the drift matrix"));
+  const missingScopeGate = workflow.replace(
+    'git apply --numstat -z "$PATCH_FILE" | node "$RUNNER_TEMP/check-drift-scope.mjs" "$VENDOR" --numstat --agent-patch',
+    'git apply --check "$PATCH_FILE"'
+  );
+
+  const extraJob = `${workflow}\n  extra:\n    runs-on: ubuntu-latest\n`;
+
   assert.ok(
-    failures.includes(
-      "publisher does not safely validate and publish a fixed-branch patch"
+    workflowViolations(modelPublisher, ciWorkflow).includes(
+      "publisher job runs a model"
     )
   );
   assert.ok(
-    failures.includes("publisher executes project code with write permissions")
+    workflowViolations(writeEnabledPullfrog, ciWorkflow).includes(
+      "Pullfrog job has repository write permission"
+    )
+  );
+  assert.ok(
+    workflowViolations(writeEnabledPullfrog, ciWorkflow).includes(
+      "Pullfrog job has pull request write permission"
+    )
+  );
+  assert.ok(
+    workflowViolations(missingScopeGate, ciWorkflow).includes(
+      "trusted publisher scope validation is missing or runs too late"
+    )
+  );
+  assert.ok(
+    workflowViolations(extraJob, ciWorkflow).includes(
+      "workflow is not split into exactly drift and publish jobs"
+    )
+  );
+});
+
+test("the publisher scope rule accepts vendor files and refuses out-of-scope paths", () => {
+  assert.deepEqual(
+    outOfScope(
+      "instantly",
+      [
+        "packages/outbound-sdk/src/instantly/map.ts",
+        "packages/outbound-sdk/test/instantly/map.test.ts",
+        "fixtures/instantly/leads.json",
+        "docs/research/instantly.md",
+      ],
+      { allowChangeset: false }
+    ),
+    []
+  );
+  assert.deepEqual(
+    outOfScope(
+      "instantly",
+      [
+        "packages/outbound-sdk/src/instantly/client.ts",
+        "packages/outbound-sdk/src/smartlead/map.ts",
+        ".changeset/model-authored.md",
+      ],
+      { allowChangeset: false }
+    ),
+    [
+      "packages/outbound-sdk/src/instantly/client.ts",
+      "packages/outbound-sdk/src/smartlead/map.ts",
+      ".changeset/model-authored.md",
+    ]
   );
 });

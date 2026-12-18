@@ -1,261 +1,107 @@
-const linesOfJob = (workflow, name) => {
-  const lines = workflow.split("\n");
-  const start = lines.indexOf(`  ${name}:`);
+const job = (text, name) => {
+  const start = text.indexOf(`  ${name}:`);
 
   if (start === -1) {
+    return "";
+  }
+
+  const rest = text.slice(start + `  ${name}:`.length);
+  const next = rest.search(/^ {2}[\w-]+:/mu);
+
+  return next === -1 ? rest : rest.slice(0, next);
+};
+
+const jobNames = (text) => {
+  const jobsStart = text.indexOf("\njobs:\n");
+
+  if (jobsStart === -1) {
     return [];
   }
 
-  let end = lines.length;
+  const jobs = text.slice(jobsStart + "\njobs:\n".length);
 
-  for (let index = start + 1; index < lines.length; index += 1) {
-    const line = lines[index] ?? "";
-
-    if (
-      line.startsWith("  ") &&
-      !line.startsWith("    ") &&
-      line.endsWith(":")
-    ) {
-      end = index;
-      break;
-    }
-  }
-
-  return lines.slice(start, end);
-};
-
-const stepOf = (job, uses) => {
-  const start = job.findIndex((line) =>
-    line.trimStart().startsWith(`- uses: ${uses}`)
-  );
-
-  if (start === -1) {
-    return [];
-  }
-
-  let end = job.length;
-
-  for (let index = start + 1; index < job.length; index += 1) {
-    if ((job[index] ?? "").startsWith("      - ")) {
-      end = index;
-      break;
-    }
-  }
-
-  return job.slice(start, end);
-};
-
-const namedStepOf = (job, name) => {
-  const start = job.indexOf(`      - name: ${name}`);
-
-  if (start === -1) {
-    return [];
-  }
-
-  let end = job.length;
-
-  for (let index = start + 1; index < job.length; index += 1) {
-    if ((job[index] ?? "").startsWith("      - ")) {
-      end = index;
-      break;
-    }
-  }
-
-  return job.slice(start, end);
-};
-
-const permissionsOf = (job) => {
-  const start = job.indexOf("    permissions:");
-
-  if (start === -1) {
-    return [];
-  }
-
-  const permissions = [];
-
-  for (let index = start + 1; index < job.length; index += 1) {
-    const line = job[index] ?? "";
-
-    if (!line.startsWith("      ")) {
-      break;
-    }
-
-    permissions.push(line.trim());
-  }
-
-  return permissions;
-};
-
-const hasRestrictedClaudeTools = (drift, driftText) => {
-  const claude = stepOf(drift, "anthropics/claude-code-action@").join("\n");
-
-  const webfetchToolCount =
-    driftText.match(/webfetch_tools:.*WebFetch\(domain:[a-z0-9.-]+\)/gu)
-      ?.length ?? 0;
-
-  const toolsArgument =
-    claude.split('--allowedTools "')[1]?.split('"')[0] ?? "";
-
-  const allowedTools = toolsArgument.split(",");
-
-  const expectedTools = [
-    "Read",
-    "Glob",
-    "Grep",
-    `\${{ matrix.webfetch_tools }}`,
-    `Edit(packages/outbound-sdk/src/\${{ matrix.vendor }}/map*.ts)`,
-    `Edit(packages/outbound-sdk/src/\${{ matrix.vendor }}/capabilities.ts)`,
-    `Edit(packages/outbound-sdk/src/\${{ matrix.vendor }}/webhooks.ts)`,
-    `Edit(packages/outbound-sdk/test/\${{ matrix.vendor }}/**)`,
-    `Edit(fixtures/\${{ matrix.vendor }}/**)`,
-    `Edit(docs/research/\${{ matrix.vendor }}.md)`,
-  ];
-
-  return (
-    claude.includes("--permission-mode dontAsk") &&
-    claude.includes(
-      '--disallowedTools "mcp__*,Bash,Write,NotebookEdit,NotebookEditCell,MultiEdit,Agent,WebSearch"'
-    ) &&
-    claude.includes("matrix.webfetch_tools") &&
-    webfetchToolCount === 4 &&
-    allowedTools.join("\0") === expectedTools.join("\0")
+  return [...jobs.matchAll(/^ {2}(?<name>[a-z][\w-]*):$/gmu)].map(
+    (match) => match.groups?.name ?? ""
   );
 };
 
-const safePublisherPatch = (publisherText) => {
-  const copyAt = publisherText.indexOf("cp scripts/check-drift-scope.mjs");
-  const numstatAt = publisherText.indexOf("git apply --numstat -z");
-  const applyAt = publisherText.indexOf('git apply "$PATCH_FILE"');
-  const orderedChecks = [copyAt, numstatAt, applyAt];
-
-  if (
-    /anthropics\/claude-code-action|ANTHROPIC_API_KEY/u.test(publisherText) ||
-    orderedChecks.some((index) => index === -1) ||
-    !orderedChecks.every(
-      (index, position) => position === 0 || orderedChecks[position - 1] < index
-    )
-  ) {
-    return false;
-  }
-
-  const required = [
-    'node "$RUNNER_TEMP/check-drift-scope.mjs"',
-    '"$VENDOR" --numstat',
-    "--agent-patch",
-    "git diff --name-only -z",
-    "git apply --check",
-    "gh pr create",
-  ];
-
-  return (
-    required.every((part) => publisherText.includes(part)) &&
-    /drift\/\$\{VENDOR\}-\$\(date -u \+%F\)/u.test(publisherText) &&
-    /\[ ! -s [^\]]+ \]/u.test(publisherText)
-  );
-};
-
-const driftFailures = (drift, driftText) => {
+export const workflowViolations = (text, ciWorkflow) => {
   const failures = [];
+  const drift = job(text, "drift");
+  const publisher = job(text, "publish");
 
-  const verify = namedStepOf(
-    drift,
-    "Verify the edited tree without model credentials"
-  ).join("\n");
-
-  if (!drift.length) {
-    failures.push("missing read-only drift job");
+  if (jobNames(text).toSorted().join(",") !== "drift,publish") {
+    failures.push("workflow is not split into exactly drift and publish jobs");
   }
 
-  const permissions = permissionsOf(drift);
-
-  if (permissions.length !== 1 || !permissions.includes("contents: read")) {
-    failures.push("drift job permissions are not read-only");
+  if (!text.includes("      vendor:\n")) {
+    failures.push("manual vendor input is missing");
   }
 
-  if (
-    !stepOf(drift, "actions/checkout@").includes(
-      "          persist-credentials: false"
-    )
-  ) {
-    failures.push("drift checkout persists credentials");
-  }
-
-  if (!hasRestrictedClaudeTools(drift, driftText)) {
-    failures.push("Claude tools are not explicitly restricted");
+  if (!drift.includes("uses: pullfrog/pullfrog@v0")) {
+    failures.push("Pullfrog patch producer is missing");
   }
 
   if (
-    !verify.includes("steps.agent.outcome == 'success'") ||
-    !verify.includes(
-      "env -u HEYREACH_API_KEY -u INSTANTLY_API_KEY -u SMARTLEAD_API_KEY -u EMAILBISON_API_KEY npm run check"
-    )
+    !drift.includes("push: disabled") ||
+    !drift.includes("shell: restricted")
   ) {
-    failures.push("the edited tree is not checked after the model exits");
+    failures.push("Pullfrog push and shell access are not restricted");
   }
 
   if (
-    /unknown-webhook|open issues labelled|github\.event\.issue|gh issue/iu.test(
-      driftText
-    )
+    !drift.includes("actions/upload-artifact@") ||
+    !/name: vendor-drift-\$\{\{ matrix\.vendor \}\}/u.test(drift)
   ) {
-    failures.push("drift job reads or writes issue bodies");
+    failures.push("Pullfrog patch artifact is not uploaded");
   }
 
-  if (!/vendor:\s*emailbison/u.test(driftText)) {
-    failures.push("EmailBison is missing from the drift matrix");
+  if (/permissions:[\s\S]*?contents: write/u.test(drift)) {
+    failures.push("Pullfrog job has repository write permission");
   }
+
+  if (/actions: write/u.test(drift)) {
+    failures.push("Pullfrog job has workflow write permission");
+  }
+
+  if (/pull-requests: write/u.test(drift)) {
+    failures.push("Pullfrog job has pull request write permission");
+  }
+
+  if (/uses: pullfrog\/pullfrog@/u.test(publisher)) {
+    failures.push("publisher job runs a model");
+  }
+
+  if (!publisher.includes("actions/download-artifact@")) {
+    failures.push("publisher does not download the patch artifact");
+  }
+
+  const scopeCheck =
+    'git apply --numstat -z "$PATCH_FILE" | node "$RUNNER_TEMP/check-drift-scope.mjs" "$VENDOR" --numstat --agent-patch';
+
+  const validateAt = publisher.indexOf(scopeCheck);
+  const applyCheckAt = publisher.indexOf('git apply --check "$PATCH_FILE"');
+  const applyAt = publisher.indexOf('git apply "$PATCH_FILE"');
 
   if (
-    !driftText.includes("actions/upload-artifact@") ||
-    !driftText.includes("Create no-op result for skipped vendor")
+    validateAt === -1 ||
+    applyCheckAt === -1 ||
+    applyAt === -1 ||
+    validateAt > applyCheckAt ||
+    applyCheckAt > applyAt
   ) {
-    failures.push("patch artifact is not transferred to the publisher");
-  }
-
-  return failures;
-};
-
-const publisherFailures = (publisher, publisherText) => {
-  const failures = [];
-  const permissions = permissionsOf(publisher);
-
-  if (!publisherText || !publisher.length) {
-    failures.push("missing model-free publisher job");
-  }
-
-  if (
-    !permissions.includes("contents: write") ||
-    !permissions.includes("pull-requests: write") ||
-    permissions.length !== 2
-  ) {
-    failures.push("publisher permissions are missing or too broad");
-  }
-
-  if (!publisherText.includes("actions/download-artifact@")) {
-    failures.push("publisher does not download the validated patch artifact");
-  }
-
-  if (!safePublisherPatch(publisherText)) {
     failures.push(
-      "publisher does not safely validate and publish a fixed-branch patch"
+      "trusted publisher scope validation is missing or runs too late"
     );
   }
 
-  if (/npm (?:ci|run)|node scripts\//u.test(publisherText)) {
-    failures.push("publisher executes project code with write permissions");
+  if (!publisher.includes('gh pr create --head "$BRANCH"')) {
+    failures.push("model-free publisher does not open the drift pull request");
+  }
+
+  if (job(ciWorkflow, "drift-scope")) {
+    failures.push("CI contains an ineffective vendor-drift scope job");
   }
 
   return failures;
-};
-
-export const workflowViolations = (workflow) => {
-  const drift = linesOfJob(workflow, "drift");
-  const publisher = linesOfJob(workflow, "publish");
-  const driftText = drift.join("\n");
-  const publisherText = publisher.join("\n");
-
-  return [
-    ...driftFailures(drift, driftText),
-    ...publisherFailures(publisher, publisherText),
-  ];
 };
