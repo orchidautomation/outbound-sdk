@@ -151,12 +151,8 @@ export const walkNative = (
 
           const pageParams = paged(params, paging, start, wanted);
 
-          const body = await sendNative(
-            core,
-            named,
-            build(core, named, pageParams),
-            state
-          );
+          const built = build(core, named, pageParams);
+          const body = await sendNative(core, named, built, state);
 
           const { items, next } = readPage(core, named, paging, body);
           const complete = next === undefined;
@@ -167,7 +163,11 @@ export const walkNative = (
               cursor:
                 next === undefined ? undefined : encodeCursor(scope, next),
               items,
-              meta: metaFor(core, state, { complete, evidence: "exact" }),
+              meta: metaFor(core, state, {
+                complete,
+                evidence: "exact",
+                notes: built.notes,
+              }),
             },
           };
         },

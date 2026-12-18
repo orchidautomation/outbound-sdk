@@ -112,3 +112,7 @@ Added on 2026-11-16 for OUT-92, by hand: `listEmails.autoReplies.json`, one camp
 ## Added 2026-11-18 for OUT-175
 
 - `listLeads.notContacted.json` (`POST /leads/list` with `filter: "FILTER_VAL_NOT_CONTACTED"`): written by hand, not captured. One campaign's leads Instantly has not contacted, in the shape the live counts recorded in OUT-175 showed: mostly skipped leads (`status` -3, nothing sent, two at one company) and one active lead not yet started (`status` 1). It is a single short page, and carries a cursor as live last pages do. Every value is made up.
+
+## Added 2026-12-08 for OUT-276
+
+- `listAuditLogs.json` (`GET /audit-logs`): written by hand from the `AuditLog` schema, not captured. Four events with codes 1, 9 and 125 (named in the spec's `x-enumDescriptions`) and 999, a code the spec does not list, so a test can check that an unknown code is not named. Ids are made up and addresses are from the documentation range 192.0.2.0/24.

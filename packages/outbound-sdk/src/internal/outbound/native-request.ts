@@ -6,6 +6,7 @@ import type { CallState } from "../engine/request.ts";
 import { OutboundError } from "../errors.ts";
 import { isJsonObject } from "../json.ts";
 import type { Json, JsonObject } from "../json.ts";
+import { applyNames } from "../native-names.ts";
 import type { NativeParam, NativeRead } from "../native.ts";
 import { buildUrl } from "../url.ts";
 import type { QueryValue } from "../url.ts";
@@ -38,6 +39,8 @@ export interface Built {
   /** Query keys sent once per value, after the single-valued ones. */
   readonly lists: Record<string, readonly string[]>;
   readonly body: JsonObject | undefined;
+  /** The `note` of each parameter that was passed. */
+  readonly notes: readonly string[];
 }
 
 const scalar = (value: Json): QueryValue =>
@@ -95,6 +98,7 @@ export const build = (
     path: read.path,
     query: {},
     lists: {},
+    notes: [],
   };
 
   for (const [param, spec] of declared) {
@@ -122,6 +126,10 @@ export const build = (
     }
 
     built = place(built, param, spec, value);
+
+    if (spec.note !== undefined) {
+      built = { ...built, notes: [...built.notes, spec.note] };
+    }
   }
 
   return built;
@@ -155,7 +163,7 @@ const guard = (
   }
 };
 
-/** Sends one checked read and returns the vendor's body. */
+/** Sends one checked read and returns the vendor's body, with names added when the entry has them. */
 export const sendNative = async (
   core: Core,
   { read }: Named,
@@ -185,5 +193,7 @@ export const sendNative = async (
 
   const response = await core.engine.contextFor(adapter, state).request(spec);
 
-  return response.body;
+  return read.names === undefined
+    ? response.body
+    : applyNames(response.body, read.names);
 };
