@@ -7,6 +7,11 @@ const workflow = readFileSync(
   "utf-8"
 );
 
+const ciWorkflow = readFileSync(
+  new URL("../.github/workflows/ci.yml", import.meta.url),
+  "utf-8"
+);
+
 const vendorDispatchViolations = (text) => {
   const failures = [];
 
@@ -64,5 +69,14 @@ test("the guardrail rejects a missing dispatch, missing vendor choice, or Claude
     vendorDispatchViolations(claudeOnly).includes(
       "Claude-only action or credential remains"
     )
+  );
+});
+
+test("trusted CI runs the drift scope check on Pullfrog-authored PRs", () => {
+  assert.match(ciWorkflow, /startsWith\(github\.head_ref, 'pullfrog\/'\)/u);
+  assert.match(ciWorkflow, /scope_args=\(--infer-vendor\)/u);
+  assert.match(
+    ciWorkflow,
+    /node scripts\/check-drift-scope\.mjs "\$\{scope_args\[@\]\}"/u
   );
 });

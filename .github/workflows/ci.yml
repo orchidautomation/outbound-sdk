@@ -111,9 +111,10 @@ jobs:
       - run: npm run build
       - run: npm run validate
 
-  # A pull request from the vendor-drift agent may only touch its vendor's files.
+  # Vendor-drift and Pullfrog-authored drift PRs may only touch one vendor's files.
   drift-scope:
-    if: github.event_name == 'pull_request' && github.event.action != 'labeled' && startsWith(github.head_ref, 'drift/')
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'labeled' && (startsWith(github.head_ref, 'drift/') || startsWith(github.head_ref, 'pullfrog/'))
     runs-on: ${{ vars.VERIFY_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -130,12 +131,17 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          vendor=$(printf '%s' "$HEAD_REF" | sed -E 's#^drift/([a-z0-9]+).*#\1#')
+          if [[ "$HEAD_REF" == drift/* ]]; then
+            vendor=$(printf '%s' "$HEAD_REF" | sed -E 's#^drift/([a-z0-9]+).*#\1#')
+            scope_args=("$vendor")
+          else
+            scope_args=(--infer-vendor)
+          fi
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files" --jq '.[].filename' \
-            | node scripts/check-drift-scope.mjs "$vendor"
+            | node scripts/check-drift-scope.mjs "${scope_args[@]}"
 
   # The one required check. It passes only when every check above passed (the
-  # drift scope check counts only on drift/ branches, where it runs). Drafts
+  # drift scope check counts only on drift/ and pullfrog/ branches, where it runs). Drafts
   # report nothing, so the required check only ever comes from a ready pull
   # request or a push to main.
   validate:

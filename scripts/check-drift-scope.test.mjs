@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   outOfScope,
+  inferVendor,
   parseFileList,
   parseNumstatPaths,
 } from "./check-drift-scope.mjs";
@@ -106,4 +107,27 @@ test("rejects a vendor name that could escape its folder", () => {
     '"../internal" is not a vendor name',
   ]);
   assert.deepEqual(outOfScope("", []), ['"" is not a vendor name']);
+});
+
+test("infers exactly one vendor from adapter paths for trusted Pullfrog PR checks", () => {
+  assert.equal(
+    inferVendor([
+      "packages/outbound-sdk/src/instantly/map.ts",
+      "packages/outbound-sdk/test/instantly/map.test.ts",
+      ".changeset/vendor-drift.md",
+    ]),
+    "instantly"
+  );
+  assert.equal(
+    inferVendor([
+      "packages/outbound-sdk/src/instantly/map.ts",
+      "packages/outbound-sdk/src/smartlead/map.ts",
+    ]),
+    undefined
+  );
+  assert.equal(inferVendor([".changeset/vendor-drift.md"]), undefined);
+  assert.equal(
+    inferVendor(["packages/outbound-sdk/src/future-provider/map.ts"]),
+    undefined
+  );
 });

@@ -11,6 +11,13 @@ import path from "node:path";
 
 const adapterFiles = /^(?:map(?:-[\w-]+)?|capabilities|webhooks)\.ts$/u;
 
+const driftVendors = new Set([
+  "emailbison",
+  "heyreach",
+  "instantly",
+  "smartlead",
+]);
+
 export const allowedForVendor = (vendor, file) => {
   const source = `packages/outbound-sdk/src/${vendor}/`;
 
@@ -76,6 +83,25 @@ export const parseNumstatPaths = (input) => {
   return files;
 };
 
+export const inferVendor = (files) => {
+  const vendors = new Set(
+    files.flatMap((file) => {
+      const match =
+        /^packages\/outbound-sdk\/src\/(?<vendor>[a-z][a-z0-9-]*)\//u.exec(
+          file
+        );
+
+      return match?.groups?.vendor ? [match.groups.vendor] : [];
+    })
+  );
+
+  const [vendor] = vendors;
+
+  return vendors.size === 1 && driftVendors.has(vendor ?? "")
+    ? vendor
+    : undefined;
+};
+
 if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
   const [vendor = "", ...options] = process.argv.slice(2);
   const chunks = [];
@@ -90,16 +116,29 @@ if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
     ? parseNumstatPaths(input)
     : parseFileList(input);
 
-  const problems = outOfScope(vendor, files, {
-    allowChangeset: !options.includes("--agent-patch"),
-  });
+  const scopeVendor =
+    vendor === "--infer-vendor" || options.includes("--infer-vendor")
+      ? inferVendor(files)
+      : vendor;
 
-  for (const file of problems) {
-    console.error(`FAIL ${file}: outside the ${vendor} drift scope`);
+  if (scopeVendor === undefined) {
+    console.error("FAIL cannot infer exactly one vendor from changed paths");
+    process.exitCode = 1;
+  } else {
+    const problems = outOfScope(scopeVendor, files, {
+      allowChangeset: !options.includes("--agent-patch"),
+    });
+
+    for (const file of problems) {
+      console.error(`FAIL ${file}: outside the ${scopeVendor} drift scope`);
+    }
+
+    console.log(
+      `Drift scope: ${problems.length} file(s) out of scope of ${files.length} changed`
+    );
+
+    if (problems.length > 0) {
+      process.exitCode = 1;
+    }
   }
-
-  console.log(
-    `Drift scope: ${problems.length} file(s) out of scope of ${files.length} changed`
-  );
-  process.exitCode = problems.length > 0 ? 1 : 0;
 }
