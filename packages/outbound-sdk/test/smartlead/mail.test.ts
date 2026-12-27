@@ -323,7 +323,11 @@ test("smartlead: reply filters are sent to the inbox as documented", async () =>
   ).replyTimeBetween;
 
   assert.equal(from, "2025-01-01T00:00:00.000Z");
-  assert.ok(Date.parse(to ?? "") > Date.now(), "an open end is after now");
+  assert.equal(
+    to,
+    "2026-01-02T00:00:00.000Z",
+    "an open end is after the runtime clock's today"
+  );
 
   const until = harness(suite);
   await until.settle(until.outbound.replies.list({ until: "2025-01-31" }));

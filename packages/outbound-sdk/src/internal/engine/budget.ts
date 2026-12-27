@@ -8,7 +8,7 @@ import type { OutboundHooks } from "../hooks.ts";
 import { DEFAULT_CONCURRENCY, scaleWindow } from "../limits.ts";
 import type { LimitDeclaration, RateWindow } from "../limits.ts";
 import type { RateLimitStore } from "./rate-store.ts";
-import { abortedError, sleep } from "./runtime.ts";
+import { abortedError, sleep, throwIfAborted } from "./runtime.ts";
 import type { Runtime } from "./runtime.ts";
 
 export const DEFAULT_LANE = "default";
@@ -50,7 +50,7 @@ export class Budget {
   #inFlight = 0;
   /** Drops to slow down after a 429, then recovers toward 1. */
   #factor = 1;
-  /** Whether the store's saved factor was read, once per budget. */
+  /** The first read of the store's saved factor, or a retry after it failed. */
   #factorRead: Promise<void> | undefined;
 
   constructor(options: BudgetOptions) {
@@ -91,6 +91,28 @@ export class Budget {
     ) {
       this.#factor = saved;
     }
+  }
+
+  /** Reads the saved factor once; a failed read is retried by the next call. */
+  async #ensureFactorRead(): Promise<void> {
+    if (this.#factorRead === undefined) {
+      const read = this.#readFactor();
+      this.#factorRead = read;
+
+      try {
+        await read;
+      } catch (error) {
+        if (this.#factorRead === read) {
+          this.#factorRead = undefined;
+        }
+
+        throw error;
+      }
+
+      return;
+    }
+
+    await this.#factorRead;
   }
 
   /** Moves the factor, and saves it where the store shares it. */
@@ -184,21 +206,22 @@ export class Budget {
     const { provider } = this.#options;
     const { deadlineAt, hooks, lane, runtime, signal } = options;
 
-    if (signal?.aborted) {
-      throw abortedError(provider);
-    }
+    throwIfAborted(provider, signal);
 
     await this.#enter(options);
     let waited = 0;
 
     try {
-      this.#factorRead ??= this.#readFactor();
-      await this.#factorRead;
+      throwIfAborted(provider, signal);
+      await this.#ensureFactorRead();
 
       for (;;) {
+        throwIfAborted(provider, signal);
         const now = runtime.now();
         // oxlint-disable-next-line no-await-in-loop -- each wait depends on the previous one.
         const waitMs = await this.#reserve(lane, now);
+
+        throwIfAborted(provider, signal);
 
         if (waitMs === 0) {
           return waited;

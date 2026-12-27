@@ -246,7 +246,7 @@ const toViolation = (
 /**
  * What the redact plugin leaves unmatched. A masked or hashed address matches
  * the same entry, but its domain is gone. A masked profile matches by its
- * keyed token; a hashed one is the whole URL's, with no slug left to match.
+ * keyed token; a hashed one is a token, with no URL or slug left to match.
  */
 const maskNote = (outbound: InsightContext["outbound"]): string | null => {
   const fields = maskingOf(outbound)?.fields ?? [];

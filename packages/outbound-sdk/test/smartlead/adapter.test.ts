@@ -266,6 +266,10 @@ test("smartlead: a mailbox's status comes from its two connection checks", async
     [{ is_imap_success: true, is_smtp_success: false }, "disconnected"],
     [{ is_imap_success: false, is_smtp_success: true }, "disconnected"],
     [{ is_imap_success: null, is_smtp_success: null }, "unknown"],
+    [
+      { is_imap_success: true, is_smtp_success: true, is_suspended: true },
+      "paused",
+    ],
   ] as const;
 
   for (const [checks, status] of expected) {

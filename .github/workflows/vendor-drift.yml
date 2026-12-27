@@ -1,12 +1,11 @@
 name: Vendor drift
 
-# Reads each vendor's current API documentation every night and opens one
-# pull request per vendor when an adapter no longer matches it. The model job
-# has read-only repository access; a model-free job publishes scoped patches.
+# Checks each vendor's current API documentation every night through the
+# repository's provider-neutral Pullfrog workflow, then publishes validated
+# patches from a separate model-free job.
 #
-# It is OFF until the repository variable VENDOR_DRIFT_ENABLED is "true",
-# because it spends Anthropic API credit. A manual run (workflow_dispatch)
-# works without the variable.
+# It is OFF until the repository variable VENDOR_DRIFT_ENABLED is "true".
+# A manual run (workflow_dispatch) works without the variable.
 on:
   schedule:
     - cron: "30 6 * * *"
@@ -31,18 +30,11 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - vendor: instantly
-            webfetch_tools: "WebFetch(domain:api.instantly.ai),WebFetch(domain:developer.instantly.ai),WebFetch(domain:help.instantly.ai)"
-          - vendor: smartlead
-            webfetch_tools: "WebFetch(domain:api.smartlead.ai),WebFetch(domain:server.smartlead.ai),WebFetch(domain:smartlead.ai)"
-          - vendor: heyreach
-            webfetch_tools: "WebFetch(domain:api.heyreach.io),WebFetch(domain:docs.heyreach.io),WebFetch(domain:help.heyreach.io),WebFetch(domain:mcp.heyreach.io)"
-          - vendor: emailbison
-            webfetch_tools: "WebFetch(domain:dedi.emailbison.com),WebFetch(domain:docs.emailbison.com),WebFetch(domain:emailbison.com)"
+        vendor: [instantly, smartlead, heyreach, emailbison]
     steps:
       - name: Skip vendors that were not asked for
         id: scope
@@ -55,63 +47,58 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: steps.scope.outputs.run == 'true'
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-        if: steps.scope.outputs.run == 'true'
-      - uses: anthropics/claude-code-action@f3b070c88125d33dbae5653df5f143101d4ea9dc # v1
+      - name: Run vendor check with Pullfrog
         id: agent
         if: steps.scope.outputs.run == 'true'
+        uses: pullfrog/pullfrog@v0
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_args: |
-            --permission-mode dontAsk
-            --allowedTools "Read,Glob,Grep,${{ matrix.webfetch_tools }},Edit(packages/outbound-sdk/src/${{ matrix.vendor }}/map*.ts),Edit(packages/outbound-sdk/src/${{ matrix.vendor }}/capabilities.ts),Edit(packages/outbound-sdk/src/${{ matrix.vendor }}/webhooks.ts),Edit(packages/outbound-sdk/test/${{ matrix.vendor }}/**),Edit(fixtures/${{ matrix.vendor }}/**),Edit(docs/research/${{ matrix.vendor }}.md)"
-            --disallowedTools "mcp__*,Bash,Write,NotebookEdit,NotebookEditCell,MultiEdit,Agent,WebSearch"
+          push: disabled
+          shell: restricted
           prompt: |
-            You maintain the ${{ matrix.vendor }} adapter of outbound-sdk. Read AGENTS.md and
-            docs/new-adapter.md first.
+            Read AGENTS.md, docs/new-adapter.md, and docs/research/${{ matrix.vendor }}.md.
+            Re-fetch the documented vendor sources and changelog. Compare endpoints,
+            parameters, response fields, enums, rate limits, webhook events, and signatures
+            with packages/outbound-sdk/src/${{ matrix.vendor }}/. Do not inspect GitHub
+            issues or comments.
 
-            1. Read docs/research/${{ matrix.vendor }}.md. Fetch every URL in its Sources section
-               again, plus the vendor's changelog, preferring machine-readable copies. WebFetch is
-               restricted to this vendor's documented source hosts.
-            2. Compare today's vendor documentation with the adapter in
-               packages/outbound-sdk/src/${{ matrix.vendor }}/: endpoints, parameters, response
-               fields, enum values, rate limits, webhook events and signatures. Do not inspect
-               GitHub issues or comments.
-            3. If nothing relevant changed, stop without changing anything.
-            4. Otherwise edit ONLY existing files in these paths:
-               packages/outbound-sdk/src/${{ matrix.vendor }}/map*.ts, capabilities.ts and webhooks.ts;
-               packages/outbound-sdk/test/${{ matrix.vendor }}/; fixtures/${{ matrix.vendor }}/;
-               docs/research/${{ matrix.vendor }}.md. Do not edit another vendor, client.ts,
-               adapter.ts, scripts, workflows or package.json. If a required change needs a new
-               file or another path, stop without producing a patch. The publisher adds the
-               changeset after the patch passes the scope check.
-            5. Do not run shell commands or tests. A separate step will run `npm run check` after
-               this action exits, without the model credential.
-            6. Do not commit, push or create a pull request. The model-free publisher handles the
-               patch artifact after validating its scope.
-      - name: Verify the edited tree without model credentials
-        id: verify
-        if: steps.agent.outcome == 'success'
-        run: env -u HEYREACH_API_KEY -u INSTANTLY_API_KEY -u SMARTLEAD_API_KEY -u EMAILBISON_API_KEY npm run check
+            If there is no relevant drift, make no changes and report that no drift was found.
+            If drift is found, state the specific documentation differences and edit only
+            existing vendor files: map*.ts, capabilities.ts, webhooks.ts, tests, fixtures,
+            and docs/research/${{ matrix.vendor }}.md. Do not create a changeset or edit
+            client.ts, adapter.ts, scripts, workflows, or package.json. Do not push, create
+            branches, or open pull requests. The following model-free publisher handles the
+            patch after validating its paths.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          KIMI_API_KEY: ${{ secrets.KIMI_API_KEY }}
+          META_MODEL_API_KEY: ${{ secrets.META_MODEL_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
       - name: Capture patch artifact
-        if: steps.verify.outcome == 'success'
+        if: steps.scope.outputs.run == 'true' && steps.agent.outcome == 'success'
         env:
           PATCH_FILE: ${{ runner.temp }}/vendor-drift.patch
+          VENDOR: ${{ matrix.vendor }}
         run: |
           git add --all
           git diff --cached --binary > "$PATCH_FILE"
-      - name: Create no-op result for skipped vendor
+          if [ ! -s "$PATCH_FILE" ]; then echo "No relevant drift found for ${VENDOR}."; fi
+      - name: Create no-op artifact for skipped vendor
         if: steps.scope.outputs.run != 'true'
         env:
           PATCH_FILE: ${{ runner.temp }}/vendor-drift.patch
-        run: printf '' > "$PATCH_FILE"
+        run: |
+          : > "$PATCH_FILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && (steps.scope.outputs.run != 'true' || steps.verify.outcome == 'success')
+        if: always() && (steps.scope.outputs.run != 'true' || steps.agent.outcome == 'success')
         with:
           name: vendor-drift-${{ matrix.vendor }}
           path: ${{ runner.temp }}/vendor-drift.patch
@@ -124,6 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: write
       pull-requests: write
     strategy:
@@ -140,7 +128,7 @@ jobs:
         with:
           name: vendor-drift-${{ matrix.vendor }}
           path: ${{ runner.temp }}/vendor-drift
-      - name: Validate the patch against trusted scope rules
+      - name: Validate and apply the untrusted patch
         id: patch
         env:
           PATCH_FILE: ${{ runner.temp }}/vendor-drift/vendor-drift.patch
@@ -171,13 +159,13 @@ jobs:
             echo "A changeset already exists for this vendor and date; refusing to overwrite it."
             exit 1
           fi
-          cat > "$CHANGESET" <<EOF
+          cat > "$CHANGESET" <<EOF_CHANGESET
           ---
           "outbound-sdk": patch
           ---
 
           Refresh the ${VENDOR} adapter from vendor documentation.
-          EOF
+          EOF_CHANGESET
           git add --intent-to-add --all
           git diff --name-only -z | node "$RUNNER_TEMP/check-drift-scope.mjs" "$VENDOR"
           git diff --check

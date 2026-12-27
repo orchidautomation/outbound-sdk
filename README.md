@@ -46,7 +46,7 @@ The documentation is at [outbound-sdk.dev](https://outbound-sdk.dev). It is buil
 
 ```sh
 npm ci
-npm run check        # lint, types, architecture, repo shape, fixtures, tests, coverage, build, size
+npm run check        # lint, types, architecture, repo shape, fixtures, tests, coverage, build, dist smoke test
 npm run check:fast   # the static checks only
 
 npm --prefix site ci && npm run site:dev   # the documentation site, locally

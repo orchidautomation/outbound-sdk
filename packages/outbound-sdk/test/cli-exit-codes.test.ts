@@ -118,6 +118,7 @@ test("incomplete insights exit 3 and fail-on-findings exits 4 only for findings"
   assert.equal(noBounce.code, 0);
 
   const droppedOutput: string[] = [];
+  const now = Date.now();
 
   const dropped = await run(
     [
@@ -140,14 +141,14 @@ test("incomplete insights exit 3 and fail-on-findings exits 4 only for findings"
               direction: "in",
               id: "m1",
               leadId: "l1",
-              sentAt: "2026-12-01T00:00:00.000Z",
+              sentAt: new Date(now - 24 * 60 * 60 * 1000).toISOString(),
               threadId: "t1",
             },
           ],
         },
         workspaceId: "acme",
       }),
-      runtime: { now: () => Date.parse("2026-12-02T00:00:00.000Z") },
+      runtime: { now: () => now },
       stderr: () => {},
       stdout: (text) => droppedOutput.push(text),
     }

@@ -89,6 +89,11 @@ interface RecentSends {
   readonly lastSentOn: string | null;
 }
 
+interface RecentSendsRead extends Read<RecentSends> {
+  /** Why `lastSentOn` is null when `reason` is about another field. */
+  readonly lastSentReason?: string | undefined;
+}
+
 const activeCampaigns = async (
   outbound: OutboundApi,
   sender: Sender
@@ -130,46 +135,69 @@ const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
 
 /** Messages and, on LinkedIn, connection requests sent: what a sender does. */
 const sentOn = (row: MetricRow): number | null =>
-  row.sent === null && row.connectionsSent === null
-    ? null
-    : (row.sent ?? 0) + (row.connectionsSent ?? 0);
+  row.sent === null ? null : row.sent + (row.connectionsSent ?? 0);
 
 /** What a sender sent from `from` to `to`, from its daily rows. */
 const sendsIn = (
   rows: readonly MetricRow[],
   from: string,
   to: string
-): Omit<Read<RecentSends>, "requests"> => {
-  const days = rows.flatMap((row) => {
-    const sent = sentOn(row);
-
-    return row.date === null ||
-      row.date < from ||
-      row.date > to ||
-      sent === null
+): Omit<RecentSendsRead, "requests"> => {
+  const days = rows.flatMap((row) =>
+    row.date === null || row.date < from || row.date > to
       ? []
-      : [{ date: row.date, sent }];
-  });
+      : [{ date: row.date, sent: sentOn(row) }]
+  );
 
-  const total =
-    days.length === 0 ? null : days.reduce((sum, day) => sum + day.sent, 0);
+  const known = days.flatMap((day) =>
+    day.sent === null ? [] : [{ date: day.date, sent: day.sent }]
+  );
 
-  const lastSent = days
+  const unknown = days.filter((day) => day.sent === null);
+
+  const lastKnown = known
     .flatMap((day) => (day.sent > 0 ? [day.date] : []))
     .toSorted()
     .at(-1);
 
-  let reason: string | undefined;
-
-  if (total === null) {
-    reason = `Unknown: the vendor returned no daily sends for this sender from ${from} to ${to}, so it sent nothing then or does not report it.`;
-  } else if (lastSent === undefined) {
-    reason = `Nothing sent from ${from} to ${to}; an earlier send is not read.`;
+  if (days.length === 0 || known.length === 0) {
+    return {
+      reason: `Unknown: the vendor returned no daily sends for this sender from ${from} to ${to}, so it sent nothing then or does not report it.`,
+      value: { from, lastSentOn: null, sent: null, to },
+    };
   }
 
+  if (unknown.length === 0) {
+    const total = known.reduce((sum, day) => sum + day.sent, 0);
+
+    const reason =
+      lastKnown === undefined
+        ? `Nothing sent from ${from} to ${to}; an earlier send is not read.`
+        : undefined;
+
+    return {
+      reason,
+      value: { from, lastSentOn: lastKnown ?? null, sent: total, to },
+    };
+  }
+
+  const missing = `the vendor did not report a sent count for ${plural(unknown.length, "day")} from ${from} to ${to}`;
+
+  const unknownCouldBeLast =
+    lastKnown === undefined ||
+    unknown.some((day) => lastKnown !== undefined && day.date > lastKnown);
+
   return {
-    reason,
-    value: { from, lastSentOn: lastSent ?? null, sent: total, to },
+    lastSentReason: unknownCouldBeLast
+      ? `Unknown: ${missing}, so when it last sent is unknown.`
+      : undefined,
+    reason: `Unknown: ${missing}, so the total is unknown.`,
+    value: {
+      from,
+      lastSentOn: unknownCouldBeLast ? null : (lastKnown ?? null),
+      sent: null,
+      to,
+    },
   };
 };
 
@@ -202,7 +230,7 @@ const recentSends = async (
   outbound: OutboundApi,
   sender: Sender,
   now: number
-): Promise<Read<RecentSends>> => {
+): Promise<RecentSendsRead> => {
   if (!hasDailySends(outbound)) {
     return NO_DAILY_STATS;
   }
@@ -225,7 +253,7 @@ const recentSends = async (
 
 interface BatchedSends {
   /** By sender ref. */
-  readonly bySender: ReadonlyMap<string, Read<RecentSends>>;
+  readonly bySender: ReadonlyMap<string, RecentSendsRead>;
   readonly requests: number;
 }
 
@@ -288,7 +316,7 @@ const impactOf = async (
   outbound: OutboundApi,
   sender: Sender,
   now: number,
-  batched: Read<RecentSends> | undefined
+  batched: RecentSendsRead | undefined
 ): Promise<Impact> => {
   const [campaigns, sends] = await Promise.all([
     activeCampaigns(outbound, sender),
@@ -306,6 +334,9 @@ const impactOf = async (
       ? []
       : [["activeCampaigns", campaigns.reason]]),
     ...(sends.reason === undefined ? [] : [[sendsKey, sends.reason]]),
+    ...(sends.lastSentReason === undefined
+      ? []
+      : [["lastSentOn", sends.lastSentReason]]),
   ]);
 
   return {

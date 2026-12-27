@@ -17,6 +17,8 @@ import {
 import { applyTracking, ownTracking } from "../internal/tracking.ts";
 import type { SmartleadClient } from "./client.ts";
 import {
+  dayDate,
+  dayMetrics,
   dayRow,
   lifetimeRow,
   mailboxRow,
@@ -53,8 +55,12 @@ interface DayRange {
   readonly to: string;
 }
 
-const resolveRange = (query: StatsQuery, recent: boolean): DayRange => {
-  const to = query.to ?? dayOf(Date.now());
+const resolveRange = (
+  query: StatsQuery,
+  recent: boolean,
+  now: number
+): DayRange => {
+  const to = query.to ?? dayOf(now);
 
   const fallback = recent
     ? dayOf(timeOf(to) - MAX_WINDOW_DAYS * DAY_MS)
@@ -62,6 +68,8 @@ const resolveRange = (query: StatsQuery, recent: boolean): DayRange => {
 
   return { from: query.from ?? fallback, to };
 };
+
+const nowOf = (ctx: AdapterContext): number => ctx.now?.() ?? Date.now();
 
 const invalid = (client: SmartleadClient, message: string): OutboundError =>
   new OutboundError("Invalid", message, {
@@ -90,7 +98,7 @@ const campaignTotal = async (
     ];
   }
 
-  const range = resolveRange(query, true);
+  const range = resolveRange(query, true, nowOf(ctx));
 
   if (timeOf(range.to) - timeOf(range.from) > MAX_WINDOW_DAYS * DAY_MS) {
     throw invalid(
@@ -121,7 +129,7 @@ const dailyRows = async (
   scope: RowScope,
   query: StatsQuery
 ): Promise<MetricRow[]> => {
-  const range = resolveRange(query, true);
+  const range = resolveRange(query, true, nowOf(ctx));
 
   const request = {
     query: {
@@ -141,14 +149,16 @@ const dailyRows = async (
 
   const positiveByDay = new Map(
     objects(field(unwrap(positive), "day_wise_stats")).map((day) => [
-      text(day.date),
-      day.positive_replied,
+      dayDate(day, range),
+      dayMetrics(day).positive_replied,
     ])
   );
 
-  return objects(field(unwrap(body), "day_wise_stats")).map((day) =>
-    dayRow(scope, day, positiveByDay.get(text(day.date)))
-  );
+  return objects(field(unwrap(body), "day_wise_stats")).map((day) => {
+    const date = dayDate(day, range);
+
+    return dayRow(scope, day, date, positiveByDay.get(date));
+  });
 };
 
 const workspaceTotal = async (
@@ -157,10 +167,15 @@ const workspaceTotal = async (
   scope: RowScope,
   query: StatsQuery
 ): Promise<MetricRow[]> => {
-  const range = resolveRange(query, false);
+  const range = resolveRange(query, false, nowOf(ctx));
 
   const body = await client.get(ctx, "/analytics/overall-stats-v2", {
-    query: { end_date: range.to, start_date: range.from, timezone: TIMEZONE },
+    query: {
+      end_date: range.to,
+      full_data: true,
+      start_date: range.from,
+      timezone: TIMEZONE,
+    },
   });
 
   const stats = field(objectOf(client, body, "overall stats"), "overall_stats");
@@ -175,7 +190,7 @@ const everyCampaign = async (
   ctx: AdapterContext,
   query: StatsQuery
 ): Promise<MetricRow[]> => {
-  const range = resolveRange(query, false);
+  const range = resolveRange(query, false, nowOf(ctx));
 
   const body = await client.get(ctx, "/analytics/campaign/overall-stats", {
     query: {
@@ -222,7 +237,7 @@ const stepTotals = async (
   scope: RowScope,
   query: StatsQuery
 ): Promise<MetricRow[]> => {
-  const range = resolveRange(query, false);
+  const range = resolveRange(query, false, nowOf(ctx));
 
   const body = await client.get(
     ctx,
@@ -259,7 +274,7 @@ const senderTotal = async (
   );
 
   const address = emailAddress(account.from_email);
-  const range = resolveRange(query, false);
+  const range = resolveRange(query, false, nowOf(ctx));
 
   const body = await client.get(
     ctx,
@@ -274,7 +289,8 @@ const senderTotal = async (
       scope,
       objects(field(unwrap(body), "email_health_metrics")).find(
         (metrics) =>
-          address !== null && emailAddress(metrics.email_account) === address
+          address !== null &&
+          emailAddress(metrics.from_email ?? metrics.email_account) === address
       )
     ),
   ];
@@ -348,7 +364,7 @@ const judged = async (
     );
   }
 
-  const range = resolveRange(query, query.by === "day");
+  const range = resolveRange(query, query.by === "day", nowOf(ctx));
 
   return applyTracking(rows, await workspaceTracking(client, ctx, range));
 };

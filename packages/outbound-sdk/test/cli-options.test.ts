@@ -295,6 +295,8 @@ test("every date option takes a day or an ISO date and time, and refuses anythin
     ["campaign", "--from", "yesterday"],
     ["replies", "--since", "11/10/2026"],
     ["leads", "--since", "2026-10-01T09:30"],
+    ["stats", "--from", "2026-02-30T00:00:00Z"],
+    ["leads", "--since", "2026-02-30T00:00:00Z"],
   ] as const) {
     const args =
       command === "campaign"

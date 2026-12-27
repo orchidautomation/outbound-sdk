@@ -3,17 +3,21 @@
   "data": {
     "email_health_metrics": [
       {
-        "email_account": "person2@example.com",
+        "from_email": "person2@example.com",
         "sent": 320,
         "opened": 140,
+        "clicked": 9,
         "replied": 12,
+        "unsubscribed": 1,
         "bounced": 3
       },
       {
-        "email_account": "Person1@example.com",
+        "from_email": "Person1@example.com",
         "sent": 500,
         "opened": 250,
+        "clicked": 12,
         "replied": 30,
+        "unsubscribed": 2,
         "bounced": 5
       }
     ]

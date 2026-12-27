@@ -509,7 +509,15 @@ test("emailbison: lists, block list entries, tags and webhooks map the documente
     ]
   );
   assert.equal(hooks[0]?.url, "https://hooks.example.com/webhooks");
-  assert.equal(hooks[0]?.active, null);
+  assert.deepEqual(
+    hooks.map((hook) => [hook.sourceId, hook.active]),
+    [
+      ["1", true],
+      ["2", false],
+      ["3", true],
+    ],
+    "enabled maps to active"
+  );
 });
 
 test("emailbison: workspaces never keep the webhook signing secret", async () => {

@@ -15,6 +15,7 @@ import type { IdentifierType } from "../internal/identifiers.ts";
 import type { Json } from "../internal/json.ts";
 import { plural } from "../internal/numbers.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
+import { outboundNow } from "../internal/outbound/outbound.ts";
 import {
   countReplies,
   linkPeople,
@@ -205,7 +206,7 @@ export const campaignTrend: ToolDefinition<z.infer<typeof trendInput>> = {
   name: "campaign_trend",
   needs: ["stats.campaign", "stats.byDay"],
   run: async (outbound, input) => {
-    const now = Date.now();
+    const now = outboundNow(outbound);
 
     // The client's own zone is read from the campaign's record, as an insight's is.
     const zones = toolZones(outbound, input, now, () =>

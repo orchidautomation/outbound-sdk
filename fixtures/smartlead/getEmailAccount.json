@@ -16,6 +16,7 @@
   "type": "GMAIL",
   "daily_sent_count": 25,
   "client_id": null,
+  "is_suspended": false,
   "warmup_details": {
     "id": 789,
     "status": "ACTIVE",

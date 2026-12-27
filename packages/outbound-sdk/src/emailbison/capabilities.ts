@@ -181,8 +181,7 @@ export const fields: FieldDeclaration = {
     issues: false,
   },
   tag: { description: false },
-  // A webhook is workspace-wide and has no on or off state.
-  webhook: { active: false, campaignRefs: false },
+  webhook: { campaignRefs: false },
 };
 
 export const limits: LimitDeclaration = {
@@ -239,7 +238,8 @@ export const caveats: readonly string[] = [
   "Sequence variants are steps with variant true, placed under variant_from_step_id or, when that is null, the step with the same order.",
   "Settings: dailyLimit is max_emails_per_day, dailyNewLeads max_new_leads_per_day, one sending window from the campaign schedule. Stop rules, dates and send gaps are not reported.",
   "Sender health: connected from the sender status, warmup from GET /api/warmup/sender-emails/{id} over the last 7 days. No DNS records or block list state are reported.",
-  "Webhooks: only EMAIL_SENT, MANUAL_EMAIL_SENT and TAG_ATTACHED have documented payloads. The others are read with the same data keys. Payloads carry no event id, so the id is derived from the event type and the ids in data.",
+  "Webhooks: only EMAIL_SENT, MANUAL_EMAIL_SENT and TAG_ATTACHED have documented payloads. The others are read with the same data keys. Payloads carry no event id, so the id is derived from the event type and the ids in data. A webhook's enabled flag maps to active.",
+  "Campaign stats include automatic replies when the campaign's include_auto_replies_in_stats setting is on; the summary reports no automatic-reply split, so replied can include them. This is not normalised.",
   "Webhook signatures are not verified: the signing scheme behind webhooks_secret_key is undocumented. Put a secret in the webhook URL.",
   "Block list entries come from two lists: emails first, then domains.",
   "A lead list's size is leads_succeeded.",

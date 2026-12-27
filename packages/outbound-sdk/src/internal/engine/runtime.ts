@@ -31,6 +31,15 @@ export const abortedError = (provider: string): OutboundError =>
     provider,
   });
 
+export const throwIfAborted = (
+  provider: string,
+  signal?: AbortSignal
+): void => {
+  if (signal?.aborted) {
+    throw abortedError(provider);
+  }
+};
+
 /** Waits `ms`, or rejects as soon as `signal` aborts. */
 export const sleep = (
   runtime: Runtime,
