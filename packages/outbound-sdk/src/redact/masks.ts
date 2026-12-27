@@ -60,6 +60,23 @@ export interface Masks {
   ) => string | null;
 }
 
+/** The value an identifier is tokenized from: lowercased address or profile slug. */
+export const normalizedIdentifier = (kind: Identifier, value: string): string =>
+  kind === "email" ? value.toLowerCase() : (profileSlug(value) ?? value);
+
+const EMAIL_LIKE = /^[^\s@:]+@[^\s@:]+(?:\.[^\s@:]+)+$/u;
+
+/** Normalizes an address or profile URL given to `redacted.hash`, leaving other text as it is. */
+export const hashableValue = (value: string): string => {
+  const slug = profileSlug(value);
+
+  if (slug !== null) {
+    return slug;
+  }
+
+  return EMAIL_LIKE.test(value) ? value.toLowerCase() : value;
+};
+
 export const maskIdentifier = (
   masks: Masks,
   field: Identifier,
@@ -75,38 +92,30 @@ export const masksFor = (
   const has = (field: RedactField): boolean => fields.has(field);
   const known = knownTokens();
 
+  const tokenWith =
+    (make: (value: string) => string) =>
+    (kind: Identifier, value: string, original = value): string =>
+      known.remember(make(normalizedIdentifier(kind, value)), kind, original);
+
+  // Normalized as in an id, so the field and the ref get the same token.
   if (strategy === "hash") {
+    const token = tokenWith((value) => replace(value) ?? MASK);
+
     return {
       has,
       identifier: (field, value) =>
-        value === null
-          ? null
-          : known.remember(replace(value) ?? MASK, field, value),
+        value === null ? null : token(field, value),
       known,
       replace,
-      token: (kind, value, original = value) =>
-        known.remember(replace(value) ?? MASK, kind, original),
+      token,
     };
   }
 
-  const keyed = keyedToken(secret);
+  const token = tokenWith(keyedToken(secret));
 
-  const token = (kind: Identifier, value: string, original = value): string =>
-    known.remember(keyed(value), kind, original);
-
-  // Normalized as in an id, so the field and the ref get the same token.
   return {
     has,
-    identifier: (field, value) =>
-      value === null
-        ? null
-        : token(
-            field,
-            field === "email"
-              ? value.toLowerCase()
-              : (profileSlug(value) ?? value),
-            value
-          ),
+    identifier: (field, value) => (value === null ? null : token(field, value)),
     known,
     replace,
     token,

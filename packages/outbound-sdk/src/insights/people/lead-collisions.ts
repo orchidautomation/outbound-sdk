@@ -300,7 +300,7 @@ export const leadCollisions = defineInsight({
     const masking = maskingOf(context.outbound);
     const keysOf = keysFor(masking);
 
-    // A hashed profile is the whole URL's, so one profile written two ways is two people.
+    // A hashed profile field is a token, so it is not matched as a profile here.
     if (masking?.strategy === "hash" && masking.fields.includes("linkedin")) {
       context.partial(
         "The redact plugin masks LinkedIn profiles, so people were matched by email address only."
