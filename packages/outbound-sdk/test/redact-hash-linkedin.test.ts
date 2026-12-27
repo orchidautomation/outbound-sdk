@@ -4,7 +4,7 @@
 // raw URL.
 
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 
 import { identity } from "../src/identity/index.ts";
 import type { PersonLead } from "../src/identity/index.ts";
@@ -49,19 +49,13 @@ for (const [label, options] of [
   ["unkeyed hash", { strategy: "hash" }],
 ] as const satisfies readonly (readonly [string, RedactOptions])[]) {
   test(`${label}: a LinkedIn field, ref, sourceId and personKey share one token`, async () => {
-    const warn = mock.method(console, "warn", () => {});
+    const { lead } = await leadWith(options, PROFILE);
 
-    try {
-      const { lead } = await leadWith(options, PROFILE);
-
-      assert.match(lead.sourceId, TOKEN);
-      assert.equal(lead.ref, `mailtool:agency:${lead.sourceId}`);
-      assert.equal(lead.sourceId, lead.linkedinUrl);
-      assert.equal(lead.personKey, `linkedin:${lead.linkedinUrl}`);
-      assert.deepEqual(lead.personKeys, [lead.personKey]);
-    } finally {
-      warn.mock.restore();
-    }
+    assert.match(lead.sourceId, TOKEN);
+    assert.equal(lead.ref, `mailtool:agency:${lead.sourceId}`);
+    assert.equal(lead.sourceId, lead.linkedinUrl);
+    assert.equal(lead.personKey, `linkedin:${lead.linkedinUrl}`);
+    assert.deepEqual(lead.personKeys, [lead.personKey]);
   });
 }
 
