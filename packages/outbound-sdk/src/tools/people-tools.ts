@@ -7,6 +7,7 @@ import type { PersonLink } from "../internal/identifiers.ts";
 import type { Json, JsonObject } from "../internal/json.ts";
 import { plural } from "../internal/numbers.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
+import { outboundNow } from "../internal/outbound/outbound.ts";
 import {
   newLeadsPerDay,
   paceWindow,
@@ -76,7 +77,7 @@ export const leadRunway: ToolDefinition<z.infer<typeof runwayInput>> = {
     const unknown = leads.filter((lead) => lead.status === "unknown").length;
     const complete = !walk.truncated;
 
-    const now = Date.now();
+    const now = outboundNow(outbound);
 
     // The client's own zone is read from the campaign's record, as an insight's is.
     const zones = toolZones(outbound, input, now, () =>

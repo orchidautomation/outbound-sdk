@@ -202,7 +202,7 @@ export const readStats = async (
   client: EmailBisonClient,
   ctx: AdapterContext,
   query: StatsQuery,
-  now = Date.now()
+  now = ctx.now?.() ?? Date.now()
 ): Promise<MetricRow[]> => {
   const { provider } = client.identity;
 

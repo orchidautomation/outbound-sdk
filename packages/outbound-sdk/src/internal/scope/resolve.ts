@@ -4,6 +4,7 @@
 import type { Campaign, Evidence } from "../entities.ts";
 import { OutboundError } from "../errors.ts";
 import type { OutboundApi, ResultMeta } from "../outbound/api.ts";
+import { outboundNow } from "../outbound/outbound.ts";
 import { refuseTagless, scopeCampaigns } from "./campaigns.ts";
 import type { ScopeTool } from "./campaigns.ts";
 import { describeScope, parseScope } from "./rule.ts";
@@ -72,7 +73,7 @@ export const findScope = async (
         notes.push(text);
       }
     },
-    now: Date.now(),
+    now: outboundNow(outbound),
     one: (item) => {
       seen(item.meta);
 

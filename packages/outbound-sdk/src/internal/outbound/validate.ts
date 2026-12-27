@@ -30,7 +30,13 @@ const normalizeInstant = (
   const parsed = Date.parse(value);
   const day = DATE.test(value);
 
-  if (day && !isCalendarDay(value)) {
+  const calendar = /^(?<day>\d{4}-\d{2}-\d{2})(?:$|[T ])/u.exec(value)?.groups
+    ?.day;
+
+  if (
+    (day && !isCalendarDay(value)) ||
+    (calendar !== undefined && !isCalendarDay(calendar))
+  ) {
     throw invalid(`${name} must be a real ISO 8601 date, got "${value}"`);
   }
 

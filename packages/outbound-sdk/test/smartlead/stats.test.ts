@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 
-import { harness } from "../helpers/adapter-suite.ts";
+import { harness as baseHarness } from "../helpers/adapter-suite.ts";
 import { API, CAMPAIGN, KEY, SENDER, suite, urlOf } from "./suite.ts";
 
 const counts = (row: Record<string, unknown> | undefined) => ({
@@ -21,9 +21,14 @@ const counts = (row: Record<string, unknown> | undefined) => ({
 
 const query = (url: URL) => Object.fromEntries(url.searchParams);
 
-// "Today" for the tests that leave a date out.
+let frozenNow: number | undefined;
+
+const harness: typeof baseHarness = (adapterSuite, respond) =>
+  baseHarness(adapterSuite, respond, { now: frozenNow });
+
+// "Today" for the tests that leave a date out: the runtime clock.
 const freeze = (now: string): void => {
-  mock.timers.enable({ apis: ["Date"], now: new Date(now) });
+  frozenNow = Date.parse(now);
 };
 
 test("smartlead: a campaign's lifetime totals are strings read as counts", async () => {
@@ -180,7 +185,7 @@ test("smartlead: a campaign's dated totals fill a missing bound and refuse more 
     );
     assert.equal(requests.length, 4, "refused before any request");
   } finally {
-    mock.timers.reset();
+    frozenNow = undefined;
   }
 });
 
@@ -272,7 +277,7 @@ test("smartlead: workspace totals without dates ask for everything up to today",
       code: "Provider",
     });
   } finally {
-    mock.timers.reset();
+    frozenNow = undefined;
   }
 });
 
@@ -433,7 +438,7 @@ test("smartlead: a campaign's daily rows filter the same endpoint, 30 days by de
     assert.equal(stats.rows[0]?.scope, "campaign");
     assert.equal(stats.rows[0]?.scopeRef, "smartlead:client-a:372");
   } finally {
-    mock.timers.reset();
+    frozenNow = undefined;
   }
 });
 
@@ -549,7 +554,7 @@ test("smartlead: a step without variants returns its total, and steps have no da
       "the step totals, then the campaign for its tracking; nothing for the refused read"
     );
   } finally {
-    mock.timers.reset();
+    frozenNow = undefined;
   }
 });
 
@@ -612,7 +617,7 @@ test("smartlead: a mailbox's totals are its row of the per-mailbox list, found b
       "2026-02-28"
     );
   } finally {
-    mock.timers.reset();
+    frozenNow = undefined;
   }
 });
 

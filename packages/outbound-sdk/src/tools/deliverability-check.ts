@@ -9,6 +9,7 @@ import type { Sender } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
 import { plural } from "../internal/numbers.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
+import { outboundNow } from "../internal/outbound/outbound.ts";
 import { listProblemsOf, SCREENED_AT_MOST } from "../internal/sender-screen.ts";
 import { isCapStop, isFailing, readImpacts } from "./sender-impact.ts";
 import type { ToolDefinition } from "./shared.ts";
@@ -293,7 +294,7 @@ export const deliverabilityCheck: ToolDefinition<z.infer<typeof checkInput>> = {
       isFailing(sender, checks.health.get(sender.ref))
     );
 
-    const impacts = await readImpacts(outbound, failing);
+    const impacts = await readImpacts(outbound, failing, outboundNow(outbound));
 
     const rows = ranked.map((sender) => {
       const entry = rowOf(
