@@ -1,5 +1,22 @@
 # outbound-sdk
 
+## 0.25.1
+
+### Patch Changes
+
+- 872aa9b: Fix vendor-documentation mismatches found in the 2026-12-27 audit:
+
+  - Smartlead workspace analytics now request `full_data=true` so unique and positive counts are returned.
+  - Smartlead day-wise analytics read the documented nested `email_engagement_metrics` shape, and resolve its yearless dates (`"1 Jan"`) within the requested range.
+  - Smartlead mailbox health matches rows by `from_email`.
+  - Smartlead `GET /leads/{id}` accepts the documented `{ ok, data: [lead] }` wrapped array.
+  - Smartlead suspended mailboxes map to `paused`.
+  - EmailBison webhook `enabled` maps to `active`.
+- 4d18e18: `exporter()` neutralizes CSV spreadsheet formula injection: string cells that start with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed get a leading apostrophe before CSV quoting. Numbers such as `-5` stay numeric, phone numbers and signed numbers held as strings (`+15550100`) are left as they are, and `.jsonl` exports are unchanged.
+- 1b5209d: `redact({ strategy: "hash" })` now tokenizes email addresses and LinkedIn profile URLs from their normalized identifier (lowercased address or `profileSlug`), so a record's `linkedinUrl` or `email` field matches the identifier in its `ref`, `sourceId` and identity `personKey`/`personKeys`. Under one key, `hash` and `mask` give the same token for the same address or profile, and unkeyed hash normalizes the same way.
+- b54d398: Tools, insights, and Smartlead/EmailBison date defaults now read today from the instance's `runtime.now` clock instead of the wall clock. Timestamp range inputs and ISO date parsing now refuse nonexistent calendar days such as `2026-02-30T00:00:00Z` instead of rolling them into March.
+- 2b54346: `sender_health` and `deliverability_check` keep `recentSends.sent` null with an `unknown.recentSends` reason when any daily row in the 14-day window has an unknown sent count, instead of summing only the known days. `lastSentOn` is null with an `unknown.lastSentOn` reason when an unknown day could have sent more recently, and stays the latest known sent day otherwise.
+
 ## 0.25.0
 
 ### Minor Changes
