@@ -5,7 +5,7 @@
 import { open } from "node:fs/promises";
 
 import { OutboundError } from "../internal/errors.ts";
-import { isJsonObject, toJson } from "../internal/json.ts";
+import { isJsonObject, isString, toJson } from "../internal/json.ts";
 import type { Json, JsonObject } from "../internal/json.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
 import { recordColumns } from "./schema.ts";
@@ -69,15 +69,28 @@ export interface ExporterExtension {
 
 const isPath = (to: RowWriter | string): to is string => typeof to === "string";
 
+// Spreadsheet apps treat a text cell starting with one of these characters as
+// a formula. A leading apostrophe makes the value literal text in Excel,
+// Google Sheets and LibreOffice Calc. Only string cells are prefixed:
+// numbers such as -5 stay numeric, and JSON text for objects and arrays
+// starts with `{` or `[`. The prefix is added before CSV quoting, so a cell
+// that also holds a comma, quote or line break is still quoted and escaped.
+const spreadsheetFormulaTrigger = /^[=+\-@\t\r\n]/u;
+
 const csvCell = (value: Json | undefined): string => {
   if (value === null || value === undefined) {
     return "";
   }
 
-  const text =
-    isJsonObject(value) || Array.isArray(value)
-      ? JSON.stringify(value)
-      : String(value);
+  let text: string;
+
+  if (isJsonObject(value) || Array.isArray(value)) {
+    text = JSON.stringify(value);
+  } else if (isString(value) && spreadsheetFormulaTrigger.test(value)) {
+    text = `'${value}`;
+  } else {
+    text = String(value);
+  }
 
   return /[",\n\r]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
