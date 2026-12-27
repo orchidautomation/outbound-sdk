@@ -140,10 +140,14 @@ const dailyRows = async (
   ]);
 
   const positiveByDay = new Map(
-    objects(field(unwrap(positive), "day_wise_stats")).map((day) => [
-      text(day.date),
-      day.positive_replied,
-    ])
+    objects(field(unwrap(positive), "day_wise_stats")).map((day) => {
+      const metrics = field(day, "email_engagement_metrics");
+
+      return [
+        text(day.date),
+        field(isJsonObject(metrics) ? metrics : day, "positive_replied"),
+      ];
+    })
   );
 
   return objects(field(unwrap(body), "day_wise_stats")).map((day) =>
@@ -160,7 +164,12 @@ const workspaceTotal = async (
   const range = resolveRange(query, false);
 
   const body = await client.get(ctx, "/analytics/overall-stats-v2", {
-    query: { end_date: range.to, start_date: range.from, timezone: TIMEZONE },
+    query: {
+      end_date: range.to,
+      full_data: true,
+      start_date: range.from,
+      timezone: TIMEZONE,
+    },
   });
 
   const stats = field(objectOf(client, body, "overall stats"), "overall_stats");
@@ -274,7 +283,8 @@ const senderTotal = async (
       scope,
       objects(field(unwrap(body), "email_health_metrics")).find(
         (metrics) =>
-          address !== null && emailAddress(metrics.email_account) === address
+          address !== null &&
+          emailAddress(metrics.from_email ?? metrics.email_account) === address
       )
     ),
   ];

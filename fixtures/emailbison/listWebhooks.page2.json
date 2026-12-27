@@ -4,6 +4,7 @@
       "id": 3,
       "name": "Tags",
       "url": "https://hooks.example.com/tags",
+      "enabled": true,
       "events": [
         "tag_attached"
       ],

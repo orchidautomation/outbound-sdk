@@ -4,7 +4,7 @@
 // and no automatic-reply count. Rates are never read; only counts are.
 
 import type { MetricRow } from "../internal/entities.ts";
-import { count, field, objects, text } from "../internal/json.ts";
+import { count, field, isJsonObject, objects, text } from "../internal/json.ts";
 import type { Json, JsonObject } from "../internal/json.ts";
 import { emptyCounts, metricRow } from "../internal/metrics.ts";
 import type { MetricCounts, RowScope } from "../internal/metrics.ts";
@@ -88,22 +88,31 @@ export const overallRow = (scope: RowScope, raw: JsonObject): MetricRow =>
  * documented as always 0, so it is not read. `positive` is that day's
  * `positive_replied` from `GET /analytics/day-wise-positive-reply-stats`.
  */
+const campaignMetrics = (raw: JsonObject): JsonObject => {
+  const nested = field(raw, "email_engagement_metrics");
+
+  return isJsonObject(nested) ? nested : raw;
+};
+
 export const dayRow = (
   scope: RowScope,
   raw: JsonObject,
   positive?: Json | undefined
-): MetricRow =>
-  metricRow(
+): MetricRow => {
+  const metrics = campaignMetrics(raw);
+
+  return metricRow(
     scope,
     {
       ...emptyCounts(),
-      openedTotal: count(raw.opened),
+      openedTotal: count(metrics.opened),
       positive: count(positive),
-      replied: count(raw.replied),
-      sent: count(raw.sent),
+      replied: count(metrics.replied),
+      sent: count(metrics.sent),
     },
     { date: text(raw.date), timezone: TIMEZONE }
   );
+};
 
 /**
  * One mailbox's row of `GET /analytics/mailbox/name-wise-health-metrics`, or

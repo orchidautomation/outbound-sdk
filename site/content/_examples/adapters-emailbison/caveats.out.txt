@@ -36,7 +36,9 @@
 
 - Sender health: connected from the sender status, warmup from GET /api/warmup/sender-emails/{id} over the last 7 days. No DNS records or block list state are reported.
 
-- Webhooks: only EMAIL_SENT, MANUAL_EMAIL_SENT and TAG_ATTACHED have documented payloads. The others are read with the same data keys. Payloads carry no event id, so the id is derived from the event type and the ids in data.
+- Webhooks: only EMAIL_SENT, MANUAL_EMAIL_SENT and TAG_ATTACHED have documented payloads. The others are read with the same data keys. Payloads carry no event id, so the id is derived from the event type and the ids in data. A webhook's enabled flag maps to active.
+
+- Campaign stats include automatic replies when the campaign's include_auto_replies_in_stats setting is on; the summary reports no automatic-reply split, so replied can include them. This is not normalised.
 
 - Webhook signatures are not verified: the signing scheme behind webhooks_secret_key is undocumented. Put a secret in the webhook URL.
 

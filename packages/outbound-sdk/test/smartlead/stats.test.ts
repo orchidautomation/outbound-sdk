@@ -197,6 +197,11 @@ test("smartlead: workspace totals use timezone and read each field", async () =>
   assert.equal(url.searchParams.get("end_date"), "2025-06-30");
   assert.equal(url.searchParams.get("timezone"), "UTC");
   assert.equal(url.searchParams.get("time_zone"), null);
+  assert.equal(
+    url.searchParams.get("full_data"),
+    "true",
+    "the unique and positive counts require full_data"
+  );
   const [row] = stats.rows;
   assert.equal(row?.scope, "workspace");
   assert.equal(row?.scopeRef, "smartlead:client-a:client-a");

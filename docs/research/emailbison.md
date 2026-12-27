@@ -206,3 +206,12 @@ The campaign stats reference page could not be fetched on 2026-12-09 (the `api-r
 ## Lead list and custom fields (2026-12-09, for OUT-183)
 
 No new fetch: this restates the `GET /api/leads` shape recorded above. `custom_variables[]` is `{ name, value }` text pairs, so `fields.lead.customNonScalar` is `false`. A lead names no list and no read returns the leads of a list, so `fields.lead.listRef` is `false`.
+
+## Fresh documentation re-check (2026-12-27)
+
+Fetched 2026-12-27: https://dedi.emailbison.com/api/reference.openapi (150 paths) and https://docs.emailbison.com/llms.txt, `webhooks/overview.md`, `webhooks/when-are-webhooks-triggered.md`, `campaigns/overview.md`.
+
+- **Webhook `enabled` fixed.** `GET /api/webhook-url` and `GET /api/webhook-url/{id}` document an `enabled` boolean on every webhook record. The adapter now maps it to `active` and no longer declares the field always unknown; fixtures and tests updated.
+- **Campaign setting `include_auto_replies_in_stats` documented.** The campaign schema says auto replies are included in campaign stats when this setting is on, and the webhook guide says `Contact Replied` does not fire for an automated reply when it is off. Stats summaries do not split automatic replies, so `replied` / `unique_replies_per_contact` can include them on such a campaign; the SDK's `replied` means automatic replies excluded. This remains an open semantic gap recorded in caveats.
+- The OpenAPI still has hand-written, sometimes invalid examples (for example duplicated/missing commas) and sparse field descriptions, so the stats units, timezone of daily series, sequence wait semantics and webhook signature scheme remain unverified. Webhook event ids remain the 23 documented lowercase ids; `lead_interested` is described as a positive (interested) reply and `lead_first_contacted` as first emailed, matching the adapter's categories and `isFirst` flag.
+- Endpoint inventory grew, but the normalized reads this adapter uses still match (`campaigns`, campaign schedule/stats/leads/sender-emails, `leads`, `replies`, `scheduled-emails`, `sender-emails`, workspace stats, tags, webhooks, lead lists).

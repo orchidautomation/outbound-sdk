@@ -16,7 +16,7 @@
 
 - A lead's status, campaign and creation time are per campaign; leads.get returns no campaign and its example looks illustrative.
 
-- STOPPED maps to paused. A lead's status BLOCKED, which Smartlead describes as bounced or on the block list, sets bounced and leaves progress unknown. A block-listed lead that was never sent to is therefore counted as bounced too: no documented lead field tells the two apart (email_stats.is_bounced and last_sent_time appear only on a reference page whose shape conflicts with the others), and the block list itself takes entries from bounces. Read from the documentation on 2026-11-16 only. unsubscribed is is_unsubscribed. replied is email_stats.is_replied, which only leads.get carries, so a listed lead's replied is null.
+- STOPPED maps to paused. A lead's status BLOCKED sets bounced and leaves progress unknown: the current concepts page says In block list, while earlier reference prose said bounced or on the block list, and no documented lead field tells a block-listed lead that was never sent to from a bounce. The block list itself takes entries from bounces. Read from the documentation on 2026-11-16 and re-read on 2026-12-27 only. unsubscribed is is_unsubscribed. replied is email_stats.is_replied, which only leads.get carries, so a listed lead's replied is null.
 
 - Messages come from GET /campaigns/all-leads-activities (10 requests per 60 s, no campaign filter, pages of leads): campaign(id).messages reads the whole feed, and thread_replies is not read. A scoped sync of messages reads the feed once and splits it by campaign.
 
@@ -69,4 +69,10 @@
 - Block list entries with an @ are emails, the rest domains.
 
 - A message's or reply's url is null: Smartlead documents no link to one master inbox conversation. The app_url and ui_master_inbox_link of its webhooks are documented with the master inbox page only (https://app.smartlead.ai/app/master-inbox), and no read returns a link.
+
+- Workspace totals ask for full_data=true: without it the reference returns only sent, opened, replied and bounced, omitting unique_lead_count, unique_open_count and positive_replied.
+
+- Day-wise stats read their counts from email_engagement_metrics (the older flat shape is accepted too). The mailbox health report names each row by from_email, and a suspended mailbox (is_suspended) is paused even when SMTP and IMAP still connect.
+
+- GET /leads/{id} follows the current reference's { ok, data: [lead] } shape, with an empty data array as not found; older bare or wrapped objects are accepted too.
 
