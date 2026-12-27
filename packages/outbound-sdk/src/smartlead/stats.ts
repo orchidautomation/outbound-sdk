@@ -17,6 +17,8 @@ import {
 import { applyTracking, ownTracking } from "../internal/tracking.ts";
 import type { SmartleadClient } from "./client.ts";
 import {
+  dayDate,
+  dayMetrics,
   dayRow,
   lifetimeRow,
   mailboxRow,
@@ -140,19 +142,17 @@ const dailyRows = async (
   ]);
 
   const positiveByDay = new Map(
-    objects(field(unwrap(positive), "day_wise_stats")).map((day) => {
-      const metrics = field(day, "email_engagement_metrics");
-
-      return [
-        text(day.date),
-        field(isJsonObject(metrics) ? metrics : day, "positive_replied"),
-      ];
-    })
+    objects(field(unwrap(positive), "day_wise_stats")).map((day) => [
+      dayDate(day, range),
+      dayMetrics(day).positive_replied,
+    ])
   );
 
-  return objects(field(unwrap(body), "day_wise_stats")).map((day) =>
-    dayRow(scope, day, positiveByDay.get(text(day.date)))
-  );
+  return objects(field(unwrap(body), "day_wise_stats")).map((day) => {
+    const date = dayDate(day, range);
+
+    return dayRow(scope, day, date, positiveByDay.get(date));
+  });
 };
 
 const workspaceTotal = async (

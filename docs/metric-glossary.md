@@ -19,7 +19,7 @@ Campaign totals are `GET /campaigns/analytics/overview` (one campaign) and `GET 
 
 | SDK field | Vendor API field | Vendor UI label | Unit |
 | --- | --- | --- | --- |
-| `bounced` | `bounced_count`; by sender day `bounced` | not captured | people |
+| `bounced` | `bounced_count`; by sender day `bounced`, which counts messages (below) | not captured | people |
 | `clicked` | `link_click_count_unique`; by day and step `unique_clicks` | Click rate | people |
 | `clickedTotal` | `link_click_count`; by day and step `clicks` | not captured | events |
 | `completed` | `completed_count`, on totals only | not captured | people |

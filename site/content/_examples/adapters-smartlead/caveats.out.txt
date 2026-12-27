@@ -72,7 +72,9 @@
 
 - Workspace totals ask for full_data=true: without it the reference returns only sent, opened, replied and bounced, omitting unique_lead_count, unique_open_count and positive_replied.
 
-- Day-wise stats read their counts from email_engagement_metrics (the older flat shape is accepted too). The mailbox health report names each row by from_email, and a suspended mailbox (is_suspended) is paused even when SMTP and IMAP still connect.
+- Day-wise stats read their counts from email_engagement_metrics (the older flat shape is accepted too). The mailbox health report names each row by from_email, and a suspended mailbox (is_suspended) is paused even when SMTP and IMAP still connect. is_suspended is documented on GET /email-accounts/{id} but not on the list, so senders.list may report a suspended mailbox by its connections alone.
+
+- A day-wise date without a year ("1 Jan", as documented) takes the year that fits the requested range and day_name; one that fits no year or several is refused.
 
 - GET /leads/{id} follows the current reference's { ok, data: [lead] } shape, with an empty data array as not found; older bare or wrapped objects are accepted too.
 

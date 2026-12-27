@@ -83,23 +83,97 @@ export const overallRow = (scope: RowScope, raw: JsonObject): MetricRow =>
     { timezone: TIMEZONE }
   );
 
-/**
- * `GET /analytics/day-wise-overall-stats`: one row per day. Its `bounced` is
- * documented as always 0, so it is not read. `positive` is that day's
- * `positive_replied` from `GET /analytics/day-wise-positive-reply-stats`.
- */
-const campaignMetrics = (raw: JsonObject): JsonObject => {
+/** The counts of one day-wise entry: nested as documented, or the older flat shape. */
+export const dayMetrics = (raw: JsonObject): JsonObject => {
   const nested = field(raw, "email_engagement_metrics");
 
   return isJsonObject(nested) ? nested : raw;
 };
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+/**
+ * The ISO date of one day-wise entry. The reference documents `"1 Jan"` with a
+ * `day_name` and no year, so the year is the one that puts the day inside the
+ * requested range on that weekday. Any other text, or a day that fits no year
+ * or several, is returned as it came, and the record check refuses it.
+ */
+export const dayDate = (
+  raw: JsonObject,
+  range: { readonly from: string; readonly to: string }
+): string | null => {
+  const date = text(raw.date);
+
+  const parts = /^(?<day>\d{1,2}) (?<month>[A-Z][a-z]{2})$/u.exec(
+    date ?? ""
+  )?.groups;
+
+  const day = parts?.day;
+  const month = MONTHS.indexOf(parts?.month ?? "");
+
+  if (day === undefined || month === -1) {
+    return date;
+  }
+
+  const weekday = WEEKDAYS.indexOf(text(raw.day_name) ?? "");
+  const lastYear = Number(range.to.slice(0, 4));
+  const matches: string[] = [];
+
+  for (let year = Number(range.from.slice(0, 4)); year <= lastYear; year += 1) {
+    const time = new Date(Date.UTC(year, month, Number(day)));
+    const iso = time.toISOString().slice(0, 10);
+
+    // 29 Feb rolls over to March in a year that has none.
+    if (
+      time.getUTCMonth() === month &&
+      iso >= range.from &&
+      iso <= range.to &&
+      (weekday === -1 || time.getUTCDay() === weekday)
+    ) {
+      matches.push(iso);
+    }
+  }
+
+  const [match] = matches;
+
+  return match !== undefined && matches.length === 1 ? match : date;
+};
+
+/**
+ * `GET /analytics/day-wise-overall-stats`: one row per day. Its `bounced` is
+ * documented as always 0, so it is not read. `positive` is that day's
+ * `positive_replied` from `GET /analytics/day-wise-positive-reply-stats`.
+ */
 export const dayRow = (
   scope: RowScope,
   raw: JsonObject,
+  date: string | null,
   positive?: Json | undefined
 ): MetricRow => {
-  const metrics = campaignMetrics(raw);
+  const metrics = dayMetrics(raw);
 
   return metricRow(
     scope,
@@ -110,7 +184,7 @@ export const dayRow = (
       replied: count(metrics.replied),
       sent: count(metrics.sent),
     },
-    { date: text(raw.date), timezone: TIMEZONE }
+    { date, timezone: TIMEZONE }
   );
 };
 
