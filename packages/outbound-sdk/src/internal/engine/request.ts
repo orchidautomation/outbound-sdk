@@ -18,7 +18,7 @@ import {
   parseRetryAfter,
 } from "./retry.ts";
 import type { RetryPolicy } from "./retry.ts";
-import { abortedError, sleep } from "./runtime.ts";
+import { abortedError, sleep, throwIfAborted } from "./runtime.ts";
 import type { Runtime } from "./runtime.ts";
 
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -91,7 +91,10 @@ const fetchOnce = async (
   spec: RequestSpec,
   environment: RequestEnvironment
 ): Promise<{ readonly response: Response; readonly body: Json }> => {
-  const { runtime, state } = environment;
+  const { adapter, runtime, state } = environment;
+
+  throwIfAborted(adapter.name, state.signal);
+
   const controller = new AbortController();
 
   const onCallerAbort = (): void => {
@@ -263,8 +266,10 @@ const attempt = async (
   // Checked again after the wait: requests of the same call, or of the same
   // run, may have used the allowance while this one waited.
   try {
+    throwIfAborted(adapter.name, state.signal);
     assertRequestBudget(environment);
     state.beforeRequest?.();
+    throwIfAborted(adapter.name, state.signal);
   } catch (error) {
     budget.release();
     throw error;
