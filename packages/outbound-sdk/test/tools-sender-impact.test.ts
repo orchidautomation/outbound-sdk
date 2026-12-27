@@ -16,6 +16,7 @@ import { test } from "node:test";
 import type { Outbound } from "../src/index.ts";
 import { createOutbound } from "../src/index.ts";
 import { memory } from "../src/memory/index.ts";
+import type { MemoryStats } from "../src/memory/index.ts";
 import { createTools } from "../src/tools/index.ts";
 import { harness } from "./helpers/adapter-suite.ts";
 import { fixture } from "./helpers/fixtures.ts";
@@ -523,4 +524,204 @@ test("impact keeps the call alive when a read fails or the request cap is reache
     ),
     JSON.stringify(rows.slice(0, 2))
   );
+});
+
+const memoryRow = (
+  senderId: string,
+  daysAgo: number,
+  counts: MemoryStats["counts"]
+): MemoryStats => ({
+  campaignId: "c1",
+  counts,
+  date: dayAgo(daysAgo),
+  senderId,
+});
+
+const memorySender = (id: string) => ({
+  address: `${id}@example.com`,
+  campaignIds: ["c1"],
+  id,
+  status: "disconnected" as const,
+});
+
+type Impact = NonNullable<Row["impact"]>;
+
+const impactFor = (rows: readonly Row[], email: string): Impact => {
+  const row = rows.find((candidate) => candidate.address === email);
+
+  assert.ok(row?.impact, email);
+
+  return row.impact;
+};
+
+const assertMixedEarlier = (impact: Impact): void => {
+  assert.equal(impact.recentSends?.sent, null);
+  assert.equal(impact.lastSentOn, dayAgo(2));
+  assert.match(
+    impact.unknown.recentSends ?? "",
+    /^Unknown: the vendor did not report a sent count for 1 day .*so the total is unknown\./u
+  );
+  assert.equal(impact.unknown.lastSentOn, undefined);
+};
+
+const assertMixedLater = (impact: Impact): void => {
+  assert.equal(impact.recentSends?.sent, null);
+  assert.equal(impact.lastSentOn, null);
+  assert.match(
+    impact.unknown.recentSends ?? "",
+    /^Unknown: the vendor did not report a sent count for 1 day .*so the total is unknown\./u
+  );
+  assert.match(
+    impact.unknown.lastSentOn ?? "",
+    /^Unknown: the vendor did not report a sent count for 1 day .*so when it last sent is unknown\./u
+  );
+};
+
+const assertAllUnknown = (impact: Impact): void => {
+  assert.equal(impact.recentSends?.sent, null);
+  assert.equal(impact.lastSentOn, null);
+  assert.match(
+    impact.unknown.recentSends ?? "",
+    /^Unknown: the vendor returned no daily sends/u
+  );
+  assert.equal(impact.unknown.lastSentOn, undefined);
+};
+
+test("sender_health leaves recent sends null when daily rows mix known and unknown days, and keeps lastSentOn only where known rows support it", async () => {
+  const outbound = createOutbound({
+    adapter: memory({
+      data: {
+        campaigns: [{ id: "c1", name: "Campaign" }],
+        senders: [memorySender("earlier"), memorySender("later")],
+        stats: [
+          memoryRow("earlier", 3, { connectionsSent: 4 }),
+          memoryRow("earlier", 2, { sent: 10 }),
+          memoryRow("later", 3, { sent: 10 }),
+          memoryRow("later", 2, { leads: 2 }),
+        ],
+      },
+      workspaceId: "ws",
+    }),
+  });
+
+  const result = await call(outbound, "sender_health");
+  const rows = (result.data as unknown as { senders: Row[] }).senders;
+
+  assertMixedEarlier(impactFor(rows, "earlier@example.com"));
+  assertMixedLater(impactFor(rows, "later@example.com"));
+});
+
+test("sender_health keeps partial sends null for a sender with no rows and for one with only unknown days", async () => {
+  const outbound = createOutbound({
+    adapter: memory({
+      data: {
+        campaigns: [{ id: "c1", name: "Campaign" }],
+        senders: [memorySender("none"), memorySender("nulls")],
+        stats: [memoryRow("nulls", 2, { leads: 2, sent: null })],
+      },
+      workspaceId: "ws",
+    }),
+  });
+
+  const result = await call(outbound, "sender_health");
+  const rows = (result.data as unknown as { senders: Row[] }).senders;
+
+  for (const id of ["none", "nulls"]) {
+    assertAllUnknown(impactFor(rows, `${id}@example.com`));
+  }
+});
+
+test("sender_health still sums fully known days and reports the latest day it sent", async () => {
+  const outbound = createOutbound({
+    adapter: memory({
+      data: {
+        campaigns: [{ id: "c1", name: "Campaign" }],
+        senders: [memorySender("known")],
+        stats: [
+          memoryRow("known", 9, { sent: 25 }),
+          memoryRow("known", 5, { sent: 30 }),
+          memoryRow("known", 2, { sent: 0 }),
+        ],
+      },
+      workspaceId: "ws",
+    }),
+  });
+
+  const result = await call(outbound, "sender_health");
+  const rows = (result.data as unknown as { senders: Row[] }).senders;
+  const impact = impactFor(rows, "known@example.com");
+
+  assert.equal(impact.recentSends?.sent, 55);
+  assert.equal(impact.lastSentOn, dayAgo(5));
+  assert.equal(impact.unknown.recentSends, undefined);
+  assert.equal(impact.unknown.lastSentOn, undefined);
+});
+
+test("sender_health reads several senders' days in one batched call and applies the same unknown-day rules", async () => {
+  const five = new Map(
+    Array.from({ length: 5 }, (_, index) => [index, -1] as const)
+  );
+
+  const dailyRows = (email: string): Record<string, unknown>[] => {
+    if (email === address(0)) {
+      return [
+        { date: dayAgo(3), email_account: email, sent: null },
+        { date: dayAgo(2), email_account: email, sent: 10 },
+      ];
+    }
+
+    if (email === address(1)) {
+      return [
+        { date: dayAgo(3), email_account: email, sent: 10 },
+        { date: dayAgo(2), email_account: email, sent: null },
+      ];
+    }
+
+    if (email === address(2)) {
+      return [{ date: dayAgo(2), email_account: email, sent: null }];
+    }
+
+    if (email === address(3)) {
+      return [
+        { date: dayAgo(2), email_account: email, sent: 4 },
+        { date: dayAgo(1), email_account: email, sent: 6 },
+      ];
+    }
+
+    return [];
+  };
+
+  const { outbound, requests, settle, unrouted } = harness(
+    suite,
+    workspace(dailyRows, mailboxesWith(five).slice(0, 5))
+  );
+
+  const result = await settle(call(outbound, "sender_health"));
+  const rows = (result.data as unknown as { senders: Row[] }).senders;
+  const impact = (index: number) => impactFor(rows, address(index));
+
+  assert.deepEqual(unrouted, []);
+
+  const daily = requests.filter(
+    (request) =>
+      new URL(request.url).pathname === "/api/v2/accounts/analytics/daily"
+  );
+
+  assert.equal(daily.length, 1);
+  assert.equal(
+    new URL(daily[0]?.url ?? "").searchParams.getAll("emails").length,
+    5
+  );
+
+  assertMixedEarlier(impact(0));
+  assertMixedLater(impact(1));
+  assertAllUnknown(impact(2));
+  assertAllUnknown(impact(4));
+
+  const known = impact(3);
+
+  assert.equal(known.recentSends?.sent, 10);
+  assert.equal(known.lastSentOn, dayAgo(1));
+  assert.equal(known.unknown.recentSends, undefined);
+  assert.equal(known.unknown.lastSentOn, undefined);
 });
