@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Sender } from "../internal/entities.ts";
 import type { JsonObject } from "../internal/json.ts";
 import { plural } from "../internal/numbers.ts";
+import { outboundNow } from "../internal/outbound/outbound.ts";
 import { SCREENED_AT_MOST } from "../internal/sender-screen.ts";
 import { isFailing, readImpacts } from "./sender-impact.ts";
 import type { ToolDefinition } from "./shared.ts";
@@ -46,7 +47,7 @@ export const senderHealth: ToolDefinition<z.infer<typeof healthInput>> = {
     const failing = senders.filter((sender) => isFailing(sender));
 
     const impacts = input.impact
-      ? await readImpacts(outbound, failing)
+      ? await readImpacts(outbound, failing, outboundNow(outbound))
       : {
           bySender: new Map(),
           campaigns: [],

@@ -38,7 +38,7 @@ A `ClientRule` has a `client` and any of these conditions. All the conditions on
 | `provider` | `string` | Records whose `provider` is exactly this. |
 | `workspaceId` | `string` | Records whose `workspaceId` is exactly this. |
 | `campaignTag` | `string` | Records of a campaign that carries this tag. |
-| `campaignIds` | `string[]` | Records of a campaign whose `ref` is in the list. Use refs, not bare vendor ids. |
+| `campaignIds` | `string[]` | Records of a campaign whose `ref` or bare vendor id is in the list. |
 | `campaignName` | `RegExp` | Records of a campaign whose name the pattern matches. |
 
 A record's campaign is the campaign itself, the `campaignRef` a lead, message or reply carries, or the `scopeRef` of a stats row that is not scoped to a workspace or a sender. A record with no campaign (a sender, a workspace, a workspace stats row) can only match `provider` and `workspaceId` conditions.

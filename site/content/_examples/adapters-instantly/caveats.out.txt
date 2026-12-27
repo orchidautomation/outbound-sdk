@@ -74,3 +74,5 @@
 
 - A sender's stats over more than 31 days are read in windows of at most 31 days and merged (GET /accounts/analytics/daily refuses a longer range). That both ends of a window are included is read from the API reference's example, and a long range was not run against a live workspace.
 
+- bounced is bounced_count on the campaign and overview totals, which Instantly documents as bounced leads (people); the per-mailbox daily report's bounced is emails that bounced (messages). Campaign daily and step reports have no bounce field.
+

@@ -264,7 +264,7 @@ test("dropped_replies reports unanswered replies longest waiting first, and coun
 });
 
 test("dropped_replies on Instantly reads each waiting person's lead and campaign, and counts every request", async () => {
-  const clock = createClock();
+  const clock = createClock(0.5, NOW);
   const unrouted: string[] = [];
   const fixtures = fixtureHandler([instantly], unrouted);
 

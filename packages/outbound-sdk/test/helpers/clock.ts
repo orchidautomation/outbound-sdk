@@ -24,8 +24,10 @@ export interface Clock {
   readonly advance: (ms: number) => void;
 }
 
-export const createClock = (random = 0.5): Clock => {
-  const start = Date.UTC(2026, 0, 1);
+export const createClock = (
+  random = 0.5,
+  start = Date.UTC(2026, 0, 1)
+): Clock => {
   const timers = new Map<number, Timer>();
   let now = start;
   let nextId = 0;

@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
+import { clients } from "../../packages/outbound-sdk/src/clients/index.ts";
 import { createOutbound } from "../../packages/outbound-sdk/src/index.ts";
 import {
   insightTools,
@@ -242,6 +243,39 @@ test("the run-many-clients guide explains the rollup default and opt-in", () => 
     /Pass `partial: true` to `clients\.stats\(\)` or `compare_clients`/u
   );
   assert.match(guide, /lists failures and sets `meta\.complete` to `false`/u);
+});
+
+test("the clients docs say campaignIds matches a campaign by ref or bare vendor id, as the plugin does", async () => {
+  const page = read("site/content/docs/plugins/clients.mdx");
+  const guide = read("site/content/docs/guides/run-many-clients.mdx");
+
+  assert.match(
+    page,
+    /\| `campaignIds` \| `string\[\]` \| Records of a campaign whose `ref` or bare vendor id is in the list\. \|/u
+  );
+  assert.doesNotMatch(page, /Use refs, not bare vendor ids/u);
+  assert.match(guide, /`campaignIds` \(refs or bare vendor ids\)/u);
+
+  for (const campaignId of ["c1", "memory:agency:c1"]) {
+    const outbound = createOutbound({
+      adapter: memory({
+        data: {
+          campaigns: [{ id: "c1", name: "One", status: "active", tags: [] }],
+        },
+        workspaceId: "agency",
+      }),
+      plugins: [
+        clients({ rules: [{ campaignIds: [campaignId], client: "Acme" }] }),
+      ],
+    });
+
+    const [campaign] = (await outbound.campaigns.list()).items;
+    assert.equal(
+      campaign !== undefined && "client" in campaign ? campaign.client : null,
+      "Acme",
+      `${campaignId} matches the campaign`
+    );
+  }
 });
 
 test("Eve guidance matches the actual memory tool result fields", async () => {

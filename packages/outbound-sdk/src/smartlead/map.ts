@@ -174,7 +174,12 @@ export const toSubsequence = (
 };
 
 // Smartlead has no status field on a mailbox, only the two connection checks.
+// A suspended mailbox is paused although its connections still answer.
 const senderStatus = (raw: JsonObject): SenderStatus => {
+  if (flag(raw.is_suspended) === true) {
+    return "paused";
+  }
+
   const smtp = flag(raw.is_smtp_success);
   const imap = flag(raw.is_imap_success);
 

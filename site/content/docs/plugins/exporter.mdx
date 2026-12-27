@@ -41,7 +41,7 @@ It returns `{ rows, columns }`.
 
 | Format | Row | Header |
 | --- | --- | --- |
-| `.csv` | The listed columns, comma separated. `null` and a missing field are empty. An object or array is written as JSON. A cell holding a comma, a double quote or a line break is quoted, with quotes doubled. Lines end with `\n`. | The column names. For an empty listing, the `columns` you named. When you named none there is no header and the file is empty. |
+| `.csv` | The listed columns, comma separated. `null` and a missing field are empty. An object or array is written as JSON. A cell holding a comma, a double quote or a line break is quoted, with quotes doubled. A string cell, including a column name, whose first character is `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading `'` before quoting, so a spreadsheet treats it as text instead of a formula; numbers such as `-5` stay numeric. A sign followed by a digit and then only digits, spaces, parentheses, dots and hyphens, such as the phone number `+15550100`, is left as it is. Lines end with `\n`. | The column names. For an empty listing, the `columns` you named. When you named none there is no header and the file is empty. |
 | `.jsonl` | One JSON object per line with exactly the listed columns. A missing field is `null`. | None |
 | `RowWriter` | A JSON object with exactly the listed columns, in order, as for `.jsonl`. `columns` and `includeRaw` apply to it as they do to a file. A missing field is `null`. | Up to you |
 
@@ -98,5 +98,5 @@ It changes no capability, no record and nothing in `meta`. It has no layer of it
 
 ## Limits
 
-- CSV cells are not escaped against spreadsheet formulas. A value that starts with `=`, `+`, `-` or `@` is written as it is. Lead fields come from outside your company, so treat an exported CSV as untrusted when opening it in a spreadsheet.
+- CSV cells are neutralized against spreadsheet formulas: a string cell starting with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading `'` before quoting. Numbers keep their sign, and phone numbers such as `+15550100` are left as they are. Lead fields come from outside your company, so still treat an exported CSV as untrusted when opening it in a spreadsheet.
 - There is no append mode and no built-in resume. For a copy you keep in step run after run, use [`sync`](/docs/plugins/sync).

@@ -64,10 +64,16 @@ const dateOf = (input: CommandInput, name: string): Date | undefined => {
   );
 
   // A day that does not exist, such as 2026-02-30, rolls over in Date.parse.
-  if (
-    Number.isNaN(date.getTime()) ||
-    (DAY.test(value) && date.toISOString().slice(0, 10) !== value)
-  ) {
+  const dayPart = /^(?<day>\d{4}-\d{2}-\d{2})(?:$|T)/u.exec(value)?.groups?.day;
+
+  const realDay =
+    dayPart === undefined ||
+    (DAY.test(dayPart) &&
+      !Number.isNaN(Date.parse(`${dayPart}T00:00:00.000Z`)) &&
+      new Date(`${dayPart}T00:00:00.000Z`).toISOString().slice(0, 10) ===
+        dayPart);
+
+  if (Number.isNaN(date.getTime()) || !realDay) {
     throw new OutboundError(
       "Invalid",
       `--${name} must be a day, YYYY-MM-DD, or an ISO 8601 date and time such as 2026-11-10T09:00:00Z, got "${value}"`

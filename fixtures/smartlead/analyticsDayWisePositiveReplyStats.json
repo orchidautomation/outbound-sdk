@@ -4,11 +4,17 @@
     "day_wise_stats": [
       {
         "date": "2024-01-15",
-        "positive_replied": 5
+        "day_name": "Monday",
+        "email_engagement_metrics": {
+          "positive_replied": 5
+        }
       },
       {
         "date": "2024-01-16",
-        "positive_replied": 7
+        "day_name": "Tuesday",
+        "email_engagement_metrics": {
+          "positive_replied": 7
+        }
       }
     ]
   }

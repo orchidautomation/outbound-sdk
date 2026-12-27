@@ -77,10 +77,29 @@ export const list = (value: Json | undefined): Json[] =>
 export const objects = (value: Json | undefined): JsonObject[] =>
   list(value).filter((item) => isJsonObject(item));
 
+const CALENDAR_DAY = /^(?<day>\d{4}-\d{2}-\d{2})(?:$|[T ])/u;
+
+const realCalendarDay = (day: string): boolean => {
+  const instant = Date.parse(`${day}T00:00:00.000Z`);
+
+  return (
+    Number.isFinite(instant) &&
+    new Date(instant).toISOString().slice(0, 10) === day
+  );
+};
+
 /** An ISO 8601 UTC timestamp, or `null` when the value is not a date. */
 export const timestamp = (value: Json | undefined): string | null => {
   if (!isString(value) && !isNumber(value)) {
     return null;
+  }
+
+  if (isString(value)) {
+    const day = CALENDAR_DAY.exec(value)?.groups?.day;
+
+    if (day !== undefined && !realCalendarDay(day)) {
+      return null;
+    }
   }
 
   // Epoch seconds are below 1e11; anything larger is already milliseconds.

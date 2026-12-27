@@ -34,6 +34,7 @@ import type {
 } from "../internal/outbound/operations.ts";
 import type { OutboundPlugin } from "../internal/outbound/plugins.ts";
 import {
+  hashableValue,
   mapStrings,
   maskEach,
   maskId,
@@ -406,7 +407,7 @@ export const redact = (
     extend: (outbound) => ({
       redacted: {
         fields: [...fields].toSorted(),
-        hash: (value) => masks.replace(value) ?? MASK,
+        hash: (value) => masks.replace(hashableValue(value)) ?? MASK,
         leadsByToken: (tokens, campaign) => {
           const emails = tokens.flatMap((token) =>
             masks.known.kindOf(token) === "email"

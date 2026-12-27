@@ -54,6 +54,11 @@ export interface VendorResponse {
 export interface AdapterContext {
   /** The only way an adapter touches the network. */
   readonly request: (spec: RequestSpec) => Promise<VendorResponse>;
+  /**
+   * The instance's clock in epoch milliseconds, for a read whose default date
+   * range depends on today. Optional for adapters constructed by hand.
+   */
+  readonly now?: (() => number) | undefined;
   /** The context for another adapter, with that adapter's own rate budget. */
   readonly forAdapter: (adapter: Adapter) => AdapterContext;
   /**

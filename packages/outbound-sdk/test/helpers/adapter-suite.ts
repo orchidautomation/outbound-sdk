@@ -163,10 +163,11 @@ export const fixtureHandler =
 
 export const harness = (
   suite: AdapterSuite,
-  respond?: (request: RecordedRequest) => Response | undefined
+  respond?: (request: RecordedRequest) => Response | undefined,
+  options: { readonly now?: number | undefined } = {}
 ): Harness => {
   const unrouted: string[] = [];
-  const clock = createClock();
+  const clock = createClock(0.5, options.now);
   const fromFixtures = fixtureHandler([suite], unrouted);
 
   const http = createFetch(

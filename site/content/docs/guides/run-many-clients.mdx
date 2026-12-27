@@ -71,7 +71,7 @@ Three members above have a campaign with the id `cmp_1`. On a combined instance 
 
 ## One workspace that holds several clients
 
-When one key covers several clients, the workspace cannot tell them apart. Pass `rules` to `clients`. A rule can match on `provider`, `workspaceId`, `campaignTag`, `campaignName` (a regular expression) or `campaignIds` (refs). The first rule that matches decides. A record that matches no rule is `unassigned`: nothing is guessed.
+When one key covers several clients, the workspace cannot tell them apart. Pass `rules` to `clients`. A rule can match on `provider`, `workspaceId`, `campaignTag`, `campaignName` (a regular expression) or `campaignIds` (refs or bare vendor ids). The first rule that matches decides. A record that matches no rule is `unassigned`: nothing is guessed.
 
 <include meta='title="rules.ts"'>
   ../../_examples/run-many-clients/rules.ts
