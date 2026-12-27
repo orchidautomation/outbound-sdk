@@ -223,10 +223,14 @@ test("smartlead: one lead is read by id, and an empty answer is not found", asyn
   );
   assert.equal(requests.length, 3);
 
-  const { category_id: _category, ...uncategorized } = fixture(
-    "smartlead",
-    "getLeadById.json"
-  ) as Record<string, unknown>;
+  const wrapped = fixture("smartlead", "getLeadById.json") as {
+    data: Record<string, unknown>[];
+  };
+
+  const [source] = wrapped.data;
+  assert.ok(source);
+
+  const { category_id: _category, ...uncategorized } = source;
 
   const plain = harness(suite, (request) =>
     pathOf(request) === `${API}/leads/789`
@@ -246,5 +250,21 @@ test("smartlead: one lead is read by id, and an empty answer is not found", asyn
   assert.equal(
     await missing.settle(missing.outbound.leads.exists(LEAD)),
     false
+  );
+
+  const emptyList = harness(suite, () =>
+    Response.json({ data: [], message: "Lead details fetched", ok: true })
+  );
+
+  assert.equal(
+    await emptyList.settle(emptyList.outbound.leads.exists(LEAD)),
+    false,
+    "the documented data array is empty when the lead does not exist"
+  );
+
+  const notAnObject = harness(suite, () => Response.json("no lead"));
+  await assert.rejects(
+    notAnObject.settle(notAnObject.outbound.leads.exists(LEAD)),
+    { code: "Provider" }
   );
 });

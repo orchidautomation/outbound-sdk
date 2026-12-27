@@ -197,6 +197,11 @@ test("smartlead: workspace totals use timezone and read each field", async () =>
   assert.equal(url.searchParams.get("end_date"), "2025-06-30");
   assert.equal(url.searchParams.get("timezone"), "UTC");
   assert.equal(url.searchParams.get("time_zone"), null);
+  assert.equal(
+    url.searchParams.get("full_data"),
+    "true",
+    "the unique and positive counts require full_data"
+  );
   const [row] = stats.rows;
   assert.equal(row?.scope, "workspace");
   assert.equal(row?.scopeRef, "smartlead:client-a:client-a");
@@ -313,6 +318,78 @@ test("smartlead: daily rows come from the day-wise endpoint, without its bounces
     [5, 7],
     "positive_replied of the same day"
   );
+});
+
+const yearlessDays = (days: readonly (readonly [string, string?])[]) =>
+  harness(suite, (request) =>
+    new URL(request.url).pathname.includes("/analytics/day-wise-")
+      ? Response.json({
+          data: {
+            day_wise_stats: days.map(([date, day_name], index) => ({
+              date,
+              day_name,
+              email_engagement_metrics: {
+                positive_replied: index + 1,
+                sent: 100 + index,
+              },
+            })),
+          },
+          success: true,
+        })
+      : undefined
+  );
+
+test("smartlead: the documented yearless day takes its year from the range", async () => {
+  const crossing = yearlessDays([
+    ["31 Dec", "Wednesday"],
+    ["1 Jan", "Thursday"],
+  ]);
+
+  const stats = await crossing.settle(
+    crossing.outbound.stats({ by: "day", from: "2025-12-31", to: "2026-01-01" })
+  );
+
+  assert.deepEqual(
+    stats.rows.map((row) => [row.date, row.sent, row.positive]),
+    [
+      ["2025-12-31", 100, 1],
+      ["2026-01-01", 101, 2],
+    ]
+  );
+
+  const long = yearlessDays([
+    ["1 Jan", "Wednesday"],
+    ["1 Jan", "Thursday"],
+  ]);
+
+  const years = await long.settle(
+    long.outbound.stats({ by: "day", from: "2025-01-01", to: "2026-01-01" })
+  );
+
+  assert.deepEqual(
+    years.rows.map((row) => [row.date, row.positive]),
+    [
+      ["2025-01-01", 1],
+      ["2026-01-01", 2],
+    ],
+    "day_name settles a day the range holds twice"
+  );
+});
+
+test("smartlead: a yearless day that fits no year or several is refused", async () => {
+  const cases = [
+    [["1 Jan"], "2025-01-01", "2026-01-01"],
+    [["5 Mar", "Thursday"], "2026-01-01", "2026-01-31"],
+    [["29 Feb"], "2026-02-01", "2026-03-31"],
+  ] as const;
+
+  for (const [day, from, to] of cases) {
+    const { outbound, settle } = yearlessDays([day]);
+
+    await assert.rejects(settle(outbound.stats({ by: "day", from, to })), {
+      code: "Provider",
+    });
+  }
 });
 
 test("smartlead: a day the positive-reply report leaves out has no positive count", async () => {

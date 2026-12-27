@@ -3,6 +3,7 @@
     "id": 1,
     "name": "Slack",
     "url": "https://hooks.example.com/webhooks",
+    "enabled": true,
     "events": [
       "email_sent",
       "email_opened"

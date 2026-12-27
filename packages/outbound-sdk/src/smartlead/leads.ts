@@ -4,18 +4,24 @@
 import type { AdapterContext, LeadQuery, Page } from "../internal/adapter.ts";
 import type { Lead } from "../internal/entities.ts";
 import { OutboundError } from "../internal/errors.ts";
-import { count, field, isJsonObject, text } from "../internal/json.ts";
+import {
+  count,
+  field,
+  isJsonArray,
+  isJsonObject,
+  objects,
+  text,
+} from "../internal/json.ts";
 import type { Json } from "../internal/json.ts";
 import type { SmartleadClient } from "./client.ts";
 import { leadsByEmail } from "./lookup.ts";
-import { NO_CATEGORIES, toCampaignLead, toLead } from "./map.ts";
+import { NO_CATEGORIES, toCampaignLead, toLead, unwrap } from "./map.ts";
 import type { LeadCategories } from "./map.ts";
 import {
   campaignIds,
   categoriesCursor,
   idList,
   leadCategories,
-  objectOf,
   pageSize,
   rowsOf,
   segment,
@@ -157,15 +163,22 @@ export const getLead = async (
   ctx: AdapterContext,
   id: string
 ): Promise<Lead> => {
-  const lead = objectOf(
-    client,
-    await client.get(ctx, `/leads/${segment(id)}`),
-    "the lead"
-  );
+  const answer = unwrap(await client.get(ctx, `/leads/${segment(id)}`));
+  // The current reference returns `{ ok, data: [lead] }` (an empty array
+  // when the lead does not exist); older responses returned the lead alone.
+  const lead = isJsonArray(answer) ? objects(answer)[0] : answer;
 
   // The lookup by address answers `{}` with 200 for a lead that does not
   // exist, so an object without an id is treated the same way here.
-  if (text(lead.id) === null) {
+  if (!isJsonObject(lead) || text(lead.id) === null) {
+    if (!isJsonObject(lead) && lead !== undefined && !isJsonArray(answer)) {
+      throw new OutboundError(
+        "Provider",
+        "Smartlead returned no object for the lead",
+        { provider: client.identity.provider }
+      );
+    }
+
     throw new OutboundError("NotFound", `Lead ${id} was not found`, {
       provider: client.identity.provider,
     });

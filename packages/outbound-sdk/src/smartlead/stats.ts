@@ -17,6 +17,8 @@ import {
 import { applyTracking, ownTracking } from "../internal/tracking.ts";
 import type { SmartleadClient } from "./client.ts";
 import {
+  dayDate,
+  dayMetrics,
   dayRow,
   lifetimeRow,
   mailboxRow,
@@ -141,14 +143,16 @@ const dailyRows = async (
 
   const positiveByDay = new Map(
     objects(field(unwrap(positive), "day_wise_stats")).map((day) => [
-      text(day.date),
-      day.positive_replied,
+      dayDate(day, range),
+      dayMetrics(day).positive_replied,
     ])
   );
 
-  return objects(field(unwrap(body), "day_wise_stats")).map((day) =>
-    dayRow(scope, day, positiveByDay.get(text(day.date)))
-  );
+  return objects(field(unwrap(body), "day_wise_stats")).map((day) => {
+    const date = dayDate(day, range);
+
+    return dayRow(scope, day, date, positiveByDay.get(date));
+  });
 };
 
 const workspaceTotal = async (
@@ -160,7 +164,12 @@ const workspaceTotal = async (
   const range = resolveRange(query, false);
 
   const body = await client.get(ctx, "/analytics/overall-stats-v2", {
-    query: { end_date: range.to, start_date: range.from, timezone: TIMEZONE },
+    query: {
+      end_date: range.to,
+      full_data: true,
+      start_date: range.from,
+      timezone: TIMEZONE,
+    },
   });
 
   const stats = field(objectOf(client, body, "overall stats"), "overall_stats");
@@ -274,7 +283,8 @@ const senderTotal = async (
       scope,
       objects(field(unwrap(body), "email_health_metrics")).find(
         (metrics) =>
-          address !== null && emailAddress(metrics.email_account) === address
+          address !== null &&
+          emailAddress(metrics.from_email ?? metrics.email_account) === address
       )
     ),
   ];

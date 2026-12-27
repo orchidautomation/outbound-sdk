@@ -4,6 +4,7 @@
       "id": 1,
       "name": "Slack",
       "url": "https://hooks.example.com/webhooks",
+      "enabled": true,
       "events": [
         "email_sent",
         "email_opened"
@@ -15,6 +16,7 @@
       "id": 2,
       "name": "CRM",
       "url": "https://crm.example.com/emailbison/secret-path",
+      "enabled": false,
       "events": [
         "lead_replied",
         "lead_interested",

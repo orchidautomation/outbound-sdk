@@ -331,7 +331,7 @@ export const toWebhook = (
 
   return {
     ...recordBase(identity, idOf(raw), raw),
-    active: null,
+    active: flag(raw.enabled),
     campaignRefs: [],
     createdAt: timestamp(raw.created_at),
     eventTypes: eventTypesOf(

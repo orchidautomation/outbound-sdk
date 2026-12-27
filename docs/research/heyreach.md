@@ -390,3 +390,13 @@ Fetched 2026-11-23: https://docs.heyreach.io/openapi.json. The stats endpoints a
 ## Lead list and custom fields (2026-12-09, for OUT-183)
 
 No new fetch: this restates `GetLeadsFromList` and the campaign-lead shape recorded above. `customFields` is `[{ name, value }]` text pairs, so `fields.lead.customNonScalar` is `false`. A campaign lead names no list (the `lists[]` seen on the webhook lead is not on the read), so `fields.lead.listRef` is `false`.
+
+## Fresh documentation re-check (2026-12-27)
+
+Fetched 2026-12-27: https://docs.heyreach.io/openapi.json (124 paths, including AI fields not mapped by the adapter), https://docs.heyreach.io/llms.txt and the reference pages `analytics/get-overall-stats`, `analytics/get-overall-stats-by-campaign`, `campaigns/get-all`, `campaigns/get-by-id`, `campaigns/get-leads-from-campaign`, `campaigns/get-campaign-sequence`, `inbox/get-conversations-v-3`, `inbox/get-chatroom`, `leads/get-lead`, `lists/get-leads-from-list`, `linked-in-accounts/get-account-status`, `webhooks/get-all-webhooks`, plus `https://help.heyreach.io/en/articles/14997865-unified-email-column-how-email-is-managed-on-leads.md`.
+
+- No changed intent found for the normalized mappings. Campaign/lead status enums, sequence delay-before-node semantics, conversation message fields, blacklist fields, sender status and webhook event names still match the code and fixtures. `GetOverallStats` adds an `aiStats` block (AI message counters) with no normalized field; the per-campaign report still returns `overallStats` as an array and daily stats as arrays.
+- `GetConversationsV3` still documents `campaignId` on each item, while the 2026-11-17 live read saw none on any item; the adapter still walks campaign filters and the inbox.
+- Stats fields (`totalMessageReplies`, `totalInmailReplies`, `connectionsSent`, `connectionsAccepted`, `messagesSent`, `inmailMessagesSent`, unique leads contacted and auto-tagged interested) still have no field definitions in the reference, so their units remain unverified (glossary unchanged).
+- The help-center article says the unified email field shows the most recently updated source, while the API still returns the source fields separately with no update timestamp; the adapter's `emailAddress` → `enrichedEmailAddress` → `customEmailAddress` precedence remains an assumption.
+- Profile/list fields still match; `GetLeadsFromList` documents only `emailAddress` (the adapter's fallbacks handle other shapes).

@@ -19,7 +19,7 @@ Campaign totals are `GET /campaigns/analytics/overview` (one campaign) and `GET 
 
 | SDK field | Vendor API field | Vendor UI label | Unit |
 | --- | --- | --- | --- |
-| `bounced` | `bounced_count`; by day and step `bounced` | not captured | messages |
+| `bounced` | `bounced_count`; by sender day `bounced`, which counts messages (below) | not captured | people |
 | `clicked` | `link_click_count_unique`; by day and step `unique_clicks` | Click rate | people |
 | `clickedTotal` | `link_click_count`; by day and step `clicks` | not captured | events |
 | `completed` | `completed_count`, on totals only | not captured | people |
@@ -43,6 +43,8 @@ Campaign totals are `GET /campaigns/analytics/overview` (one campaign) and `GET 
 | `unsubscribed` | `unsubscribed_count` | not captured | people |
 
 The labels come from the 2026-11-15 parity case. "Sequence started" was copied from the dashboard as written (OUT-86); the others were recorded as keys (`totalSent`, `uniqueReplies`, `openRate`, `clickRate`, `leadsTotal`, `opportunities`, `opportunityValue`; the dashboard showed opportunities as "1 | $500"), so check their exact wording on the next capture. The dashboard's "Replies" (13 in that case) is reply messages, human and automatic together: `repliedTotal` (2) plus `repliedAutoTotal` (11). Its "Unique replies" (1) is `replied`, people.
+
+Instantly's campaign and overview `bounced_count` counts bounced leads (`people`), while `GET /accounts/analytics/daily` reports `bounced` emails for a mailbox (`messages`). The SDK has one `bounced` field, so the campaign totals hold leads and a sender's daily rows hold emails; the per-campaign daily and step reports have no bounce field. A campaign's per-sender rows come from the daily account report.
 
 ## Smartlead
 
