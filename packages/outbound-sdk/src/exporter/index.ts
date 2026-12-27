@@ -77,6 +77,11 @@ const isPath = (to: RowWriter | string): to is string => typeof to === "string";
 // that also holds a comma, quote or line break is still quoted and escaped.
 const spreadsheetFormulaTrigger = /^[=+\-@\t\r\n]/u;
 
+// A phone number such as +1 (555) 010-0100, or a signed number held as a
+// string. With no letters or cell references it cannot call a function, and
+// an apostrophe would corrupt it for a CRM or dialer.
+const signedDigits = /^[+-]\d[\d ().-]*$/u;
+
 const csvCell = (value: Json | undefined): string => {
   if (value === null || value === undefined) {
     return "";
@@ -86,7 +91,11 @@ const csvCell = (value: Json | undefined): string => {
 
   if (isJsonObject(value) || Array.isArray(value)) {
     text = JSON.stringify(value);
-  } else if (isString(value) && spreadsheetFormulaTrigger.test(value)) {
+  } else if (
+    isString(value) &&
+    spreadsheetFormulaTrigger.test(value) &&
+    !signedDigits.test(value)
+  ) {
     text = `'${value}`;
   } else {
     text = String(value);

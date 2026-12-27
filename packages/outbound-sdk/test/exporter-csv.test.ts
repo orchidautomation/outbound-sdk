@@ -90,6 +90,36 @@ test("CSV export leaves numbers, booleans, nulls, JSON text and normal quoting u
   );
 });
 
+test("CSV export keeps phone numbers and signed numbers held as strings", async () => {
+  const file = path.join(dir, "phones.csv");
+
+  await outbound.export(
+    [
+      { value: "+15550100" },
+      { value: "+1 (555) 010-0100" },
+      { value: "-5.25" },
+      { value: "+1+cmd" },
+      { value: "-1+1" },
+      { value: "+1\n=cmd" },
+    ],
+    { to: file }
+  );
+
+  assert.equal(
+    readFileSync(file, "utf-8"),
+    [
+      "value",
+      "+15550100",
+      "+1 (555) 010-0100",
+      "-5.25",
+      "'+1+cmd",
+      "'-1+1",
+      '"\'+1\n=cmd"',
+      "",
+    ].join("\n")
+  );
+});
+
 test("CSV export neutralizes formula-like column names in the header", async () => {
   const file = path.join(dir, "header.csv");
 
