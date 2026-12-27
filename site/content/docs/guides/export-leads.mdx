@@ -43,7 +43,7 @@ The exporter opens its file fresh on every call and takes no cursor. It cannot c
   ../../_examples/export-leads/export.ts
 </include>
 
-- **The extension picks the format.** `.csv` gets a header row and the usual CSV quoting: a value with a comma, a quote or a line break is quoted, and quotes are doubled. `.jsonl` is one JSON object per line. Anything else is refused.
+- **The extension picks the format.** `.csv` gets a header row and the usual CSV quoting: a value with a comma, a quote or a line break is quoted, and quotes are doubled. A string cell that starts with `=`, `+`, `-`, `@`, a tab, a carriage return or a line feed gets a leading `'` so spreadsheet apps show it as text rather than a formula; numbers such as `-5` stay numbers. A sign followed by a digit and then only digits, spaces, parentheses, dots and hyphens, such as the phone number `+15550100`, is left as it is. `.jsonl` is one JSON object per line. Anything else is refused.
 - **Name the columns.** Without `columns`, they are the fields of the first record, minus `raw`. That is every field the record has, as the reply export above shows. A missing value is an empty cell in CSV and `null` in JSON Lines.
 - **`raw` is left out** unless you pass `includeRaw: true`. It is the vendor's whole payload and holds everything the normalized fields were taken from.
 - **An object or array in a CSV cell** (a lead's `custom` fields, its `tags`) is written as JSON text.
