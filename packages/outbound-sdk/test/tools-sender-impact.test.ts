@@ -17,7 +17,7 @@ import type { Outbound } from "../src/index.ts";
 import { createOutbound } from "../src/index.ts";
 import { memory } from "../src/memory/index.ts";
 import { createTools } from "../src/tools/index.ts";
-import { harness } from "./helpers/adapter-suite.ts";
+import { harness as baseHarness } from "./helpers/adapter-suite.ts";
 import { fixture } from "./helpers/fixtures.ts";
 import { json } from "./helpers/http.ts";
 import type { RecordedRequest } from "./helpers/http.ts";
@@ -40,9 +40,13 @@ const FAILING = new Map([
 
 const ACTIVE_CAMPAIGN = "01a1d77f-5e23-7a9a-9112-a6f7089f329f";
 const DAY_MS = 86_400_000;
+const NOW = Date.now();
+
+const harness: typeof baseHarness = (adapterSuite, respond) =>
+  baseHarness(adapterSuite, respond, { now: NOW });
 
 const dayAgo = (days: number) =>
-  new Date(Date.now() - days * DAY_MS).toISOString().slice(0, 10);
+  new Date(NOW - days * DAY_MS).toISOString().slice(0, 10);
 
 const {
   items: [template],

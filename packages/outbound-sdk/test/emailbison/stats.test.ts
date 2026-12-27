@@ -53,11 +53,14 @@ test("emailbison: workspace totals read the summary's string counts, never its p
 });
 
 test("emailbison: a total without dates asks for 2000-01-01 to today", async () => {
-  const { outbound, requests, settle } = harness(suite);
+  const { outbound, requests, settle } = harness(suite, undefined, {
+    now: Date.parse("2026-01-01T00:00:00Z"),
+  });
+
   await settle(outbound.stats());
   const url = urlOf(requests[0]);
   assert.equal(url.searchParams.get("start_date"), "2000-01-01");
-  assert.match(url.searchParams.get("end_date") ?? "", /^\d{4}-\d{2}-\d{2}$/u);
+  assert.equal(url.searchParams.get("end_date"), "2026-01-01");
 });
 
 test("emailbison: a campaign's totals are a POST read with the dates in the body", async () => {

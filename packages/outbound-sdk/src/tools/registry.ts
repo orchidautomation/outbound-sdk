@@ -5,6 +5,7 @@ import { OutboundError } from "../internal/errors.ts";
 import { jsonInput, unknownKey } from "../internal/json.ts";
 import type { Json } from "../internal/json.ts";
 import type { OutboundApi } from "../internal/outbound/api.ts";
+import { outboundNow } from "../internal/outbound/outbound.ts";
 import { plural } from "../internal/plural.ts";
 import { requestCounter, withGuard } from "../internal/request-cap.ts";
 import { audienceLists, campaignSetup, vendorRead } from "./account-tools.ts";
@@ -171,18 +172,22 @@ const bind = <Input>(
 
       const result = await definition.run(target, resolved);
 
-      return result.ok
-        ? {
-            ...result,
-            meta: {
-              ...result.meta,
-              computedAt: result.meta.computedAt ?? new Date().toISOString(),
-              notes: [...matched, ...result.meta.notes],
-              requests: result.meta.requests + lookup,
-              today: new Date().toISOString().slice(0, 10),
-            },
-          }
-        : result;
+      if (!result.ok) {
+        return result;
+      }
+
+      const now = outboundNow(outbound);
+
+      return {
+        ...result,
+        meta: {
+          ...result.meta,
+          computedAt: result.meta.computedAt ?? new Date(now).toISOString(),
+          notes: [...matched, ...result.meta.notes],
+          requests: result.meta.requests + lookup,
+          today: new Date(now).toISOString().slice(0, 10),
+        },
+      };
     } catch (error) {
       return counter.stopped()
         ? failure(error, counter.used(), capNext(cap, isDefault))

@@ -5,6 +5,8 @@ export { dayWindows } from "./day-windows.ts";
 
 export { localTimezone } from "./local-day.ts";
 
+export { timestamp } from "./json.ts";
+
 export { emptyCounts, sumWindows } from "./metrics.ts";
 
 export type { DayWindow } from "./day-windows.ts";

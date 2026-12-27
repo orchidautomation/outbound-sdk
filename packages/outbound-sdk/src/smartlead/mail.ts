@@ -205,7 +205,11 @@ const readCategories = async (
         )
       );
 
-const inboxFilters = (query: ReplyQuery, wanted: number[]): JsonObject => {
+const inboxFilters = (
+  query: ReplyQuery,
+  wanted: number[],
+  now: number
+): JsonObject => {
   const filters: JsonObject = {};
 
   if (query.campaignId !== undefined) {
@@ -219,7 +223,7 @@ const inboxFilters = (query: ReplyQuery, wanted: number[]): JsonObject => {
   if (query.since !== undefined || query.until !== undefined) {
     filters.replyTimeBetween = [
       query.since ?? EPOCH,
-      query.until ?? new Date(Date.now() + DAY_MS).toISOString(),
+      query.until ?? new Date(now + DAY_MS).toISOString(),
     ];
   }
 
@@ -251,7 +255,11 @@ export const listReplies = async (
   const body = await client.post(
     ctx,
     "/master-inbox/inbox-replies",
-    { filters: inboxFilters(query, wanted), limit, offset },
+    {
+      filters: inboxFilters(query, wanted, ctx.now?.() ?? Date.now()),
+      limit,
+      offset,
+    },
     // Without it a thread carries only its latest reply.
     { query: { fetch_message_history: true } }
   );

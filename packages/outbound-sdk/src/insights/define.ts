@@ -17,6 +17,7 @@ import type {
   StatsResult,
   WithMeta,
 } from "../internal/outbound/api.ts";
+import { outboundNow } from "../internal/outbound/outbound.ts";
 import { refuseTagless } from "../internal/scope/campaigns.ts";
 import { SCOPE_INPUTS, scopeOf } from "../internal/scope/rule.ts";
 import type {
@@ -497,7 +498,7 @@ const execute = async <Key extends string, Input, Data, Given>(
     options
   );
 
-  const now = options.now ?? Date.now();
+  const now = options.now ?? outboundNow(outbound);
   const tracker = track(cap, now, spec.partialOnCap !== false);
 
   const reading = readingOf(spec.name, scope, tracker, now);
@@ -540,7 +541,7 @@ const execute = async <Key extends string, Input, Data, Given>(
     meta: {
       ...tracker.meta(),
       // When the answer was finished, not when the run started.
-      computedAt: new Date(options.now ?? Date.now()).toISOString(),
+      computedAt: new Date(options.now ?? outboundNow(outbound)).toISOString(),
       provider: outbound.provider,
     },
   };

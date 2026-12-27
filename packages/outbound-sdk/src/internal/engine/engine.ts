@@ -191,6 +191,7 @@ export class RequestEngine {
           notes.push(text);
         }
       },
+      now: () => this.#runtime.now(),
       request: (spec) =>
         execute(spec, {
           adapter,
