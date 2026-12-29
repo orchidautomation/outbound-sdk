@@ -10,7 +10,9 @@ const read = (file) => readFileSync(path.join(repositoryRoot, file), "utf-8");
 // .node-version itself; this keeps the two in step.
 test("vb-init.sh installs the Node that .node-version pins", () => {
   const pinned = read(".node-version").trim().replace(/^v/u, "");
-  const installed = /^version=(\S+)$/mu.exec(read("vb-init.sh"))?.[1];
+
+  const script = read("vb-init.sh");
+  const installed = /^version=(?<version>\S+)$/mu.exec(script)?.groups?.version;
 
   assert.equal(installed, pinned);
 });
