@@ -140,7 +140,10 @@ const breakDeliverabilityCard = (t: TestContext) => {
   t.mock.method(
     String.prototype,
     "replaceAll",
-    function replaceAll(this: string, ...args: [string, string]): string {
+    function replaceAll(
+      this: string,
+      ...args: Parameters<typeof real>
+    ): string {
       if (this.includes("DKIM record fails")) {
         thrown += 1;
         throw new TypeError("an unexpected data shape");
