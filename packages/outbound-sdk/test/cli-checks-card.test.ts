@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { TestContext } from "node:test";
 
 import { run } from "../src/cli/index.ts";
 import { demoData, memory } from "../src/memory/index.ts";
@@ -124,6 +125,91 @@ test("one check under --card is drawn as before", async () => {
   assert.match(out, /^Deliverability check\n/u);
   assert.match(out, DKIM_ROW);
   assert.doesNotMatch(out, /Sender health/u);
+});
+
+const THREE = JSON.stringify({
+  checks: ["status", "deliverability", "domains"],
+});
+
+// No answer a tool gives makes a card builder throw today, so the throw is put
+// under the real builder: making this one DKIM problem inert fails.
+const breakDeliverabilityCard = (t: TestContext) => {
+  const real = String.prototype.replaceAll;
+  let thrown = 0;
+
+  t.mock.method(
+    String.prototype,
+    "replaceAll",
+    function replaceAll(
+      this: string,
+      ...args: Parameters<typeof real>
+    ): string {
+      if (this.includes("DKIM record fails")) {
+        thrown += 1;
+        throw new TypeError("an unexpected data shape");
+      }
+
+      return real.apply(this, args);
+    }
+  );
+
+  return () => thrown;
+};
+
+test("a check whose card cannot be drawn says so, and the others still draw", async (t) => {
+  const thrown = breakDeliverabilityCard(t);
+
+  const { code, out } = await cli(
+    "tool",
+    "sender_health",
+    "--input",
+    THREE,
+    "--card"
+  );
+
+  assert.equal(thrown(), 1);
+  assert.equal(code, 0);
+  assert.match(
+    out,
+    /^Sender health\n\nSender health\n[\s\S]*Senders checked: 2[\s\S]*\nDeliverability check\n\n⚪ Nothing to show: this check's answer couldn't be drawn\.\n[\s\S]*\nDomain health\n[\s\S]*Domains: \d/u
+  );
+  assert.doesNotMatch(out, /not a tool result/u);
+
+  const slack = await cli("tool", "sender_health", "--input", THREE, "--slack");
+
+  assert.equal(thrown(), 2);
+  assert.equal(slack.code, 0);
+  assert.match(
+    slack.out,
+    /Senders checked[\s\S]*Deliverability check[\s\S]*couldn't be drawn[\s\S]*Domain health[\s\S]*High risk/u
+  );
+});
+
+const cardOfChecks = async (checks: string[] | null, tool = "sender_health") =>
+  await cli("tool", tool, "--input", JSON.stringify({ checks }), "--card");
+
+test("a check named twice is drawn once, by its own card", async () => {
+  const twice = await cardOfChecks(["domains", "domains"]);
+  const once = await cardOfChecks(["domains"]);
+
+  assert.equal(twice.code, 0);
+  assert.match(twice.out, /^Domain health\n/u);
+  assert.equal(twice.out, once.out);
+});
+
+test("checks: null draws the default checks, which are the ones that ran", async () => {
+  const { code, out } = await cardOfChecks(null, "list_hygiene");
+
+  assert.equal(code, 0);
+  assert.match(out, /Suppression check/u);
+  assert.match(out, /Lead collisions/u);
+});
+
+test("an empty list of checks is refused, and the card says so", async () => {
+  const { code, out } = await cardOfChecks([]);
+
+  assert.equal(code, 1);
+  assert.match(out, /Failed: sender_health: checks must be a list of/u);
 });
 
 // Instantly's fixtures, so a check can be stopped by the call's request cap.

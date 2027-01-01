@@ -120,7 +120,7 @@ const NOT_A_RESULT =
  * What came in, as a tool result: an insight's answer and its meta, the way
  * `insightTools` returns them. `null` when it is neither.
  */
-const asToolResult = (input: CardInput): ToolResult | null => {
+export const asToolResult = (input: CardInput): ToolResult | null => {
   const value = toJson(input);
   const ok = flag(field(value, "ok"));
 
