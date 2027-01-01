@@ -212,40 +212,27 @@ export interface ListedTool {
 
 const asItIs = (result: ToolResult): ToolResult => result;
 
-// The view or the checks the input picks.
+// The view or the checks the input names, each once, in the order it names
+// them; the default when it names none. `null` names none, as the tool reads it.
 const chosenOf = (group: Group, input: Json): string[] => {
-  const given = isJsonObject(input) ? input[group.by] : undefined;
+  const given = (isJsonObject(input) ? input[group.by] : undefined) ?? null;
+
+  if (given === null) {
+    return [...group.default];
+  }
 
   return Array.isArray(given)
-    ? given.map(String)
-    : [String(given ?? group.default[0])];
+    ? [...new Set(given.map(String))]
+    : [String(given)];
 };
 
-// The view or the one check the input picks, and the tool it runs.
-const pickedOf = (group: Group, input: Json): Member | undefined => {
-  const given = isJsonObject(input) ? input[group.by] : undefined;
-  const picked = chosenOf(group, input);
-
-  return picked.length === 1 &&
-    (group.by === "view" || group.default.length === 1 || given !== undefined)
-    ? group.members.find((member) => member.key === picked[0])
-    : undefined;
-};
-
-// Several checks, each once, in the order the input names them, or the default.
-const checksOf = (group: Group, input: Json): Member[] => {
-  const given = isJsonObject(input) ? input[group.by] : undefined;
-
-  const keys = new Set(
-    Array.isArray(given) ? given.map(String) : group.default
-  );
-
-  return [...keys].flatMap((key) => {
+// The member each key names.
+const membersOf = (group: Group, keys: readonly string[]): Member[] =>
+  keys.flatMap((key) => {
     const member = group.members.find((each) => each.key === key);
 
     return member === undefined ? [] : [member];
   });
-};
 
 /** The tool a listed name runs, and the card that draws its answer. */
 export const listedTool = (
@@ -260,7 +247,10 @@ export const listedTool = (
   }
 
   const group = GROUPS.find((each) => each.name === name);
-  const member = group === undefined ? undefined : pickedOf(group, input);
+  const chosen = group === undefined ? [] : chosenOf(group, input);
+  const picked = group === undefined ? [] : membersOf(group, chosen);
+  // The view or the one check the input picks; several checks have no one tool.
+  const member = chosen.length === 1 ? picked[0] : undefined;
 
   const forCard =
     group?.by !== "checks" || member === undefined
@@ -270,10 +260,7 @@ export const listedTool = (
             ? { ...result, data: result.data[member.key] ?? null }
             : result;
 
-  const checks =
-    group?.by === "checks" && member === undefined
-      ? checksOf(group, input)
-      : [];
+  const checks = group?.by === "checks" && member === undefined ? picked : [];
 
   return {
     card: checks.length > 0 ? { checks, name } : { tool: member?.tool ?? name },
