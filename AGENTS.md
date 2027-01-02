@@ -14,7 +14,7 @@ Always load the matching Orchid Relay skill before you start. They set how work 
 | Reading or writing Linear issues, comments or status | `orchid-linear` |
 | Catching up on prior work, pausing, handing off or resuming | `orchid-work` |
 
-If a skill is missing from the session, say so and reinstall the Orchid plugin from its README. Do not carry on without it.
+If a skill is missing from the session, say so and reinstall the Orchid plugin from [its README](https://github.com/orchidautomation/orchid-agent-stack#readme). Do not carry on without it.
 
 ## Finished work goes up as a pull request
 
