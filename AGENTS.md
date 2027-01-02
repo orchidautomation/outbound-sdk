@@ -12,10 +12,9 @@ Always load the matching Orchid Relay skill before you start. They set how work 
 | Reviewing a branch, diff or pull request | `orchid-review` |
 | Pushing, opening or updating a pull request, or getting its CI green | `orchid-pr` |
 | Reading or writing Linear issues, comments or status | `orchid-linear` |
-| Catching up on prior work, pausing, handing off or resuming | `orchid-history` |
-| Changing this file, agent setup or the Orchid plugin itself | `orchid-setup` |
+| Catching up on prior work, pausing, handing off or resuming | `orchid-work` |
 
-If a skill is missing from the session, say so and load `orchid-setup` to fix it. Do not carry on without it.
+If a skill is missing from the session, say so and reinstall the Orchid plugin from [its README](https://github.com/orchidautomation/orchid-agent-stack#readme). Do not carry on without it.
 
 ## Finished work goes up as a pull request
 
