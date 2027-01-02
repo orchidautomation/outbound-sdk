@@ -1,0 +1,54 @@
+{
+  "items": [
+    {
+      "id": "0192a000-0000-7000-8000-000000000001",
+      "timestamp": "2026-12-01T09:00:00.000Z",
+      "organization_id": "0192a000-0000-7000-8000-0000000000aa",
+      "activity_type": 1,
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+      "user_id": "0192a000-0000-7000-8000-0000000000b1",
+      "ip_address": "192.0.2.10",
+      "from_api": false,
+      "api_key_id": null,
+      "affected_count": null
+    },
+    {
+      "id": "0192a000-0000-7000-8000-000000000002",
+      "timestamp": "2026-12-01T09:05:00.000Z",
+      "organization_id": "0192a000-0000-7000-8000-0000000000aa",
+      "activity_type": 9,
+      "user_agent": null,
+      "user_id": "0192a000-0000-7000-8000-0000000000b1",
+      "ip_address": "192.0.2.10",
+      "from_api": true,
+      "api_key_id": "0192a000-0000-7000-8000-0000000000c1",
+      "affected_count": 3,
+      "campaign_id": "0192a000-0000-7000-8000-0000000000d1"
+    },
+    {
+      "id": "0192a000-0000-7000-8000-000000000003",
+      "timestamp": "2026-12-01T09:10:00.000Z",
+      "organization_id": "0192a000-0000-7000-8000-0000000000aa",
+      "activity_type": 125,
+      "user_agent": null,
+      "user_id": "0192a000-0000-7000-8000-0000000000b1",
+      "ip_address": "192.0.2.11",
+      "from_api": true,
+      "api_key_id": "0192a000-0000-7000-8000-0000000000c1",
+      "affected_count": null
+    },
+    {
+      "id": "0192a000-0000-7000-8000-000000000004",
+      "timestamp": "2026-12-01T09:15:00.000Z",
+      "organization_id": "0192a000-0000-7000-8000-0000000000aa",
+      "activity_type": 999,
+      "user_agent": null,
+      "user_id": null,
+      "ip_address": "192.0.2.12",
+      "from_api": false,
+      "api_key_id": null,
+      "affected_count": null
+    }
+  ],
+  "next_starting_after": "0192a000-0000-7000-8000-000000000004"
+}

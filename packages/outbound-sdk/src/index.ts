@@ -79,6 +79,7 @@ export { defineNative } from "./internal/native.ts";
 
 export type {
   NativeCatalog,
+  NativeNames,
   NativeParam,
   NativePaging,
   NativeParamsOf,

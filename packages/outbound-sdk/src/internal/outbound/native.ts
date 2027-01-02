@@ -64,7 +64,11 @@ export const makeNativeClient = <Native extends NativeCatalog>(
 
     return await perform(core, `native.${name}`, options, async (state) => ({
       data: await sendNative(core, named, built, state),
-      meta: metaFor(core, state, { complete: true, evidence: "exact" }),
+      meta: metaFor(core, state, {
+        complete: true,
+        evidence: "exact",
+        notes: built.notes,
+      }),
     }));
   };
 

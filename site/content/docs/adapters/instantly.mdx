@@ -102,6 +102,14 @@ A page of campaigns whose tag assignments fill a page of 100 is read again in ha
 - **A lead list's `size` is `null` on a listing.** The list object has no count. `outbound.lists.get(id)` reads the list's verification statistics as well, so one list by id has its size and costs two requests.
 - **Webhooks need Instantly's Hyper Growth plan or above**, by Instantly's documentation.
 
+## Audit log
+
+`outbound.native.reads.auditLogs()` (`outbound native auditLogs`) is Instantly's `GET /audit-logs`. Each item keeps its `activity_type` number and gains `activity_type_name`, the label from Instantly's API reference: `1` is "User login", `9` "Lead added", `125` "API key read received emails". A code the reference does not list gets `null`, never a guess. Filter by number with `activity_type`, and by day with `start_date` and `end_date`.
+
+`search` is documented as filtering the log, but a report (GitHub #214) found three different terms returning the same first page, and no live check by us has confirmed it works. The read still takes it, and `meta.notes` says it may not filter whenever you pass it. Do not read an unchanged page as matches.
+
+What the log records, by the API reference (92 activity types, read 2026-12-08): sign-in, password and MFA; lead and campaign actions; imports and exports; sending accounts added, deleted or updated; webhooks; API keys; members and roles; integrations; the voice agent; websites; the Knowledge Base; domain forwarding. What it does not record: creating or assigning tags, purchases or payments, email sends, replies and opens, lead status changes, lead list and block list changes, and inbox placement tests. So an empty result is not proof that nobody retagged a mailbox.
+
 ## Caveats
 
 `outbound.caveats` is the adapter's own list of what it assumes and has not confirmed. Read it before relying on a field.

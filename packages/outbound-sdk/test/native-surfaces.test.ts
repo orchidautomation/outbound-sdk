@@ -198,3 +198,63 @@ test("vendor_read neither lists nor runs a read whose response can hold a creden
   await outbound.native.reads.webhook();
   assert.equal(http.requests.length, 1);
 });
+
+test("vendor_read lists names and notes, and repeats a passed parameter's note in meta.notes", async () => {
+  const http = createFetch(() => json({ items: [{ kind: 1 }] }));
+
+  const catalog = defineNative({
+    events: {
+      description: "Events.",
+      method: "GET",
+      names: {
+        field: "kind",
+        into: "kind_name",
+        list: "items",
+        values: { "1": "login" },
+      },
+      params: {
+        filter: {
+          description: "A filter.",
+          in: "query",
+          note: "events: filter may be ignored.",
+          type: "string",
+        },
+      },
+      path: "/events",
+    },
+  });
+
+  const outbound = createOutbound({
+    adapter: {
+      ...testAdapter({ capabilities: { native: true } }),
+      native: catalog,
+    },
+    fetch: http.fetch,
+  });
+
+  const tool = createTools(outbound).find(
+    (candidate) => candidate.name === "vendor_read"
+  );
+
+  assert.ok(tool);
+  const listed = await tool.call({});
+  assert.ok(listed.ok);
+  const { reads } = listed.data as { reads: Record<string, unknown> };
+  assert.deepEqual(
+    (reads.events as { names: unknown }).names,
+    catalog.events.names
+  );
+
+  const plain = await tool.call({ name: "events" });
+  assert.ok(plain.ok);
+  assert.deepEqual(plain.meta.notes, []);
+
+  const noted = await tool.call({ name: "events", params: { filter: "x" } });
+  assert.ok(noted.ok);
+  assert.deepEqual(noted.meta.notes, ["events: filter may be ignored."]);
+
+  assert.deepEqual(
+    (noted.data as { untrustedContent: unknown }).untrustedContent,
+    { items: [{ kind: 1, kind_name: "login" }] }
+  );
+});
